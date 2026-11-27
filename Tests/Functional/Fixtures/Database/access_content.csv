@@ -1,0 +1,9 @@
+"tt_content"
+,"uid","pid","header","fe_group","l18n_parent","sys_language_uid","hidden","deleted"
+,1,1,"Open","",0,0,0,0
+,2,1,"Restricted","3",0,0,0,0
+,3,2,"On a closed page","",0,0,0,0
+,4,1,"Translation of restricted","",2,1,0,0
+,5,1,"Hidden restricted","3",0,0,1,0
+,6,1,"Translation of hidden restricted","",5,1,0,0
+,7,1,"Translation of a missing element","",999,1,0,0

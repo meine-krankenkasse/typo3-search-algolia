@@ -14,6 +14,14 @@ services:
     MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService:
         public: true
 
+    # Public, because indexers built outside of the container ask for the policy by name
+    MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy:
+        public: true
+
+    MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface:
+        alias: MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy
+        public: true
+
     # Commands
     MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand:
         tags:
