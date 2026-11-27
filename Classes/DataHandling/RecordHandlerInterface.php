@@ -158,4 +158,18 @@ interface RecordHandlerInterface
         string $tableName,
         array $recordUids,
     ): void;
+
+    /**
+     * Removes records that are closed to anonymous visitors from the index of every
+     * indexing service of their table.
+     *
+     * @param string $tableName  The database table name of the records
+     * @param int[]  $recordUids The unique identifiers of the records
+     *
+     * @return bool FALSE if a document may still be in an index
+     */
+    public function removeClosedRecords(
+        string $tableName,
+        array $recordUids,
+    ): bool;
 }
