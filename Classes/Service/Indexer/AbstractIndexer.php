@@ -19,6 +19,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\InScopeRecordUidProviderInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
@@ -32,6 +34,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_chunk;
+use function array_filter;
 use function array_flip;
 use function array_map;
 use function array_slice;
@@ -101,18 +104,31 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     private ?array $pagesOfQueueRun = null;
 
     /**
+     * The pages closed to anonymous visitors, while a list of records is queued.
+     *
+     * Like the selected pages they are read once for a list and held only during
+     * enqueueEligible(), because a save can change the access of a page at any time.
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $closedPagesOfQueueRun = null;
+
+    /**
      * Constructor for the abstract indexer.
      *
      * Initializes the indexer with all required dependencies for database access,
      * site handling, page operations, search engine creation, queue management,
      * and document building.
      *
-     * @param ConnectionPool      $connectionPool      Database connection pool for executing queries
-     * @param SiteFinder          $siteFinder          Service for finding and handling TYPO3 sites
-     * @param PageRepository      $pageRepository      Repository for page-related operations
-     * @param SearchEngineFactory $searchEngineFactory Factory for creating search engine instances
-     * @param QueueItemRepository $queueItemRepository Repository for managing indexing queue items
-     * @param DocumentBuilder     $documentBuilder     Builder for creating document objects
+     * @param ConnectionPool                        $connectionPool          Database connection pool for executing queries
+     * @param SiteFinder                            $siteFinder              Service for finding and handling TYPO3 sites
+     * @param PageRepository                        $pageRepository          Repository for page-related operations
+     * @param SearchEngineFactory                   $searchEngineFactory     Factory for creating search engine instances
+     * @param QueueItemRepository                   $queueItemRepository     Repository for managing indexing queue items
+     * @param DocumentBuilder                       $documentBuilder         Builder for creating document objects
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
+     *                                                                       anonymous visitors, taken from the
+     *                                                                       container if omitted
      */
     public function __construct(
         protected ConnectionPool $connectionPool,
@@ -121,6 +137,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
         protected SearchEngineFactory $searchEngineFactory,
         protected QueueItemRepository $queueItemRepository,
         private readonly DocumentBuilder $documentBuilder,
+        private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
     ) {
     }
 
@@ -375,7 +392,8 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 }
             }
         } finally {
-            $this->pagesOfQueueRun = null;
+            $this->pagesOfQueueRun       = null;
+            $this->closedPagesOfQueueRun = null;
         }
 
         return $accepted;
@@ -479,9 +497,15 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             $recordUid,
         );
 
-        return $this
+        $record = $this
             ->fetchRecords($queryBuilder, $constraints)
             ->fetchAssociative();
+
+        if ($record === false) {
+            return false;
+        }
+
+        return $this->excludeClosedRecords([$record])[0] ?? false;
     }
 
     /**
@@ -528,17 +552,27 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             );
         }
 
+        // While closed records are left out, the limit counts the open ones, so it is
+        // applied after them and not by the statement
+        $cutAfterwards = ($this->queueItemRecordLimit > 0)
+            && $this->accessRestrictionPolicy()->isEnabled();
+
         $rows = $this
             ->fetchRecords(
                 $queryBuilder,
                 $constraints,
                 $this->queueItemRecordLimit,
                 $matchPagesAfterwards,
+                $cutAfterwards,
             )
             ->fetchAllAssociative();
 
         if (!$matchPagesAfterwards) {
-            return $rows;
+            $rows = $this->excludeClosedRecords($rows);
+
+            return $cutAfterwards
+                ? array_slice($rows, 0, $this->queueItemRecordLimit)
+                : $rows;
         }
 
         $pages   = array_flip($this->pagesOfQueueRun ?? []);
@@ -556,7 +590,63 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             }
         }
 
-        return $records;
+        return $this->excludeClosedRecords($records);
+    }
+
+    /**
+     * Leaves out the records that are closed to anonymous visitors. The closed pages are
+     * read once per queue run.
+     *
+     * @param array<int, array<string, int|string>> $records The records found for the queue
+     *
+     * @return array<int, array<string, int|string>> The open records
+     *
+     * @throws AccessRestrictionException If it cannot be decided which records are closed
+     */
+    private function excludeClosedRecords(array $records): array
+    {
+        if ($records === []) {
+            return [];
+        }
+
+        $policy      = $this->accessRestrictionPolicy();
+        $closedPages = $this->closedPagesOfQueueRun ?? $policy->findClosedPageUids();
+
+        if ($this->pagesOfQueueRun !== null) {
+            $this->closedPagesOfQueueRun = $closedPages;
+        }
+
+        $closed = array_flip(
+            $policy->findClosedRecordUids(
+                $this->getTable(),
+                array_map(
+                    static fn (array $row): int => (int) $row['record_uid'],
+                    $records,
+                ),
+                $closedPages,
+            ),
+        );
+
+        return array_values(
+            array_filter(
+                $records,
+                static fn (array $row): bool => !isset($closed[(int) $row['record_uid']]),
+            ),
+        );
+    }
+
+    /**
+     * Returns the policy that decides which records are closed to anonymous visitors.
+     *
+     * An indexer that was built without it, for example by a subclass of another
+     * package, asks the container, so that no indexer queues closed records.
+     *
+     * @return AccessRestrictionPolicyInterface The policy
+     */
+    private function accessRestrictionPolicy(): AccessRestrictionPolicyInterface
+    {
+        return $this->accessRestrictionPolicy
+            ?? GeneralUtility::makeInstance(AccessRestrictionPolicyInterface::class);
     }
 
     /**
@@ -590,6 +680,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * @param string[]     $constraints  An array of SQL constraint expressions
      * @param int          $limit        Maximum number of rows to fetch (via SQL LIMIT), 0 for unbounded
      * @param bool         $withPageUid  Whether the page of the record is selected as page_uid as well
+     * @param bool         $orderOnly    Whether the caller cuts the ordered result to the limit itself
      *
      * @return Result The database query result object
      */
@@ -598,6 +689,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
         array $constraints,
         int $limit = 0,
         bool $withPageUid = false,
+        bool $orderOnly = false,
     ): Result {
         // Set up the query restrictions
         $queryBuilder->getRestrictions()
@@ -645,7 +737,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 ->orderBy($tstampField, 'DESC')
                 ->addOrderBy('uid', 'DESC');
 
-            $queryBuilder->setMaxResults($limit);
+            if (!$orderOnly) {
+                $queryBuilder->setMaxResults($limit);
+            }
         }
 
         return $queryBuilder->executeQuery();
