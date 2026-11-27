@@ -15,6 +15,8 @@ use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
@@ -79,14 +81,17 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * enhancing page documents with site-specific information and content,
      * making search results more useful and comprehensive.
      *
-     * @param SiteFinder                 $siteFinder        The TYPO3 site finder service
-     * @param ContentRepositoryInterface $contentRepository The repository for accessing content elements
-     * @param TypoScriptServiceInterface $typoScriptService The service for accessing TypoScript configuration
+     * @param SiteFinder                            $siteFinder              The TYPO3 site finder service
+     * @param ContentRepositoryInterface            $contentRepository       The repository for accessing content elements
+     * @param TypoScriptServiceInterface            $typoScriptService       The service for accessing TypoScript configuration
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which content elements are closed
+     *                                                                       to anonymous visitors, none if omitted
      */
     public function __construct(
         private readonly SiteFinder $siteFinder,
         private readonly ContentRepositoryInterface $contentRepository,
         private readonly TypoScriptServiceInterface $typoScriptService,
+        private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
     ) {
     }
 
@@ -285,13 +290,12 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
         $excludedColPos = $this->typoScriptService
             ->getExcludedColPos(PageIndexer::TABLE);
 
-        $rows = $this->contentRepository
-            ->findAllByPid(
-                $pageId,
-                array_keys($contentElementFields),
-                $contentElementTypes,
-                $excludedColPos,
-            );
+        $rows = $this->findOpenContentElements(
+            $pageId,
+            array_keys($contentElementFields),
+            $contentElementTypes,
+            $excludedColPos,
+        );
 
         $content = '';
 
@@ -304,5 +308,85 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
         $content = ContentExtractor::sanitizeContent($content);
 
         return $content !== '' ? $content : null;
+    }
+
+    /**
+     * Returns the content elements of a page that an anonymous visitor can see.
+     *
+     * Nothing is returned when it cannot be decided which elements are closed.
+     *
+     * @param int      $pageId              The page of the content elements
+     * @param string[] $columns             The columns to read
+     * @param string[] $contentElementTypes The content element types to filter by
+     * @param int[]    $excludedColPos      The columns of the page layout to leave out
+     *
+     * @return array<int, array<string, mixed>> The rows with the requested columns
+     *
+     * @throws Exception If a database error occurs
+     */
+    private function findOpenContentElements(
+        int $pageId,
+        array $columns,
+        array $contentElementTypes,
+        array $excludedColPos,
+    ): array {
+        $policy = $this->accessRestrictionPolicy;
+
+        if (
+            !($policy instanceof AccessRestrictionPolicyInterface)
+            || !$policy->isEnabled()
+        ) {
+            return $this->contentRepository
+                ->findAllByPid($pageId, $columns, $contentElementTypes, $excludedColPos);
+        }
+
+        // The UID is read for the decision and removed again unless it was requested
+        $addsUid = !in_array('uid', $columns, true);
+
+        $rows = $this->contentRepository
+            ->findAllByPid(
+                $pageId,
+                $addsUid ? [...$columns, 'uid'] : $columns,
+                $contentElementTypes,
+                $excludedColPos,
+            );
+
+        try {
+            // The page itself is open, otherwise it would not be indexed
+            $closed = $policy->findClosedRecordUids(
+                ContentIndexer::TABLE,
+                array_map(
+                    static fn (array $row): int => (int) $row['uid'],
+                    $rows,
+                ),
+                [],
+            );
+        } catch (AccessRestrictionException $exception) {
+            $this->logger?->error(
+                'The page was indexed without content, because the access to its content elements is unknown',
+                [
+                    'pageId'    => $pageId,
+                    'exception' => $exception,
+                ],
+            );
+
+            return [];
+        }
+
+        $openRows = [];
+
+        foreach ($rows as $row) {
+            if (in_array((int) $row['uid'], $closed, true)) {
+                continue;
+            }
+
+            if ($addsUid) {
+                unset($row['uid']);
+            }
+
+            $openRows[] = $row;
+        }
+
+        return $openRows;
     }
 }

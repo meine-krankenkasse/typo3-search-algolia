@@ -15,6 +15,8 @@ use Doctrine\DBAL\Exception;
 use Override;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function is_array;
 
@@ -129,6 +131,11 @@ readonly class ContentRepository implements ContentRepositoryInterface
     ): array {
         $queryBuilder = $this->connectionPool
             ->getQueryBuilderForTable('tt_content');
+
+        // Workspace versions hold text that is not published
+        $queryBuilder
+            ->getRestrictions()
+            ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
 
         $constraints = [
             $queryBuilder->expr()->eq(

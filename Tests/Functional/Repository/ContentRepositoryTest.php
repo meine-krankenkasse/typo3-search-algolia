@@ -107,6 +107,25 @@ final class ContentRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that findAllByPid() returns no workspace version of a content element,
+     * whose text is not published.
+     */
+    #[Test]
+    public function findAllByPidReturnsNoWorkspaceVersion(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->insert(
+                'tt_content',
+                ['uid' => 900, 'pid' => 2, 'header' => 'Draft', 't3ver_wsid' => 1, 't3ver_oid' => 1],
+            );
+
+        $elements = $this->subject->findAllByPid(2, ['uid']);
+
+        self::assertNotContains(900, array_column($elements, 'uid'));
+    }
+
+    /**
      * Tests that findAllByPid() leaves out content elements on the excluded
      * colPos values and keeps all others.
      */
