@@ -15,8 +15,11 @@ use Doctrine\DBAL\ArrayParameterType;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\CollectCategoryRecordsEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\CategoryRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use Override;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Exception\Page\PageNotFoundException;
@@ -53,11 +56,14 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
     /**
      * Constructor.
      *
-     * @param CategoryRepository       $categoryRepository The repository resolving category assignments and subcategories
-     * @param RecordHandlerInterface   $recordHandler      The record handler providing the responsible indexers
-     * @param PageRepositoryInterface  $pageRepository     The repository resolving the root page of a page tree
-     * @param EventDispatcherInterface $eventDispatcher    The dispatcher for the CollectCategoryRecordsEvent
-     * @param ConnectionPool           $connectionPool     The connection pool for looking up the records' pages
+     * @param CategoryRepository                    $categoryRepository      The repository resolving category assignments and subcategories
+     * @param RecordHandlerInterface                $recordHandler           The record handler providing the responsible indexers
+     * @param PageRepositoryInterface               $pageRepository          The repository resolving the root page of a page tree
+     * @param EventDispatcherInterface              $eventDispatcher         The dispatcher for the CollectCategoryRecordsEvent
+     * @param ConnectionPool                        $connectionPool          The connection pool for looking up the records' pages
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
+     *                                                                       anonymous visitors, none if omitted
+     * @param LoggerInterface|null                  $logger                  Logger for failures that must not abort the category save
      */
     public function __construct(
         private readonly CategoryRepository $categoryRepository,
@@ -65,6 +71,8 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
         private readonly PageRepositoryInterface $pageRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ConnectionPool $connectionPool,
+        private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -159,6 +167,11 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
         string $tableName,
         array $recordUids,
     ): void {
+        // Asked before anything is dequeued, so a failure leaves the queue as it is
+        if (!$this->isAccessKnown($tableName, $recordUids)) {
+            return;
+        }
+
         foreach ($this->groupByRootPage($tableName, $recordUids) as $rootPageId => $rootPageRecordUids) {
             $indexerInstanceGenerator = $this->recordHandler
                 ->createIndexerGenerator(
@@ -173,6 +186,44 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
                     ->enqueueEligible($rootPageRecordUids);
             }
         }
+    }
+
+    /**
+     * Tells whether it can be decided which of the records are closed to anonymous
+     * visitors.
+     *
+     * @param string    $tableName  The table the records belong to
+     * @param list<int> $recordUids The UIDs of the records
+     *
+     * @return bool FALSE if the decision failed, which is logged
+     */
+    private function isAccessKnown(
+        string $tableName,
+        array $recordUids,
+    ): bool {
+        if (!($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)) {
+            return true;
+        }
+
+        try {
+            $this->accessRestrictionPolicy->findClosedRecordUids(
+                $tableName,
+                $recordUids,
+                $this->accessRestrictionPolicy->findClosedPageUids(),
+            );
+        } catch (AccessRestrictionException $exception) {
+            $this->logger?->error(
+                'Records of a category were not requeued, because the access to them is unknown',
+                [
+                    'tableName' => $tableName,
+                    'exception' => $exception,
+                ],
+            );
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

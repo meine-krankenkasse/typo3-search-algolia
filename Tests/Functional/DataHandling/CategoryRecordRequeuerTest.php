@@ -22,6 +22,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use Override;
@@ -215,6 +217,37 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
     {
         $indexerMock->expects(self::never())->method('dequeueMultiple');
         $indexerMock->expects(self::never())->method('enqueueEligible');
+    }
+
+    /**
+     * A category save requeues nothing and leaves the queue as it is when it cannot be
+     * decided which records are closed to anonymous visitors.
+     */
+    #[Test]
+    public function requeuesNothingWhenTheAccessCannotBeDecided(): void
+    {
+        $this->dispatchEventsUnchanged();
+
+        $this->expectNoRequeue($this->mainSitePageIndexerMock);
+        $this->expectNoRequeue($this->secondSitePageIndexerMock);
+        $this->expectNoRequeue($this->fileIndexerMock);
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('findClosedPageUids')
+            ->willThrowException(new AccessRestrictionException('failed'));
+
+        $connectionPool = $this->getConnectionPool();
+
+        $subject = new CategoryRecordRequeuer(
+            new CategoryRepository($connectionPool),
+            $this->recordHandler,
+            new PageRepository($connectionPool),
+            $this->eventDispatcherMock,
+            $connectionPool,
+            $policy,
+        );
+
+        $subject->requeue(1);
     }
 
     /**
