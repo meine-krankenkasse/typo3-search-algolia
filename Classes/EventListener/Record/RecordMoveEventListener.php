@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Record;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascadeInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\DataHandlerRecordMoveEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
@@ -54,14 +55,16 @@ class RecordMoveEventListener
     /**
      * Constructor method for initializing dependencies.
      *
-     * @param RecordHandler    $recordHandler    The handler for managing records.
-     * @param PageRepository   $pageRepository   The repository for managing page data.
-     * @param RecordRepository $recordRepository The repository to find the content elements of the pages of a moved tree.
+     * @param RecordHandler                   $recordHandler     The handler for managing records.
+     * @param PageRepository                  $pageRepository    The repository for managing page data.
+     * @param RecordRepository                $recordRepository  The repository to find the content elements of the pages of a moved tree.
+     * @param PageAccessCascadeInterface|null $pageAccessCascade Carries a changed page access over to a moved tree, none if omitted
      */
     public function __construct(
         private readonly RecordHandler $recordHandler,
         private readonly PageRepository $pageRepository,
         private readonly RecordRepository $recordRepository,
+        private readonly ?PageAccessCascadeInterface $pageAccessCascade = null,
     ) {
     }
 
@@ -134,6 +137,14 @@ class RecordMoveEventListener
             && (((int) ($pageRecord['is_siteroot'] ?? 0)) !== 1)
         ) {
             $this->updateMovedTree($rootPageId, $previousRootPageId);
+        }
+
+        if ($this->event->getTable() === 'pages') {
+            $this->pageAccessCascade?->applyAfterMove(
+                $this->event->getRecordUid(),
+                $rootPageId,
+                $previousPid,
+            );
         }
 
         if ($this->isContentElementUpdate()) {

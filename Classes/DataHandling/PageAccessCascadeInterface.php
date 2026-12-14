@@ -1,0 +1,52 @@
+<?php
+
+/**
+ * This file is part of the package meine-krankenkasse/typo3-search-algolia.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
+
+/**
+ * Carries a change of the access to a page over to the whole page tree below it.
+ *
+ * @author  Rico Sonntag <rico.sonntag@netresearch.de>
+ * @license Netresearch https://www.netresearch.de
+ * @link    https://www.netresearch.de
+ */
+interface PageAccessCascadeInterface
+{
+    /**
+     * Removes the closed pages and content elements of the tree from the indexes and
+     * queues the open ones. Does nothing while the access policy is disabled.
+     *
+     * @param int $pageUid    The page whose tree is decided
+     * @param int $rootPageId The root page of the site the page belongs to
+     *
+     * @return void
+     */
+    public function apply(
+        int $pageUid,
+        int $rootPageId,
+    ): void;
+
+    /**
+     * Decides the tree of a moved page when the move closes or opens it, which is the
+     * case when the page is closed after the move or its former parent is closed.
+     *
+     * @param int      $pageUid     The moved page
+     * @param int      $rootPageId  The root page of the site the page was moved to
+     * @param int|null $previousPid The former parent of the page
+     *
+     * @return void
+     */
+    public function applyAfterMove(
+        int $pageUid,
+        int $rootPageId,
+        ?int $previousPid,
+    ): void;
+}
