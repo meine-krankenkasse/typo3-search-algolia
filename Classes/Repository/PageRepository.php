@@ -523,8 +523,14 @@ readonly class PageRepository implements PageRepositoryInterface
     {
         $now     = PublicationWindow::now();
         $visited = [$pageId => true];
-        $page    = $this->getPageRecord('pages', $pageId, 'uid,pid');
-        $parent  = (int) ($page['pid'] ?? 0);
+        $page    = $this->getPageRecord('pages', $pageId, 'uid,pid,is_siteroot');
+
+        // A site root keeps its own site with its tree, whatever lies above it
+        if (((int) ($page['is_siteroot'] ?? 0)) === 1) {
+            return false;
+        }
+
+        $parent = (int) ($page['pid'] ?? 0);
 
         // A ring in the page data ends at the first page that is met twice
         while (
@@ -547,7 +553,6 @@ readonly class PageRepository implements PageRepositoryInterface
                 return true;
             }
 
-            // A site root keeps its own site with its tree, whatever lies above it
             if (((int) $ancestor['is_siteroot']) === 1) {
                 return false;
             }
