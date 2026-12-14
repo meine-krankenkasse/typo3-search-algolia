@@ -236,6 +236,7 @@ class IndexQueueWorkerCommandTest extends TestCase
      * @param IndexerInterface                 $indexer The indexer of the queue item
      * @param AccessRestrictionPolicyInterface $policy  The access policy
      * @param RecordHandlerInterface           $handler The record handler that removes closed records
+     * @param LoggerInterface|null             $logger  The logger to set on the command, none when omitted
      *
      * @return QueueItem The queue item
      */
@@ -243,6 +244,7 @@ class IndexQueueWorkerCommandTest extends TestCase
         IndexerInterface $indexer,
         AccessRestrictionPolicyInterface $policy,
         RecordHandlerInterface $handler,
+        ?LoggerInterface $logger = null,
     ): QueueItem {
         $queueItem = $this->arrangeSingleQueueItem($indexer);
 
@@ -259,6 +261,10 @@ class IndexQueueWorkerCommandTest extends TestCase
         );
         $command->setName('mkk:queue:index:worker');
 
+        if ($logger instanceof LoggerInterface) {
+            $command->setLogger($logger);
+        }
+
         (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
 
         return $queueItem;
@@ -266,7 +272,7 @@ class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that a record that is closed to anonymous visitors is removed from the index
-     * and not indexed, and that the queue item is taken out by the removal.
+     * and not indexed, without an error in the log.
      */
     #[Test]
     public function aClosedRecordIsRemovedAndNotIndexed(): void
@@ -285,12 +291,15 @@ class IndexQueueWorkerCommandTest extends TestCase
             ->with('sys_file_metadata', [8754])
             ->willReturn(true);
 
-        $this->runWithAccess($indexer, $policy, $handler);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
     }
 
     /**
-     * Tests that a queue item stays when the removal of a closed record failed, so that
-     * the next run tries again.
+     * Tests that a queue item stays and the failure is logged when the removal of a closed
+     * record failed, so that the next run tries again.
      */
     #[Test]
     public function aFailedRemovalKeepsTheQueueItem(): void
@@ -308,7 +317,12 @@ class IndexQueueWorkerCommandTest extends TestCase
 
         $this->queueItemRepositoryMock->expects(self::never())->method('remove');
 
-        $this->runWithAccess($indexer, $policy, $handler);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(self::stringContains('could not be removed'));
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
     }
 
     /**
@@ -331,7 +345,12 @@ class IndexQueueWorkerCommandTest extends TestCase
 
         $this->queueItemRepositoryMock->expects(self::never())->method('remove');
 
-        $this->runWithAccess($indexer, $policy, $handler);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(self::stringContains('access to its record is unknown'));
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
     }
 
     /**

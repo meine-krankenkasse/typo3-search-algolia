@@ -19,6 +19,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyI
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 use function sort;
@@ -128,6 +129,37 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
         $this->subject()->apply(31, 1);
 
         self::assertArrayNotHasKey('pages', $this->queued);
+    }
+
+    /**
+     * Tests that nothing below a page outside of its publication window that extends its
+     * state is queued, whether the window has ended or not started.
+     *
+     * @param array<string, int> $window The publication window of the page
+     */
+    #[Test]
+    #[DataProvider('publicationWindowOutsideProvider')]
+    public function applyQueuesNothingBelowAPageOutsideOfItsPublicationWindow(array $window): void
+    {
+        $this->addPage(30, 9, ['extendToSubpages' => 1, ...$window]);
+        $this->addPage(31, 30);
+
+        $this->subject()->apply(30, 1);
+
+        self::assertSame([1 => [30]], $this->queued['pages']);
+    }
+
+    /**
+     * Provides publication windows that do not contain the present.
+     *
+     * @return array<string, array{array<string, int>}>
+     */
+    public static function publicationWindowOutsideProvider(): array
+    {
+        return [
+            'ended'       => [['endtime' => 1]],
+            'not started' => [['starttime' => 4102444800]],
+        ];
     }
 
     /**
