@@ -303,12 +303,12 @@ class RecordMoveEventListener
             return;
         }
 
-        if ($recordUids === []) {
-            return;
-        }
-
         $this->recordHandler
-            ->removeRecords($rootPageId, $tableName, $recordUids);
+            ->removeRecords(
+                $rootPageId,
+                $tableName,
+                $recordUids,
+            );
 
         if (
             ($previousRootPageId !== null)
@@ -316,7 +316,11 @@ class RecordMoveEventListener
             && ($previousRootPageId !== $rootPageId)
         ) {
             $this->recordHandler
-                ->removeRecords($previousRootPageId, $tableName, $recordUids);
+                ->removeRecords(
+                    $previousRootPageId,
+                    $tableName,
+                    $recordUids,
+                );
         }
     }
 

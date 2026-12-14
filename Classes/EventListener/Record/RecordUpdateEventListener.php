@@ -280,7 +280,11 @@ class RecordUpdateEventListener
 
         if ($isBelowHidingPage) {
             $this->recordHandler
-                ->removeRecords($rootPageId, $tableName, $translationUids);
+                ->removeRecords(
+                    $rootPageId,
+                    $tableName,
+                    $translationUids,
+                );
 
             return;
         }
