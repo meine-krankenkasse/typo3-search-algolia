@@ -53,4 +53,24 @@ interface AccessRestrictionPolicyInterface
         array $recordUids,
         array $closedPageUids,
     ): array;
+
+    /**
+     * Returns the content elements that belong to the given records, directly or through
+     * a container within a container, so that a change of the access of a record can be
+     * carried over to them.
+     *
+     * A content element belongs to the container that names it or to the record that holds
+     * it by an inline relation. The given records are not part of the result.
+     *
+     * @param string $tableName  The table of the records
+     * @param int[]  $recordUids The records whose content is looked for
+     *
+     * @return int[] The contained content elements, empty while the policy is disabled
+     *
+     * @throws AccessRestrictionException If the content elements cannot be read
+     */
+    public function findContainedContentUids(
+        string $tableName,
+        array $recordUids,
+    ): array;
 }

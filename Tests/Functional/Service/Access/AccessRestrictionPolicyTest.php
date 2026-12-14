@@ -19,6 +19,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Throwable;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 use function array_keys;
@@ -171,6 +172,204 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a content element inside a container is closed by the restriction of
+     * the container or of a container around it, and stays open inside an open one.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentOfARestrictedContainer(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(20, '', 0);
+        $this->insertContent(21, '3', 0);
+        $this->insertContent(22, '', 20);
+        $this->insertContent(23, '', 21);
+        $this->insertContent(24, '', 23);
+        $this->insertContent(25, '', 22);
+
+        $closed = $this->subject->findClosedRecordUids('tt_content', [20, 21, 22, 23, 24, 25], []);
+        sort($closed);
+
+        self::assertSame([21, 23, 24], $closed);
+    }
+
+    /**
+     * Tests that a content element inside a container is closed when the container is
+     * closed by its default language record.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentOfAContainerThatItsDefaultLanguageCloses(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(30, '3', 0);
+        $this->insertContent(31, '', 0, 30);
+        $this->insertContent(32, '', 31);
+
+        self::assertSame([32], $this->subject->findClosedRecordUids('tt_content', [32], []));
+    }
+
+    /**
+     * Tests that a ring of containers ends the walk and closes nothing by itself.
+     */
+    #[Test]
+    public function findClosedRecordUidsEndsForARingOfContainers(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(40, '', 41);
+        $this->insertContent(41, '', 40);
+
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [40, 41], []));
+    }
+
+    /**
+     * Tests that a content element attached to a record of another table by an inline
+     * relation is closed by the restriction of that record, and stays open otherwise.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentAttachedToARestrictedRecord(): void
+    {
+        $this->addInlineParentTable();
+
+        $this->insertContent(50, '', 0, 0, 1);
+        $this->insertContent(51, '', 0, 0, 2);
+        $this->insertContent(52, '', 0, 0, 3);
+
+        self::assertSame([51], $this->subject->findClosedRecordUids('tt_content', [50, 51, 52], []));
+    }
+
+    /**
+     * Tests that the content elements inside a container are found with those inside a
+     * container within it, and that an element of another container is not.
+     */
+    #[Test]
+    public function findContainedContentUidsFindsTheElementsInsideAContainer(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(70, '', 0);
+        $this->insertContent(71, '', 70);
+        $this->insertContent(72, '', 71);
+        $this->insertContent(73, '', 79);
+        $this->insertContent(79, '', 0);
+
+        $contained = $this->subject->findContainedContentUids('tt_content', [70]);
+        sort($contained);
+
+        self::assertSame([71, 72], $contained);
+    }
+
+    /**
+     * Tests that a ring of containers ends the search and does not report the container
+     * that the search started with.
+     */
+    #[Test]
+    public function findContainedContentUidsEndsForARingOfContainers(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(75, '', 76);
+        $this->insertContent(76, '', 75);
+
+        self::assertSame([76], $this->subject->findContainedContentUids('tt_content', [75]));
+    }
+
+    /**
+     * Tests that the content elements held by a record of another table by an inline
+     * relation are found.
+     */
+    #[Test]
+    public function findContainedContentUidsFindsTheElementsAttachedToARecord(): void
+    {
+        $this->addInlineParentTable();
+
+        $this->insertContent(80, '', 0, 0, 1);
+        $this->insertContent(81, '', 0, 0, 1);
+        $this->insertContent(82, '', 0, 0, 2);
+
+        $contained = $this->subject->findContainedContentUids('tx_demo_news', [1]);
+        sort($contained);
+
+        self::assertSame([80, 81], $contained);
+    }
+
+    /**
+     * Tests that nothing is found for a table that holds no content elements and while the
+     * policy is disabled.
+     */
+    #[Test]
+    public function findContainedContentUidsFindsNothingWithoutARelationOrWhileDisabled(): void
+    {
+        $this->addContainerParentField();
+        $this->insertContent(85, '', 0);
+        $this->insertContent(86, '', 85);
+
+        self::assertSame([], $this->subject->findContainedContentUids('sys_category', [1]));
+
+        $this->setOption('0');
+
+        self::assertSame([], $this->subject->findContainedContentUids('tt_content', [85]));
+    }
+
+    /**
+     * Tests that an inline relation without a field that holds the parent, and one that
+     * names the table of the parent in a field, are no relation of a content element to a
+     * parent record.
+     */
+    #[Test]
+    public function findClosedRecordUidsIgnoresInlineRelationsThatNameNoParentField(): void
+    {
+        $this->addInlineParentTable();
+
+        $GLOBALS['TCA']['tx_demo_news']['columns']['pool'] = [
+            'config' => [
+                'type'          => 'inline',
+                'foreign_table' => 'tt_content',
+                'MM'            => 'tx_demo_news_content_mm',
+            ],
+        ];
+
+        $GLOBALS['TCA']['tx_demo_news']['columns']['typed'] = [
+            'config' => [
+                'type'                => 'inline',
+                'foreign_table'       => 'tt_content',
+                'foreign_field'       => 'tx_demo_other_ref',
+                'foreign_table_field' => 'tx_demo_other_table',
+            ],
+        ];
+
+        $this->addContentColumn('tx_demo_other_ref');
+
+        $this->insertContent(55, '', 0, 0, 2);
+        $this->insertContent(56, '', 0, 0, 1);
+
+        // The field of the second relation names a restricted record, which the relation
+        // would close the element by, if it were read as the one of a parent
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['tx_demo_other_ref' => 2], ['uid' => 56]);
+
+        self::assertSame([55], $this->subject->findClosedRecordUids('tt_content', [55, 56], []));
+        self::assertSame([], $this->subject->findContainedContentUids('tx_demo_news', [3]));
+    }
+
+    /**
+     * Tests that the content of a restricted container stays open while the policy is
+     * disabled.
+     */
+    #[Test]
+    public function aDisabledPolicyClosesNoContentOfAContainer(): void
+    {
+        $this->addContainerParentField();
+        $this->insertContent(60, '3', 0);
+        $this->insertContent(61, '', 60);
+        $this->setOption('0');
+
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [61], []));
+    }
+
+    /**
      * Tests that files and tables without a frontend group column are never closed.
      */
     #[Test]
@@ -208,6 +407,115 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         $this->expectException(AccessRestrictionException::class);
 
         $this->subject->findClosedRecordUids('tx_missing_table', [1], []);
+    }
+
+    /**
+     * Adds the field that a container extension fills with the UID of the container
+     * of a content element.
+     */
+    private function addContainerParentField(): void
+    {
+        $this->addContentColumn('tx_container_parent');
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_container_parent'] = [
+            'config' => [
+                'type'          => 'select',
+                'renderType'    => 'selectSingle',
+                'foreign_table' => 'tt_content',
+            ],
+        ];
+    }
+
+    /**
+     * Adds a table with a frontend group column whose records hold content elements
+     * by an inline relation, the way a news record holds its content elements.
+     */
+    private function addInlineParentTable(): void
+    {
+        $this->addContentColumn('tx_demo_news_ref');
+
+        $connection = $this->get(ConnectionPool::class)->getConnectionForTable('tx_demo_news');
+        $connection->executeStatement(
+            'CREATE TABLE tx_demo_news (uid INTEGER PRIMARY KEY, pid INTEGER, fe_group VARCHAR(255), deleted INTEGER DEFAULT 0)',
+        );
+
+        foreach ([[1, ''], [2, '4'], [3, '0']] as [$uid, $group]) {
+            $connection->insert('tx_demo_news', ['uid' => $uid, 'pid' => 1, 'fe_group' => $group]);
+        }
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_demo_news_ref'] = [
+            'config' => ['type' => 'passthrough'],
+        ];
+
+        $GLOBALS['TCA']['tx_demo_news'] = [
+            'ctrl' => [
+                'delete'        => 'deleted',
+                'enablecolumns' => ['fe_group' => 'fe_group'],
+            ],
+            'columns' => [
+                'content_elements' => [
+                    'config' => [
+                        'type'          => 'inline',
+                        'foreign_table' => 'tt_content',
+                        'foreign_field' => 'tx_demo_news_ref',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Adds an integer column to the content table of the test database.
+     *
+     * @param string $column The name of the column
+     */
+    private function addContentColumn(string $column): void
+    {
+        try {
+            $this->get(ConnectionPool::class)
+                ->getConnectionForTable('tt_content')
+                ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
+        } catch (Throwable) {
+            // The column exists from an earlier test of the same run
+        }
+    }
+
+    /**
+     * Inserts a content element on the open page of the fixtures.
+     *
+     * @param int    $uid               The UID of the element
+     * @param string $group             The frontend groups of the element
+     * @param int    $container         The UID of the container around it, none if zero
+     * @param int    $translationParent The UID of its default language record, none if zero
+     * @param int    $newsRecord        The UID of the record that holds it inline, none if zero
+     */
+    private function insertContent(
+        int $uid,
+        string $group,
+        int $container = 0,
+        int $translationParent = 0,
+        int $newsRecord = 0,
+    ): void {
+        $row = [
+            'uid'              => $uid,
+            'pid'              => 1,
+            'header'           => 'Element ' . $uid,
+            'fe_group'         => $group,
+            'l18n_parent'      => $translationParent,
+            'sys_language_uid' => ($translationParent > 0) ? 1 : 0,
+        ];
+
+        if (isset($GLOBALS['TCA']['tt_content']['columns']['tx_container_parent'])) {
+            $row['tx_container_parent'] = $container;
+        }
+
+        if (isset($GLOBALS['TCA']['tt_content']['columns']['tx_demo_news_ref'])) {
+            $row['tx_demo_news_ref'] = $newsRecord;
+        }
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->insert('tt_content', $row);
     }
 
     /**

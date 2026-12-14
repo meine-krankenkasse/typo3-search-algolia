@@ -75,6 +75,44 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that an update removes a content element inside a restricted container from
+     * the index and queues the one inside an open container.
+     */
+    #[Test]
+    public function updateRecordsInQueueRemovesTheContentOfARestrictedContainer(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+        $connection->executeStatement(
+            'ALTER TABLE tt_content ADD COLUMN tx_container_parent INT DEFAULT 0 NOT NULL',
+        );
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_container_parent'] = [
+            'config' => [
+                'type'          => 'select',
+                'renderType'    => 'selectSingle',
+                'foreign_table' => 'tt_content',
+            ],
+        ];
+
+        foreach ([[20, 2], [21, 1]] as [$uid, $container]) {
+            $connection->insert(
+                'tt_content',
+                [
+                    'uid'                 => $uid,
+                    'pid'                 => 1,
+                    'header'              => 'Inside ' . $container,
+                    'tx_container_parent' => $container,
+                ],
+            );
+        }
+
+        $this->subject()->updateRecordsInQueue(1, 'tt_content', [20, 21]);
+
+        self::assertSame([['tt_content', [20]]], $this->removals);
+        self::assertSame([21], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
      * Tests that an update of closed records alone leaves the queue items of other
      * records in place.
      */

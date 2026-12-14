@@ -25,10 +25,12 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_chunk;
 use function array_filter;
+use function array_flip;
 use function array_intersect;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function array_unique;
 use function array_values;
 use function explode;
 use function in_array;
@@ -57,6 +59,18 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * assignment and "Hide at login".
      */
     private const array ANONYMOUS_GROUPS = ['0', '-1'];
+
+    /**
+     * The field that a container extension fills with the UID of the container of a content
+     * element.
+     */
+    private const string CONTAINER_PARENT_FIELD = 'tx_container_parent';
+
+    /**
+     * The number of parents that are followed from a content element, which ends a ring of
+     * parents.
+     */
+    private const int MAX_PARENT_DEPTH = 10;
 
     /**
      * Initializes the policy.
@@ -132,8 +146,9 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * Returns those of the given records an anonymous visitor cannot see.
      *
      * A record is closed by its own frontend groups or by those of its default language
-     * record. A content element is closed on a closed page as well. Files are never
-     * closed.
+     * record. A content element is closed on a closed page as well, and inside a closed
+     * parent, which is a container or a record that holds it by an inline relation. Files
+     * are never closed.
      *
      * @param string           $tableName      The table of the records
      * @param int[]            $recordUids     The records to decide
@@ -189,6 +204,115 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 $exception,
             );
         }
+    }
+
+    /**
+     * Returns the content elements that belong to the given records, directly or through a
+     * container within a container.
+     *
+     * The given records are not part of the result, and each element is reported once, so a
+     * ring of containers ends the search.
+     *
+     * @param string $tableName  The table of the records
+     * @param int[]  $recordUids The records whose content is looked for
+     *
+     * @return int[] The contained content elements, empty while the policy is disabled
+     *
+     * @throws AccessRestrictionException If the content elements cannot be read
+     */
+    #[Override]
+    public function findContainedContentUids(
+        string $tableName,
+        array $recordUids,
+    ): array {
+        if (
+            ($recordUids === [])
+            || !$this->isEnabled()
+        ) {
+            return [];
+        }
+
+        try {
+            $relations = $this->findContentParentRelations();
+            $visited   = [$tableName => array_flip($recordUids)];
+            $contained = [];
+            $level     = [[$tableName, $recordUids]];
+
+            while ($level !== []) {
+                $nextLevel = [];
+
+                foreach ($level as [$parentTable, $parentUids]) {
+                    foreach ($relations as [$relationTable, $field]) {
+                        if ($relationTable !== $parentTable) {
+                            continue;
+                        }
+
+                        $found = [];
+
+                        foreach (array_chunk($parentUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+                            foreach ($this->findContentUidsByField($field, $block) as $uid) {
+                                if (!isset($visited['tt_content'][$uid])) {
+                                    $visited['tt_content'][$uid] = true;
+                                    $contained[]                 = $uid;
+                                    $found[]                     = $uid;
+                                }
+                            }
+                        }
+
+                        if ($found !== []) {
+                            $nextLevel[] = ['tt_content', $found];
+                        }
+                    }
+                }
+
+                $level = $nextLevel;
+            }
+
+            return $contained;
+        } catch (Throwable $exception) {
+            throw new AccessRestrictionException(
+                'The contained content elements could not be determined.',
+                1795000003,
+                $exception,
+            );
+        }
+    }
+
+    /**
+     * Returns the live content elements whose field holds one of the given UIDs, hidden and
+     * expired ones included.
+     *
+     * @param string $field  The field of the content table
+     * @param int[]  $values The UIDs of the parent records
+     *
+     * @return int[] The UIDs of the content elements
+     */
+    private function findContentUidsByField(string $field, array $values): array
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('tt_content');
+
+        $queryBuilder
+            ->getRestrictions()
+            ->removeAll()
+            ->add(GeneralUtility::makeInstance(DeletedRestriction::class))
+            ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
+
+        $uids = $queryBuilder
+            ->select('uid')
+            ->from('tt_content')
+            ->where(
+                $queryBuilder->expr()->in(
+                    $field,
+                    $queryBuilder->quoteArrayBasedValueListToIntegerList($values),
+                ),
+            )
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return array_map(
+            static fn (int|string $uid): int => (int) $uid,
+            $uids,
+        );
     }
 
     /**
@@ -360,6 +484,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * @param string           $groupField     The frontend group column of the table
      * @param int[]            $recordUids     The records to decide
      * @param array<int, true> $closedPageUids The closed pages
+     * @param int              $depth          The number of parents that were followed to reach these records
      *
      * @return int[] The closed records
      */
@@ -368,9 +493,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
         string $groupField,
         array $recordUids,
         array $closedPageUids,
+        int $depth = 0,
     ): array {
         $parentField = $GLOBALS['TCA'][$tableName]['ctrl']['transOrigPointerField'] ?? null;
         $fields      = ['uid', 'pid', $groupField];
+        $relations   = ($tableName === 'tt_content') ? $this->findContentParentRelations() : [];
 
         if (
             is_string($parentField)
@@ -381,6 +508,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             $parentField = null;
         }
 
+        foreach ($relations as [, $relationField]) {
+            $fields[] = $relationField;
+        }
+
+        $fields = array_values(array_unique($fields));
         $closed = [];
 
         foreach (array_chunk($recordUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
@@ -405,13 +537,151 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 }
             }
 
+            $closedByParent = $this->findRowsOfClosedParents($relations, $rows, $closedPageUids, $depth);
+
             foreach ($rows as $row) {
                 if (
                     $this->isRestricted((string) $row[$groupField])
                     || (($parentField !== null) && isset($restrictedParents[(int) $row[$parentField]]))
                     || (($tableName === 'tt_content') && isset($closedPageUids[(int) $row['pid']]))
+                    || isset($closedByParent[(int) $row['uid']])
                 ) {
                     $closed[] = (int) $row['uid'];
+                }
+            }
+        }
+
+        return $closed;
+    }
+
+    /**
+     * Returns the relations by which a content element belongs to a parent record, from the
+     * TCA alone.
+     *
+     * A parent is the container of a container extension, which names it in the field
+     * tx_container_parent, or a record of a table with a frontend group column that holds the
+     * element by an inline relation, as a news record does.
+     *
+     * @return list<array{string, string, string}> The table of the parent, the field of the content element that holds the UID of the parent, and the frontend group column of the parent table
+     */
+    private function findContentParentRelations(): array
+    {
+        /** @var list<array{string, string}> $relations */
+        $relations = [];
+
+        if (isset($GLOBALS['TCA']['tt_content']['columns'][self::CONTAINER_PARENT_FIELD])) {
+            $relations[] = ['tt_content', self::CONTAINER_PARENT_FIELD];
+        }
+
+        /** @var array<string, array<string, mixed>> $definitions */
+        $definitions = $GLOBALS['TCA'] ?? [];
+
+        foreach ($definitions as $parentTable => $definition) {
+            if (
+                ($parentTable === 'pages')
+                || ($parentTable === 'sys_file_metadata')
+            ) {
+                continue;
+            }
+
+            $columns = $definition['columns'] ?? [];
+
+            if (!is_array($columns)) {
+                continue;
+            }
+
+            foreach ($columns as $column) {
+                $config = is_array($column) ? ($column['config'] ?? []) : [];
+
+                if (
+                    !is_array($config)
+                    || (($config['type'] ?? '') !== 'inline')
+                    || (($config['foreign_table'] ?? '') !== 'tt_content')
+                    || (($config['foreign_table_field'] ?? '') !== '')
+                ) {
+                    continue;
+                }
+
+                $foreignField = $config['foreign_field'] ?? '';
+
+                if (
+                    is_string($foreignField)
+                    && ($foreignField !== '')
+                ) {
+                    $relations[] = [(string) $parentTable, $foreignField];
+                }
+            }
+        }
+
+        $result = [];
+
+        foreach ($relations as [$parentTable, $field]) {
+            $parentGroupField = $GLOBALS['TCA'][$parentTable]['ctrl']['enablecolumns']['fe_group'] ?? null;
+
+            if (is_string($parentGroupField)) {
+                $result[] = [$parentTable, $field, $parentGroupField];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns those of the given content elements whose parent record is closed.
+     *
+     * The parent is judged like any record, so a container inside a restricted container is
+     * closed as well. A ring of parents ends at the depth limit and closes nothing by itself.
+     *
+     * @param list<array{string, string, string}>        $relations      The parent relations of the content table
+     * @param array<int, array<string, int|string|null>> $rows           The content elements with the fields of the relations
+     * @param array<int, true>                           $closedPageUids The closed pages
+     * @param int                                        $depth          The number of parents that were followed to reach these rows
+     *
+     * @return array<int, true> The closed content elements as keys
+     */
+    private function findRowsOfClosedParents(
+        array $relations,
+        array $rows,
+        array $closedPageUids,
+        int $depth,
+    ): array {
+        if (
+            ($relations === [])
+            || ($depth >= self::MAX_PARENT_DEPTH)
+        ) {
+            return [];
+        }
+
+        $closed = [];
+
+        foreach ($relations as [$parentTable, $field, $parentGroupField]) {
+            $parentUids = [];
+
+            foreach ($rows as $row) {
+                $parentUid = (int) ($row[$field] ?? 0);
+
+                if ($parentUid > 0) {
+                    $parentUids[$parentUid] = $parentUid;
+                }
+            }
+
+            if ($parentUids === []) {
+                continue;
+            }
+
+            $closedParents = array_flip(
+                $this->findClosedRows(
+                    $parentTable,
+                    $parentGroupField,
+                    array_values($parentUids),
+                    $closedPageUids,
+                    $depth + 1,
+                ),
+            );
+
+            foreach ($rows as $row) {
+                if (isset($closedParents[(int) ($row[$field] ?? 0)])) {
+                    $closed[(int) $row['uid']] = true;
                 }
             }
         }
