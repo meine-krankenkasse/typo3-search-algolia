@@ -126,6 +126,9 @@ class RecordMoveEventListener
             );
 
         if ($previousPid === null) {
+            // Without the former parent only the page itself can be found closed
+            $this->decideAccessAfterMove($rootPageId, null);
+
             return;
         }
 
@@ -139,13 +142,7 @@ class RecordMoveEventListener
             $this->updateMovedTree($rootPageId, $previousRootPageId);
         }
 
-        if ($this->event->getTable() === 'pages') {
-            $this->pageAccessCascade?->applyAfterMove(
-                $this->event->getRecordUid(),
-                $rootPageId,
-                $previousPid,
-            );
-        }
+        $this->decideAccessAfterMove($rootPageId, $previousPid);
 
         if ($this->isContentElementUpdate()) {
             // DataHandler moves the translations of the element, the children of its inline
@@ -275,5 +272,28 @@ class RecordMoveEventListener
     private function isContentElementUpdate(): bool
     {
         return $this->event->getTable() === 'tt_content';
+    }
+
+    /**
+     * Decides the tree of a moved page when the move closes or opens it.
+     *
+     * @param int      $rootPageId  The root page of the site the page was moved to
+     * @param int|null $previousPid The former parent of the page, none if it is unknown
+     *
+     * @return void
+     */
+    private function decideAccessAfterMove(
+        int $rootPageId,
+        ?int $previousPid,
+    ): void {
+        if ($this->event->getTable() !== 'pages') {
+            return;
+        }
+
+        $this->pageAccessCascade?->applyAfterMove(
+            $this->event->getRecordUid(),
+            $rootPageId,
+            $previousPid,
+        );
     }
 }

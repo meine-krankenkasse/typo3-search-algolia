@@ -29,6 +29,10 @@ use TYPO3\CMS\Core\Site\Entity\SiteInterface;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_keys;
+use function array_map;
+use function in_array;
+
 /**
  * Event listener for enhancing page documents with site-specific information and content.
  *
@@ -342,7 +346,12 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
             || !$policy->isEnabled()
         ) {
             return $this->contentRepository
-                ->findAllByPid($pageId, $columns, $contentElementTypes, $excludedColPos);
+                ->findAllByPid(
+                    $pageId,
+                    $columns,
+                    $contentElementTypes,
+                    $excludedColPos,
+                );
         }
 
         // The UID is read for the decision and removed again unless it was requested

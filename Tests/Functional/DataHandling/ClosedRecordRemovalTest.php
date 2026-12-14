@@ -26,9 +26,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
-use function array_map;
-use function sort;
-
 /**
  * Functional tests for the removal of records closed to anonymous visitors.
  *
@@ -74,7 +71,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
         $this->subject()->updateRecordsInQueue(1, 'tt_content', [1, 2]);
 
         self::assertSame([['tt_content', [2]]], $this->removals);
-        self::assertSame([1], $this->queuedContentUids());
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -88,7 +85,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
         $this->subject()->updateRecordsInQueue(1, 'tt_content', [2]);
 
-        self::assertSame([1], $this->queuedContentUids());
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -116,7 +113,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
         self::assertTrue($this->subject()->removeClosedRecords('tt_content', [2]));
 
         self::assertSame([['tt_content', [2]]], $this->removals);
-        self::assertSame([1], $this->queuedContentUids());
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -134,7 +131,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
             ->willThrowException(new RuntimeException('unreachable'));
 
         self::assertFalse($this->subject($engine)->removeClosedRecords('tt_content', [2]));
-        self::assertSame([2], $this->queuedContentUids());
+        self::assertSame([2], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -152,7 +149,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
         self::assertFalse(
             $this->createSubject($searchEngineFactory, $this->policy())->removeClosedRecords('tt_content', [2]),
         );
-        self::assertSame([2], $this->queuedContentUids());
+        self::assertSame([2], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -175,11 +172,11 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
         $subject->processContentElementsOfPage(1, false);
 
         self::assertSame([], $this->removals);
-        self::assertSame([1], $this->queuedContentUids());
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
-     * Tests that a disabled option queues a restricted record as before.
+     * Tests that a disabled option queues a restricted record.
      */
     #[Test]
     public function updateRecordsInQueueQueuesARestrictedRecordWhileTheOptionIsDisabled(): void
@@ -189,7 +186,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
         $this->subject()->updateRecordsInQueue(1, 'tt_content', [2]);
 
         self::assertSame([], $this->removals);
-        self::assertSame([2], $this->queuedContentUids());
+        self::assertSame([2], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -207,7 +204,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
         $this->get(RecordHandler::class)->updateRecordsInQueue(1, 'tt_content', [2], false);
 
-        self::assertSame([1], $this->queuedContentUids());
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -289,25 +286,5 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
                 self::QUEUE_TABLE,
                 ['table_name' => 'tt_content', 'record_uid' => $recordUid, 'service_uid' => 2],
             );
-    }
-
-    /**
-     * Returns the queued content elements in ascending order.
-     *
-     * @return int[]
-     */
-    private function queuedContentUids(): array
-    {
-        $uids = array_map(
-            static fn (int|string $uid): int => (int) $uid,
-            $this->getConnectionPool()
-                ->getConnectionForTable(self::QUEUE_TABLE)
-                ->select(['record_uid'], self::QUEUE_TABLE, ['table_name' => 'tt_content'])
-                ->fetchFirstColumn(),
-        );
-
-        sort($uids);
-
-        return $uids;
     }
 }

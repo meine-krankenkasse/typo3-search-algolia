@@ -106,6 +106,12 @@ class RecordUpdateEventListener
      * 6. For pages, also processes the content elements on the page and, when the state that
      *    the page passes on to its subpages changed, the subpages, to ensure that the page tree
      *    is properly indexed
+     * 7. For pages whose frontend group, extension to subpages or page type changed, and for
+     *    saves that name no field, decides the whole tree again while closed records are
+     *    excluded, which removes the documents that became closed and queues the ones that
+     *    became open
+     * 8. For default language records, decides their translations again, because the access
+     *    of a translation follows its default language record
      *
      * The method handles different types of records differently:
      * - Regular records are simply updated in the queue and index
@@ -266,8 +272,9 @@ class RecordUpdateEventListener
     }
 
     /**
-     * Tells whether the save of a page can change who may open its tree: it names a field
-     * of the access, or it names no field, as the publish of a workspace change does.
+     * Tells whether the save of a page can change who may open its tree. That is the case
+     * when it names a field of the access, or when it names no field, as the publish of a
+     * workspace change does.
      *
      * @return bool TRUE if the tree of the page is decided again
      */

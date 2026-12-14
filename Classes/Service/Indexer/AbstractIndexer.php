@@ -37,9 +37,11 @@ use function array_chunk;
 use function array_filter;
 use function array_flip;
 use function array_map;
+use function array_push;
 use function array_slice;
 use function array_unique;
 use function array_values;
+use function count;
 
 /**
  * Abstract base class for all indexers.
@@ -626,7 +628,12 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             }
 
             $rows = $this
-                ->fetchRecords($queryBuilder, $constraints, $limit, false, $offset)
+                ->fetchRecords(
+                    $queryBuilder,
+                    $constraints,
+                    $limit,
+                    offset: $offset,
+                )
                 ->fetchAllAssociative();
 
             array_push($open, ...$this->excludeClosedRecords($rows));

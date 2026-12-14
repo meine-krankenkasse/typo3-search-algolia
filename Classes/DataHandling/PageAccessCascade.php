@@ -104,9 +104,18 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
         try {
             $closedPageUids = $this->accessRestrictionPolicy->findClosedPageUids();
             $closedPages    = $this->accessRestrictionPolicy
-                ->findClosedRecordUids('pages', $pageUids, $closedPageUids);
+                ->findClosedRecordUids(
+                    'pages',
+                    $pageUids,
+                    $closedPageUids,
+                );
+
             $closedContent = $this->accessRestrictionPolicy
-                ->findClosedRecordUids('tt_content', $contentUids, $closedPageUids);
+                ->findClosedRecordUids(
+                    'tt_content',
+                    $contentUids,
+                    $closedPageUids,
+                );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(
                 'A page tree was not decided, because the access to its records is unknown',
@@ -137,7 +146,12 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
             // Records an indexing service rejects for another reason keep their documents,
             // which are decided by the save that rejected them
             $this->recordHandler
-                ->updateRecordsInQueue($pageRootId, 'pages', $openPageUids, false);
+                ->updateRecordsInQueue(
+                    $pageRootId,
+                    'pages',
+                    $openPageUids,
+                    false,
+                );
 
             $openContentUids = array_values(
                 array_diff(
@@ -147,7 +161,12 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
             );
 
             $this->recordHandler
-                ->updateRecordsInQueue($pageRootId, 'tt_content', $openContentUids, false);
+                ->updateRecordsInQueue(
+                    $pageRootId,
+                    'tt_content',
+                    $openContentUids,
+                    false,
+                );
         }
     }
 

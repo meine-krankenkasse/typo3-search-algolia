@@ -25,11 +25,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTest
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 use function array_filter;
-use function array_map;
 use function count;
 use function sort;
 
@@ -65,7 +63,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     {
         $this->pageIndexer()->enqueueAll();
 
-        self::assertSame([1, 3, 9, 10, 11], $this->queuedRecordUids('pages'));
+        self::assertSame([1, 3, 9, 10, 11], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -76,7 +74,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     {
         $this->contentIndexer()->enqueueAll();
 
-        self::assertSame([1, 7], $this->queuedRecordUids('tt_content'));
+        self::assertSame([1, 7], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -86,7 +84,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     public function enqueueEligibleAcceptsNoClosedRecord(): void
     {
         self::assertSame([3], $this->pageIndexer()->enqueueEligible([2, 3, 5]));
-        self::assertSame([3], $this->queuedRecordUids('pages'));
+        self::assertSame([3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -97,7 +95,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     {
         self::assertSame(0, $this->pageIndexer()->enqueueOne(2));
         self::assertSame(1, $this->pageIndexer()->enqueueOne(3));
-        self::assertSame([3], $this->queuedRecordUids('pages'));
+        self::assertSame([3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -125,20 +123,42 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
              */
             public array $blockSizes = [];
 
+            /**
+             * Wraps the policy of the container.
+             *
+             * @param AccessRestrictionPolicyInterface $inner The policy that decides
+             */
             public function __construct(private readonly AccessRestrictionPolicyInterface $inner)
             {
             }
 
+            /**
+             * Answers like the wrapped policy.
+             */
             public function isEnabled(): bool
             {
                 return $this->inner->isEnabled();
             }
 
+            /**
+             * Answers like the wrapped policy.
+             *
+             * @return array<int, true>
+             */
             public function findClosedPageUids(): array
             {
                 return $this->inner->findClosedPageUids();
             }
 
+            /**
+             * Records how many records are decided in this call and answers like the wrapped policy.
+             *
+             * @param string           $tableName      The table of the records
+             * @param int[]            $recordUids     The records to decide
+             * @param array<int, true> $closedPageUids The closed pages
+             *
+             * @return int[]
+             */
             public function findClosedRecordUids(string $tableName, array $recordUids, array $closedPageUids): array
             {
                 $this->blockSizes[] = count($recordUids);
@@ -161,7 +181,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that a disabled option queues closed records as before.
+     * Tests that a disabled option queues closed records.
      */
     #[Test]
     public function aDisabledOptionQueuesClosedRecords(): void
@@ -222,29 +242,6 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
         self::assertInstanceOf(IndexingService::class, $indexingService);
 
         return $indexingService;
-    }
-
-    /**
-     * Returns the queued record UIDs of a table in ascending order.
-     *
-     * @param string $tableName The table of the records
-     *
-     * @return int[]
-     */
-    private function queuedRecordUids(string $tableName): array
-    {
-        $uids = $this->get(ConnectionPool::class)
-            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_queueitem')
-            ->select(
-                ['record_uid'],
-                'tx_typo3searchalgolia_domain_model_queueitem',
-                ['table_name' => $tableName],
-            )
-            ->fetchFirstColumn();
-
-        return $this->sorted(
-            array_map(static fn (int|string $uid): int => (int) $uid, $uids),
-        );
     }
 
     /**
