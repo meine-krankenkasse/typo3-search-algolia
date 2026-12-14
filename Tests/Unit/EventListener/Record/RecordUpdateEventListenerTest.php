@@ -26,7 +26,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -43,20 +43,20 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[UsesClass(PublicationWindow::class)]
 final class RecordUpdateEventListenerTest extends TestCase
 {
-    private MockObject&RecordHandlerInterface $recordHandlerMock;
+    private Stub&RecordHandlerInterface $recordHandlerMock;
 
-    private MockObject&RecordRepositoryInterface $recordRepositoryMock;
+    private Stub&RecordRepositoryInterface $recordRepositoryMock;
 
-    private MockObject&PageRepositoryInterface $pageRepositoryMock;
+    private Stub&PageRepositoryInterface $pageRepositoryMock;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->recordHandlerMock    = $this->createMock(RecordHandlerInterface::class);
-        $this->recordRepositoryMock = $this->createMock(RecordRepositoryInterface::class);
-        $this->pageRepositoryMock   = $this->createMock(PageRepositoryInterface::class);
+        $this->recordHandlerMock    = self::createStub(RecordHandlerInterface::class);
+        $this->recordRepositoryMock = self::createStub(RecordRepositoryInterface::class);
+        $this->pageRepositoryMock   = self::createStub(PageRepositoryInterface::class);
 
         $GLOBALS['TCA']['pages']['ctrl']['enablecolumns']['disabled']      = 'hidden';
         $GLOBALS['TCA']['pages']['ctrl']['delete']                         = 'deleted';
@@ -92,20 +92,23 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeUpdatesRecordInQueueWhenEnabled(): void
     {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('updateRecordsInQueue')
             ->with(1, 'pages', [42], true);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('removeRecords');
 
@@ -119,15 +122,18 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeAsksForNoRemovalWhenTheRecordWasCreated(): void
     {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('updateRecordsInQueue')
             ->with(1, 'pages', [42], false);
@@ -143,25 +149,28 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeDequeuesRecordWhenDisabled(): void
     {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 1, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('updateRecordsInQueue');
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('removeRecords')
             ->with(1, 'pages', [42]);
 
         // Pages table also triggers processContentElementsOfPage
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('processContentElementsOfPage')
             ->with(42, true);
@@ -185,6 +194,9 @@ final class RecordUpdateEventListenerTest extends TestCase
         int $endtime,
         bool $removed,
     ): void {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(
@@ -197,19 +209,19 @@ final class RecordUpdateEventListenerTest extends TestCase
                 ],
             );
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects($removed ? self::never() : self::once())
             ->method('updateRecordsInQueue');
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects($removed ? self::once() : self::never())
             ->method('removeRecords');
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('processContentElementsOfPage')
             ->with(42, $removed);
@@ -237,31 +249,36 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeProcessesPageOfContentElementForTtContent(): void
     {
+        $recordHandlerMock          = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock    = $recordHandlerMock;
+        $recordRepositoryMock       = $this->createMock(RecordRepositoryInterface::class);
+        $this->recordRepositoryMock = $recordRepositoryMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $indexerMock         = $this->createMock(IndexerInterface::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(IndexerInterface::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $generator = (static function () use ($indexingServiceMock, $indexerMock): Generator {
             yield $indexingServiceMock => $indexerMock;
         })();
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('createIndexerGenerator')
             ->willReturn($generator);
 
-        $this->recordRepositoryMock
+        $recordRepositoryMock
             ->method('findPid')
             ->with('tt_content', 99)
             ->willReturn(10);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('processPageOfContentElement')
             ->with(1, 10);
@@ -279,24 +296,29 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeRemovesAPageBelowAHiddenPageThatExtendsItsState(): void
     {
-        $this->pageRepositoryMock
+        $recordHandlerMock        = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock  = $recordHandlerMock;
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 7]);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->method('hasHidingAncestor')
             ->with(42)
             ->willReturn(true);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('updateRecordsInQueue');
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('removeRecords')
             ->with(1, 'pages', [42]);
@@ -311,29 +333,36 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeRemovesAContentElementOnAPageBelowAHiddenPageThatExtendsItsState(): void
     {
-        $this->pageRepositoryMock
+        $recordHandlerMock          = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock    = $recordHandlerMock;
+        $recordRepositoryMock       = $this->createMock(RecordRepositoryInterface::class);
+        $this->recordRepositoryMock = $recordRepositoryMock;
+        $pageRepositoryMock         = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock   = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'pid' => 10]);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->method('hasHidingAncestor')
             ->with(10)
             ->willReturn(true);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->recordRepositoryMock
+        $recordRepositoryMock
             ->method('findPid')
             ->with('tt_content', 99)
             ->willReturn(10);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('updateRecordsInQueue');
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('removeRecords')
             ->with(1, 'tt_content', [99]);
@@ -348,16 +377,21 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeQueuesAContentElementOnAPageThatNoHiddenPageAboveHides(): void
     {
-        $this->pageRepositoryMock
+        $recordHandlerMock        = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock  = $recordHandlerMock;
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'pid' => 10]);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->method('hasHidingAncestor')
             ->with(10)
             ->willReturn(false);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
@@ -365,12 +399,12 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->method('findPid')
             ->willReturn(10);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('updateRecordsInQueue')
             ->with(1, 'tt_content', [99]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('processPageOfContentElement')
             ->with(1, 10);
@@ -385,7 +419,12 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeRemovesTheSubpagesOfAPageThatIsShownBelowAHiddenPage(): void
     {
-        $this->pageRepositoryMock
+        $recordHandlerMock        = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock  = $recordHandlerMock;
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -395,26 +434,26 @@ final class RecordUpdateEventListenerTest extends TestCase
                 return ['hidden' => 0, 'deleted' => 0, 'no_search' => 0];
             });
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->method('hasHidingAncestor')
             ->with(42)
             ->willReturn(true);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->method('getPageIdsRecursive')
             ->willReturn([100, 101]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('updateRecordsInQueue');
 
         $removed = [];
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('removeRecords')
             ->willReturnCallback(
                 static function (int $rootPageId, string $table, array $uids) use (&$removed): void {
@@ -434,31 +473,36 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeSkipsPageUpdateWhenContentElementHasNoPage(): void
     {
+        $recordHandlerMock          = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock    = $recordHandlerMock;
+        $recordRepositoryMock       = $this->createMock(RecordRepositoryInterface::class);
+        $this->recordRepositoryMock = $recordRepositoryMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $indexerMock         = $this->createMock(IndexerInterface::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(IndexerInterface::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $generator = (static function () use ($indexingServiceMock, $indexerMock): Generator {
             yield $indexingServiceMock => $indexerMock;
         })();
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('createIndexerGenerator')
             ->willReturn($generator);
 
-        $this->recordRepositoryMock
+        $recordRepositoryMock
             ->method('findPid')
             ->with('tt_content', 99)
             ->willReturn(false);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('processPageOfContentElement');
 
@@ -474,26 +518,29 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotProcessPageForNonContentElements(): void
     {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $indexerMock         = $this->createMock(IndexerInterface::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(IndexerInterface::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $generator = (static function () use ($indexingServiceMock, $indexerMock): Generator {
             yield $indexingServiceMock => $indexerMock;
         })();
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('createIndexerGenerator')
             ->willReturn($generator);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::never())
             ->method('processPageOfContentElement');
 
@@ -509,26 +556,29 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeProcessesContentElementsWhenPageUpdated(): void
     {
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $indexerMock         = $this->createMock(IndexerInterface::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(IndexerInterface::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $generator = (static function () use ($indexingServiceMock, $indexerMock): Generator {
             yield $indexingServiceMock => $indexerMock;
         })();
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->method('createIndexerGenerator')
             ->willReturn($generator);
 
-        $this->recordHandlerMock
+        $recordHandlerMock
             ->expects(self::once())
             ->method('processContentElementsOfPage')
             ->with(42, false);
@@ -592,6 +642,9 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeRemovesTheSubpagesWhenAPageThatExtendsToSubpagesIsHidden(): void
     {
+        $recordRepositoryMock       = $this->createMock(RecordRepositoryInterface::class);
+        $this->recordRepositoryMock = $recordRepositoryMock;
+
         $this->pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
@@ -621,7 +674,7 @@ final class RecordUpdateEventListenerTest extends TestCase
                 },
             );
 
-        $this->recordRepositoryMock
+        $recordRepositoryMock
             ->method('findUidsByPids')
             ->with('tt_content', [100, 101])
             ->willReturn([500, 501]);
@@ -697,7 +750,10 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeWalksThroughHiddenSubpagesWhenAPageThatExtendsToSubpagesIsHidden(): void
     {
-        $this->pageRepositoryMock
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -712,7 +768,7 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->willReturn(1);
 
         // Hidden subpages are not excluded from the walk
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->expects(self::once())
             ->method('getPageIdsRecursive')
             ->with([42], self::anything(), false, false)
@@ -770,7 +826,10 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeDecidesTheSubpagesOfAPublishedPageThatExtendsToThem(): void
     {
-        $this->pageRepositoryMock
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -784,7 +843,7 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->expects(self::once())
             ->method('getPageIdsRecursive')
             ->willReturn([100]);
@@ -813,7 +872,10 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeQueuesTheSubpagesOfAPublishedHiddenPageThatNoLongerExtends(): void
     {
-        $this->pageRepositoryMock
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -827,7 +889,7 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->expects(self::once())
             ->method('getPageIdsRecursive')
             ->willReturn([100]);
@@ -895,7 +957,10 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeLeavesTheSubpagesWhenAHiddenPageDoesNotExtendToThem(): void
     {
-        $this->pageRepositoryMock
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -909,7 +974,7 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->expects(self::never())
             ->method('getPageIdsRecursive');
 
@@ -925,7 +990,10 @@ final class RecordUpdateEventListenerTest extends TestCase
     #[Test]
     public function invokeSkipsSubpageProcessingWhenNotRequired(): void
     {
-        $this->pageRepositoryMock
+        $pageRepositoryMock       = $this->createMock(PageRepositoryInterface::class);
+        $this->pageRepositoryMock = $pageRepositoryMock;
+
+        $pageRepositoryMock
             ->method('getPageRecord')
             ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
                 if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
@@ -939,7 +1007,7 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->method('getRecordRootPageId')
             ->willReturn(1);
 
-        $this->pageRepositoryMock
+        $pageRepositoryMock
             ->expects(self::never())
             ->method('getPageIdsRecursive');
 

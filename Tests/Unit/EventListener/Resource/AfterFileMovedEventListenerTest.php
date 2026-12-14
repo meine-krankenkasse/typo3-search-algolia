@@ -47,7 +47,7 @@ class AfterFileMovedEventListenerTest extends TestCase
     #[Test]
     public function invokeDispatchesMoveEventWhenMetadataUidIsValid(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -67,8 +67,8 @@ class AfterFileMovedEventListenerTest extends TestCase
                     && $event->getTargetPid() === 0,
             ));
 
-        $folderMock         = $this->createMock(Folder::class);
-        $originalFolderMock = $this->createMock(Folder::class);
+        $folderMock         = self::createStub(Folder::class);
+        $originalFolderMock = self::createStub(Folder::class);
         $fileMovedEvent     = new AfterFileMovedEvent($fileMock, $folderMock, $originalFolderMock);
 
         $listener = new AfterFileMovedEventListener($eventDispatcherMock, $fileHandlerMock);
@@ -83,7 +83,7 @@ class AfterFileMovedEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotDispatchEventWhenMetadataUidIsFalse(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -98,8 +98,8 @@ class AfterFileMovedEventListenerTest extends TestCase
             ->expects(self::never())
             ->method('dispatch');
 
-        $folderMock         = $this->createMock(Folder::class);
-        $originalFolderMock = $this->createMock(Folder::class);
+        $folderMock         = self::createStub(Folder::class);
+        $originalFolderMock = self::createStub(Folder::class);
         $fileMovedEvent     = new AfterFileMovedEvent($fileMock, $folderMock, $originalFolderMock);
 
         $listener = new AfterFileMovedEventListener($eventDispatcherMock, $fileHandlerMock);

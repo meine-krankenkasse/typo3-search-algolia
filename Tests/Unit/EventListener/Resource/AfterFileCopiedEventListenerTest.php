@@ -47,8 +47,8 @@ final class AfterFileCopiedEventListenerTest extends TestCase
     #[Test]
     public function invokeDispatchesUpdateEventWhenNewFileHasMetadataUid(): void
     {
-        $originalFileMock = $this->createMock(File::class);
-        $newFileMock      = $this->createMock(FileInterface::class);
+        $originalFileMock = self::createStub(File::class);
+        $newFileMock      = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -68,7 +68,7 @@ final class AfterFileCopiedEventListenerTest extends TestCase
                     && $event->isNew(),
             ));
 
-        $folderMock      = $this->createMock(Folder::class);
+        $folderMock      = self::createStub(Folder::class);
         $fileCopiedEvent = new AfterFileCopiedEvent($originalFileMock, $folderMock, 'newfile.pdf', $newFileMock);
 
         $listener = new AfterFileCopiedEventListener($eventDispatcherMock, $fileHandlerMock);
@@ -82,8 +82,8 @@ final class AfterFileCopiedEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotDispatchEventWhenNewFileHasNoMetadata(): void
     {
-        $originalFileMock = $this->createMock(File::class);
-        $newFileMock      = $this->createMock(FileInterface::class);
+        $originalFileMock = self::createStub(File::class);
+        $newFileMock      = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -98,7 +98,7 @@ final class AfterFileCopiedEventListenerTest extends TestCase
             ->expects(self::never())
             ->method('dispatch');
 
-        $folderMock      = $this->createMock(Folder::class);
+        $folderMock      = self::createStub(Folder::class);
         $fileCopiedEvent = new AfterFileCopiedEvent($originalFileMock, $folderMock, 'newfile.pdf', $newFileMock);
 
         $listener = new AfterFileCopiedEventListener($eventDispatcherMock, $fileHandlerMock);
@@ -112,7 +112,7 @@ final class AfterFileCopiedEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotDispatchEventWhenNewFileIsNotFileInterface(): void
     {
-        $originalFileMock = $this->createMock(File::class);
+        $originalFileMock = self::createStub(File::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -126,7 +126,7 @@ final class AfterFileCopiedEventListenerTest extends TestCase
             ->expects(self::never())
             ->method('dispatch');
 
-        $folderMock      = $this->createMock(Folder::class);
+        $folderMock      = self::createStub(Folder::class);
         $fileCopiedEvent = new AfterFileCopiedEvent($originalFileMock, $folderMock, 'newfile.pdf', null);
 
         $listener = new AfterFileCopiedEventListener($eventDispatcherMock, $fileHandlerMock);

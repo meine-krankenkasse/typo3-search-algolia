@@ -18,7 +18,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -35,7 +35,7 @@ final class CategoryChangeEventListenerTest extends TestCase
     /**
      * The requeuer the listener delegates to.
      */
-    private CategoryRecordRequeuerInterface&MockObject $requeuerMock;
+    private CategoryRecordRequeuerInterface&Stub $requeuerMock;
 
     /**
      * The listener under test.
@@ -52,7 +52,7 @@ final class CategoryChangeEventListenerTest extends TestCase
     {
         parent::setUp();
 
-        $this->requeuerMock = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->requeuerMock = self::createStub(CategoryRecordRequeuerInterface::class);
         $this->subject      = new CategoryChangeEventListener($this->requeuerMock);
     }
 
@@ -62,7 +62,11 @@ final class CategoryChangeEventListenerTest extends TestCase
     #[Test]
     public function requeuesTheRecordsOfAnUpdatedCategory(): void
     {
-        $this->requeuerMock
+        $requeuerMock       = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->requeuerMock = $requeuerMock;
+        $this->subject      = new CategoryChangeEventListener($requeuerMock);
+
+        $requeuerMock
             ->expects(self::once())
             ->method('requeue')
             ->with(39);
@@ -82,7 +86,11 @@ final class CategoryChangeEventListenerTest extends TestCase
     #[Test]
     public function ignoresOtherTables(): void
     {
-        $this->requeuerMock->expects(self::never())->method('requeue');
+        $requeuerMock       = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->requeuerMock = $requeuerMock;
+        $this->subject      = new CategoryChangeEventListener($requeuerMock);
+
+        $requeuerMock->expects(self::never())->method('requeue');
 
         ($this->subject)(
             new DataHandlerRecordUpdateEvent(
