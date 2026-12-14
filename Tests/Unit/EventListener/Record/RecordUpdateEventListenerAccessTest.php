@@ -21,9 +21,10 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyI
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -39,30 +40,30 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[UsesClass(PublicationWindow::class)]
 final class RecordUpdateEventListenerAccessTest extends TestCase
 {
-    private MockObject&RecordHandlerInterface $recordHandlerMock;
+    private Stub&RecordHandlerInterface $recordHandlerStub;
 
-    private MockObject&RecordRepositoryInterface $recordRepositoryMock;
+    private Stub&RecordRepositoryInterface $recordRepositoryStub;
 
-    private MockObject&PageRepositoryInterface $pageRepositoryMock;
+    private Stub&PageRepositoryInterface $pageRepositoryStub;
 
-    private MockObject&PageAccessCascadeInterface $cascadeMock;
+    private Stub&PageAccessCascadeInterface $cascadeStub;
 
-    private MockObject&AccessRestrictionPolicyInterface $policyMock;
+    private Stub&AccessRestrictionPolicyInterface $policyStub;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->recordHandlerMock    = $this->createMock(RecordHandlerInterface::class);
-        $this->recordRepositoryMock = $this->createMock(RecordRepositoryInterface::class);
-        $this->pageRepositoryMock   = $this->createMock(PageRepositoryInterface::class);
-        $this->cascadeMock          = $this->createMock(PageAccessCascadeInterface::class);
-        $this->policyMock           = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $this->recordHandlerStub    = self::createStub(RecordHandlerInterface::class);
+        $this->recordRepositoryStub = self::createStub(RecordRepositoryInterface::class);
+        $this->pageRepositoryStub   = self::createStub(PageRepositoryInterface::class);
+        $this->cascadeStub          = self::createStub(PageAccessCascadeInterface::class);
+        $this->policyStub           = self::createStub(AccessRestrictionPolicyInterface::class);
 
-        $this->policyMock->method('isEnabled')
+        $this->policyStub->method('isEnabled')
             ->willReturn(true);
-        $this->recordHandlerMock->method('getRecordRootPageId')
+        $this->recordHandlerStub->method('getRecordRootPageId')
             ->willReturn(1);
 
         $GLOBALS['TCA']['pages']['ctrl']['enablecolumns']['disabled']      = 'hidden';
@@ -88,14 +89,49 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     #[Test]
     public function aPageSaveNamingTheAccessDecidesTheTree(): void
     {
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->cascadeMock->expects(self::once())
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::once())
             ->method('apply')
             ->with(42, 1);
 
-        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42, ['fe_group' => '3']));
+        $this->createListener(cascade: $cascade)(new DataHandlerRecordUpdateEvent('pages', 42, ['fe_group' => '3']));
+    }
+
+    /**
+     * Tests that a page save that names the extension of its state to the subpages or its
+     * page type decides the tree of the page.
+     *
+     * @param array<string, int|string> $fields The fields of the save
+     */
+    #[Test]
+    #[DataProvider('fieldsOfThePageAccessProvider')]
+    public function aPageSaveNamingAFieldOfTheAccessDecidesTheTree(array $fields): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::once())
+            ->method('apply')
+            ->with(42, 1);
+
+        $this->createListener(cascade: $cascade)(new DataHandlerRecordUpdateEvent('pages', 42, $fields));
+    }
+
+    /**
+     * Provides the fields that change the access to a page besides the frontend group.
+     *
+     * @return array<string, array{array<string, int|string>}>
+     */
+    public static function fieldsOfThePageAccessProvider(): array
+    {
+        return [
+            'extension to the subpages' => [['extendToSubpages' => 1]],
+            'page type'                 => [['doktype' => 6]],
+        ];
     }
 
     /**
@@ -104,13 +140,14 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     #[Test]
     public function aPageSaveNamingOnlyOtherFieldsDecidesNoTree(): void
     {
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->cascadeMock->expects(self::never())
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::never())
             ->method('apply');
 
-        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42, ['title' => 'New']));
+        $this->createListener(cascade: $cascade)(new DataHandlerRecordUpdateEvent('pages', 42, ['title' => 'New']));
     }
 
     /**
@@ -120,14 +157,15 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     #[Test]
     public function aPageSaveNamingNoFieldDecidesTheTree(): void
     {
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
 
-        $this->cascadeMock->expects(self::once())
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::once())
             ->method('apply')
             ->with(42, 1);
 
-        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42));
+        $this->createListener(cascade: $cascade)(new DataHandlerRecordUpdateEvent('pages', 42));
     }
 
     /**
@@ -136,15 +174,14 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     #[Test]
     public function aContentElementSaveDecidesItsTranslations(): void
     {
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
-        $this->recordRepositoryMock->method('findTranslationUids')
-            ->with('tt_content', [7])
+        $this->recordRepositoryStub->method('findTranslationUids')
             ->willReturn([8, 9]);
 
         $calls = [];
 
-        $this->recordHandlerMock->method('updateRecordsInQueue')
+        $this->recordHandlerStub->method('updateRecordsInQueue')
             ->willReturnCallback(
                 static function (int $root, string $table, array $uids, bool $remove) use (&$calls): void {
                     $calls[] = [$table, $uids, $remove];
@@ -163,16 +200,19 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     #[Test]
     public function aHiddenContentElementStillDecidesItsTranslations(): void
     {
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 1, 'deleted' => 0, 'no_search' => 0]);
-        $this->recordRepositoryMock->method('findTranslationUids')
+        $this->recordRepositoryStub->method('findTranslationUids')
             ->willReturn([8]);
 
-        $this->recordHandlerMock->expects(self::once())
+        $recordHandler = $this->createMock(RecordHandlerInterface::class);
+        $recordHandler->method('getRecordRootPageId')
+            ->willReturn(1);
+        $recordHandler->expects(self::once())
             ->method('updateRecordsInQueue')
             ->with(1, 'tt_content', [8], false);
 
-        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 7));
+        $this->createListener(recordHandler: $recordHandler)(new DataHandlerRecordUpdateEvent('tt_content', 7));
     }
 
     /**
@@ -185,19 +225,21 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $policy->method('isEnabled')
             ->willReturn(false);
 
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
-        $this->recordRepositoryMock->expects(self::never())
+
+        $recordRepository = $this->createMock(RecordRepositoryInterface::class);
+        $recordRepository->expects(self::never())
             ->method('findTranslationUids');
-        $this->cascadeMock->expects(self::never())
+
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::never())
             ->method('apply');
 
-        $listener = new RecordUpdateEventListener(
-            $this->recordHandlerMock,
-            $this->recordRepositoryMock,
-            $this->pageRepositoryMock,
-            $this->cascadeMock,
-            $policy,
+        $listener = $this->createListener(
+            cascade: $cascade,
+            recordRepository: $recordRepository,
+            policy: $policy,
         );
 
         $listener(new DataHandlerRecordUpdateEvent('tt_content', 7));
@@ -212,25 +254,36 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     {
         unset($GLOBALS['TCA']['tt_content']['ctrl']['enablecolumns']['fe_group']);
 
-        $this->pageRepositoryMock->method('getPageRecord')
+        $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
-        $this->recordRepositoryMock->expects(self::never())
+
+        $recordRepository = $this->createMock(RecordRepositoryInterface::class);
+        $recordRepository->expects(self::never())
             ->method('findTranslationUids');
 
-        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 7));
+        $this->createListener(recordRepository: $recordRepository)(new DataHandlerRecordUpdateEvent('tt_content', 7));
     }
 
     /**
-     * Creates the listener with the cascade and the policy.
+     * Creates the listener, with the stubs of the test for every collaborator that is not given.
+     *
+     * @param PageAccessCascadeInterface|null       $cascade          The cascade
+     * @param RecordHandlerInterface|null           $recordHandler    The record handler
+     * @param RecordRepositoryInterface|null        $recordRepository The record repository
+     * @param AccessRestrictionPolicyInterface|null $policy           The policy
      */
-    private function createListener(): RecordUpdateEventListener
-    {
+    private function createListener(
+        ?PageAccessCascadeInterface $cascade = null,
+        ?RecordHandlerInterface $recordHandler = null,
+        ?RecordRepositoryInterface $recordRepository = null,
+        ?AccessRestrictionPolicyInterface $policy = null,
+    ): RecordUpdateEventListener {
         return new RecordUpdateEventListener(
-            $this->recordHandlerMock,
-            $this->recordRepositoryMock,
-            $this->pageRepositoryMock,
-            $this->cascadeMock,
-            $this->policyMock,
+            $recordHandler ?? $this->recordHandlerStub,
+            $recordRepository ?? $this->recordRepositoryStub,
+            $this->pageRepositoryStub,
+            $cascade ?? $this->cascadeStub,
+            $policy ?? $this->policyStub,
         );
     }
 }

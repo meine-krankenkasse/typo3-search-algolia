@@ -131,6 +131,38 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a hidden page below the start page, which extends its state, keeps the
+     * pages below it out of the queue.
+     */
+    #[Test]
+    public function applyQueuesNothingBelowAHiddenExtendingPageInsideTheTree(): void
+    {
+        $this->addPage(30, 9);
+        $this->addPage(31, 30, ['hidden' => 1, 'extendToSubpages' => 1]);
+        $this->addPage(32, 31);
+
+        $this->subject()->apply(30, 1);
+
+        self::assertSame([1 => [30, 31]], $this->queued['pages']);
+    }
+
+    /**
+     * Tests that a hidden page that does not extend its state leaves the pages below it
+     * in the queue.
+     */
+    #[Test]
+    public function applyQueuesThePagesBelowAHiddenPageThatDoesNotExtend(): void
+    {
+        $this->addPage(30, 9);
+        $this->addPage(31, 30, ['hidden' => 1]);
+        $this->addPage(32, 31);
+
+        $this->subject()->apply(30, 1);
+
+        self::assertSame([1 => [30, 31, 32]], $this->queued['pages']);
+    }
+
+    /**
      * Tests that a ring in the page tree ends the walk.
      */
     #[Test]
