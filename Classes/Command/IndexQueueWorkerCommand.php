@@ -13,11 +13,14 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Command;
 
 use Algolia\AlgoliaSearch\Exceptions\BadRequestException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use Override;
 use Psr\Log\LoggerAwareInterface;
@@ -74,13 +77,16 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * injection pattern to ensure the command has access to all required
      * functionality without creating tight coupling.
      *
-     * @param PersistenceManagerInterface $persistenceManager        TYPO3 persistence manager for database operations
-     * @param Registry                    $registry                  TYPO3 registry for persistent storage
-     * @param ConnectionPool              $connectionPool            Database connection pool for direct queries
-     * @param QueueItemRepository         $queueItemRepository       Repository for queue item operations
-     * @param IndexingServiceRepository   $indexingServiceRepository Repository for indexing service configurations
-     * @param QueueStatusServiceInterface $queueStatusService        Service for tracking indexing execution status
-     * @param IndexerFactory              $indexerFactory            Factory for creating indexer instances
+     * @param PersistenceManagerInterface           $persistenceManager        TYPO3 persistence manager for database operations
+     * @param Registry                              $registry                  TYPO3 registry for persistent storage
+     * @param ConnectionPool                        $connectionPool            Database connection pool for direct queries
+     * @param QueueItemRepository                   $queueItemRepository       Repository for queue item operations
+     * @param IndexingServiceRepository             $indexingServiceRepository Repository for indexing service configurations
+     * @param QueueStatusServiceInterface           $queueStatusService        Service for tracking indexing execution status
+     * @param IndexerFactory                        $indexerFactory            Factory for creating indexer instances
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
+     *                                                                         anonymous visitors, none if omitted
+     * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -90,6 +96,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         private IndexingServiceRepository $indexingServiceRepository,
         private QueueStatusServiceInterface $queueStatusService,
         private IndexerFactory $indexerFactory,
+        private ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
+        private ?RecordHandlerInterface $recordHandler = null,
     ) {
         parent::__construct();
     }
@@ -192,6 +200,14 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         /** @var QueueItem $item */
         foreach ($queueItems as $item) {
+            // A record that was closed after it was queued is removed and never indexed.
+            // The check runs by UID, because the record may be hidden or expired as well.
+            if ($this->isClosedOrUnknown($item)) {
+                $progressBar->advance();
+
+                continue;
+            }
+
             // Get the underlying record
             $record = $this->fetchRecord($item);
 
@@ -256,6 +272,68 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         $this->io->newLine(2);
 
         $this->io->success('Indexing done');
+    }
+
+    /**
+     * Tells whether a queue item must not be indexed because its record is closed to
+     * anonymous visitors, or because that cannot be decided. A closed record is removed
+     * from the index, and its queue item stays when that failed.
+     *
+     * @param QueueItem $item The queue item
+     *
+     * @return bool TRUE if the item is not indexed in this run
+     */
+    private function isClosedOrUnknown(QueueItem $item): bool
+    {
+        $policy = $this->accessRestrictionPolicy;
+
+        if (
+            !($policy instanceof AccessRestrictionPolicyInterface)
+            || !($this->recordHandler instanceof RecordHandlerInterface)
+            || !$policy->isEnabled()
+        ) {
+            return false;
+        }
+
+        try {
+            $closed = $policy->findClosedRecordUids(
+                $item->getTableName(),
+                [$item->getRecordUid()],
+                $policy->findClosedPageUids(),
+            );
+        } catch (AccessRestrictionException $exception) {
+            $this->logger?->error(
+                'A queue item was kept, because the access to its record is unknown',
+                [
+                    'tableName' => $item->getTableName(),
+                    'recordUid' => $item->getRecordUid(),
+                    'exception' => $exception,
+                ],
+            );
+
+            return true;
+        }
+
+        if ($closed === []) {
+            return false;
+        }
+
+        if (
+            !$this->recordHandler->removeClosedRecords(
+                $item->getTableName(),
+                [$item->getRecordUid()],
+            )
+        ) {
+            $this->logger?->error(
+                'A queue item was kept, because the document of its closed record could not be removed',
+                [
+                    'tableName' => $item->getTableName(),
+                    'recordUid' => $item->getRecordUid(),
+                ],
+            );
+        }
+
+        return true;
     }
 
     /**
