@@ -32,9 +32,11 @@ use function array_key_exists;
  *
  * The listener performs the following tasks:
  * - Determines the root page ID for the updated record to establish the correct indexing context
- * - Checks if the record is enabled (not hidden, deleted, excluded from the search or outside
- *   of its publication window) to decide whether to index it
- * - Updates the record in the indexing queue to ensure it will be re-indexed
+ * - Checks if the record is enabled (not hidden, deleted, excluded from the search, outside
+ *   of its publication window or below a hidden page that extends its state to its
+ *   subpages) to decide whether to index it
+ * - Updates an enabled record in the indexing queue to ensure it will be re-indexed, and
+ *   removes a record that is not enabled from the queue and the index
  * - For content elements, also processes the page that contains the element
  *   to ensure that page's index entry is updated to reflect the changes to the content
  * - For pages, also processes the content elements on the page and, when the state they
@@ -98,9 +100,11 @@ class RecordUpdateEventListener
      *
      * 1. Stores the event for later reference
      * 2. Determines the root page ID for the updated record to establish the correct indexing context
-     * 3. Checks if the record is enabled (not hidden, deleted, excluded from the search or
-     *    outside of its publication window) to decide whether to index it
-     * 4. Updates the record in the indexing queue to ensure it will be re-indexed with its new content
+     * 3. Checks if the record is enabled (not hidden, deleted, excluded from the search,
+     *    outside of its publication window or below a hidden page that extends its state to
+     *    its subpages) to decide whether to index it
+     * 4. Updates an enabled record in the indexing queue to ensure it will be re-indexed with its
+     *    new content, and removes a record that is not enabled from the queue and the index
      * 5. For content elements, also processes the page that contains the element
      *    to ensure that page's index entry is updated to reflect the changes to the content
      * 6. For pages, also processes the content elements on the page and, when the state that
@@ -142,10 +146,14 @@ class RecordUpdateEventListener
                 $this->event->getRecordUid(),
             );
 
-        $isRecordEnabled = $this->isRecordEnabled(
-            $pageRecord,
-            $this->event->getTable(),
-        );
+        // Nothing below a hidden page that extends its state can be reached in the frontend
+        $isBelowHidingPage = $this->isBelowHidingPage($pageRecord);
+
+        $isRecordEnabled = !$isBelowHidingPage
+            && $this->isRecordEnabled(
+                $pageRecord,
+                $this->event->getTable(),
+            );
 
         // Update record at queue and index
         $this->processRecordUpdate(
@@ -157,7 +165,7 @@ class RecordUpdateEventListener
 
         // The access to a translation follows its default record, which no save of the
         // translation announces
-        $this->decideTranslations($rootPageId);
+        $this->decideTranslations($rootPageId, $isBelowHidingPage);
 
         // Update the page if required
         if ($this->isContentElementUpdate()) {
@@ -191,8 +199,11 @@ class RecordUpdateEventListener
             );
 
             if ($subtreeEnabled !== null) {
-                // A page that is hidden and extends that state hides its subpages, so the walk
-                // includes the subpages that are hidden themselves and removes everything below
+                $subtreeEnabled = $subtreeEnabled && !$isBelowHidingPage;
+
+                // A page that is hidden and extends that state, or lies below one, hides its
+                // subpages, so the walk includes the subpages that are hidden themselves and
+                // removes everything below
                 $subPageIds = $this->pageRepository
                     ->getPageIdsRecursive(
                         [
@@ -238,12 +249,16 @@ class RecordUpdateEventListener
      * Decides the translations of a saved record, which are closed or open together with
      * it, whether the saved record is enabled or not.
      *
-     * @param int $rootPageId The root page of the saved record
+     * @param int  $rootPageId        The root page of the saved record
+     * @param bool $isBelowHidingPage Whether a hidden page above the record hides it, so that
+     *                                the translations are removed and not queued
      *
      * @return void
      */
-    private function decideTranslations(int $rootPageId): void
-    {
+    private function decideTranslations(
+        int $rootPageId,
+        bool $isBelowHidingPage,
+    ): void {
         $tableName = $this->event->getTable();
 
         if (
@@ -260,6 +275,13 @@ class RecordUpdateEventListener
             ->findTranslationUids($tableName, [$this->event->getRecordUid()]);
 
         if ($translationUids === []) {
+            return;
+        }
+
+        if ($isBelowHidingPage) {
+            $this->recordHandler
+                ->removeRecords($rootPageId, $tableName, $translationUids);
+
             return;
         }
 
@@ -362,8 +384,8 @@ class RecordUpdateEventListener
     /**
      * Updates records of the saved table in the indexing queue and the search engine index.
      *
-     * 1. If the records are enabled (not hidden, deleted, excluded from the search or outside
-     *    of its publication window):
+     * 1. If the records are enabled (not hidden, deleted, excluded from the search, outside
+     *    of its publication window or below a hidden page that extends its state):
      *    - Removes them from the indexing queue and adds those that are open to anonymous
      *      visitors back for re-indexing with their updated content, see
      *      RecordHandlerInterface::updateRecordsInQueue(). That
@@ -431,6 +453,28 @@ class RecordUpdateEventListener
             // The indexer does not accept a page outside of its publication window
             || (($tableName === 'pages') && PublicationWindow::isOutside($record))
         );
+    }
+
+    /**
+     * Tells whether the saved record lies on a page that a hidden ancestor hides.
+     *
+     * Only pages and content elements are decided this way, because they are the records
+     * that the frontend shows through the page tree.
+     *
+     * @param array<string, int|string|null> $record The saved record
+     *
+     * @return bool TRUE if an ancestor of the page of the record hides it
+     */
+    private function isBelowHidingPage(array $record): bool
+    {
+        $pageId = match ($this->event->getTable()) {
+            'pages'      => $this->event->getRecordUid(),
+            'tt_content' => (int) ($record['pid'] ?? 0),
+            default      => 0,
+        };
+
+        return ($pageId > 0)
+            && $this->pageRepository->hasHidingAncestor($pageId);
     }
 
     /**

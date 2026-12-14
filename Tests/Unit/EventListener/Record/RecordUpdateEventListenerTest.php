@@ -272,6 +272,162 @@ final class RecordUpdateEventListenerTest extends TestCase
     }
 
     /**
+     * Tests that a page below a hidden page that extends its state is handled like a
+     * disabled page. The page cannot be reached in the frontend, so its document is
+     * removed and it is not queued, although the page itself is enabled.
+     */
+    #[Test]
+    public function invokeRemovesAPageBelowAHiddenPageThatExtendsItsState(): void
+    {
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 7]);
+
+        $this->pageRepositoryMock
+            ->method('hasHidingAncestor')
+            ->with(42)
+            ->willReturn(true);
+
+        $this->recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $this->recordHandlerMock
+            ->expects(self::never())
+            ->method('updateRecordsInQueue');
+
+        $this->recordHandlerMock
+            ->expects(self::once())
+            ->method('removeRecords')
+            ->with(1, 'pages', [42]);
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42));
+    }
+
+    /**
+     * Tests that a content element on a page below a hidden page that extends its state
+     * is removed instead of queued.
+     */
+    #[Test]
+    public function invokeRemovesAContentElementOnAPageBelowAHiddenPageThatExtendsItsState(): void
+    {
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'pid' => 10]);
+
+        $this->pageRepositoryMock
+            ->method('hasHidingAncestor')
+            ->with(10)
+            ->willReturn(true);
+
+        $this->recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $this->recordRepositoryMock
+            ->method('findPid')
+            ->with('tt_content', 99)
+            ->willReturn(10);
+
+        $this->recordHandlerMock
+            ->expects(self::never())
+            ->method('updateRecordsInQueue');
+
+        $this->recordHandlerMock
+            ->expects(self::once())
+            ->method('removeRecords')
+            ->with(1, 'tt_content', [99]);
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 99));
+    }
+
+    /**
+     * Tests that a content element on a page that no hidden page above hides is queued,
+     * and that the page is processed.
+     */
+    #[Test]
+    public function invokeQueuesAContentElementOnAPageThatNoHiddenPageAboveHides(): void
+    {
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'pid' => 10]);
+
+        $this->pageRepositoryMock
+            ->method('hasHidingAncestor')
+            ->with(10)
+            ->willReturn(false);
+
+        $this->recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $this->recordRepositoryMock
+            ->method('findPid')
+            ->willReturn(10);
+
+        $this->recordHandlerMock
+            ->expects(self::once())
+            ->method('updateRecordsInQueue')
+            ->with(1, 'tt_content', [99]);
+
+        $this->recordHandlerMock
+            ->expects(self::once())
+            ->method('processPageOfContentElement')
+            ->with(1, 10);
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 99));
+    }
+
+    /**
+     * Tests that the subpages of a page that is shown again stay out of the index while
+     * a hidden page above it hides the page, so that they are removed and not queued.
+     */
+    #[Test]
+    public function invokeRemovesTheSubpagesOfAPageThatIsShownBelowAHiddenPage(): void
+    {
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturnCallback(function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true): array {
+                if ($fields === 'hidden, starttime, endtime, extendToSubpages') {
+                    return ['hidden' => 0, 'extendToSubpages' => 1];
+                }
+
+                return ['hidden' => 0, 'deleted' => 0, 'no_search' => 0];
+            });
+
+        $this->pageRepositoryMock
+            ->method('hasHidingAncestor')
+            ->with(42)
+            ->willReturn(true);
+
+        $this->recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $this->pageRepositoryMock
+            ->method('getPageIdsRecursive')
+            ->willReturn([100, 101]);
+
+        $this->recordHandlerMock
+            ->expects(self::never())
+            ->method('updateRecordsInQueue');
+
+        $removed = [];
+
+        $this->recordHandlerMock
+            ->method('removeRecords')
+            ->willReturnCallback(
+                static function (int $rootPageId, string $table, array $uids) use (&$removed): void {
+                    $removed[] = [$rootPageId, $table, $uids];
+                },
+            );
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42, ['hidden' => 0]));
+
+        self::assertContains([1, 'pages', [100, 101]], $removed);
+    }
+
+    /**
      * Tests that the listener leaves the page update out when the page of
      * the updated content element cannot be determined.
      */

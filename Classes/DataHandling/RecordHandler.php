@@ -461,7 +461,8 @@ readonly class RecordHandler implements RecordHandlerInterface
      * if the page indexer is configured to include content elements in the page
      * index record (isIncludeContentElements() returns true).
      *
-     * The method:
+     * The method does nothing when a hidden page above the page hides it, because the
+     * page cannot be reached in the frontend. Otherwise it:
      * 1. Finds all page indexers applicable to the page's root page
      * 2. Checks if each indexer is configured to include content elements
      * 3. For those that do, removes the page from the queue and re-adds it
@@ -479,6 +480,11 @@ readonly class RecordHandler implements RecordHandlerInterface
     #[Override]
     public function processPageOfContentElement(int $rootPageId, int $pageId): void
     {
+        // A page that a hidden page above it hides cannot be reached in the frontend
+        if ($this->pageRepository->hasHidingAncestor($pageId)) {
+            return;
+        }
+
         // Asked before anything is dequeued, so a failure leaves the queue as it is
         if ($this->findClosedRecordUids(PageIndexer::TABLE, [$pageId]) === null) {
             return;

@@ -21,6 +21,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
@@ -254,6 +255,56 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         }
 
         self::assertSame(0, $count);
+    }
+
+    // -----------------------------------------------------------------------
+    // processPageOfContentElement
+    // -----------------------------------------------------------------------
+
+    /**
+     * Tests that processPageOfContentElement() queues the page of a content element again.
+     */
+    #[Test]
+    public function processPageOfContentElementQueuesThePage(): void
+    {
+        $indexer = $this->createMock(PageIndexer::class);
+        $indexer->method('withIndexingService')->willReturn($indexer);
+        $indexer->method('isIncludeContentElements')->willReturn(true);
+        $indexer->method('dequeueOne')->willReturn($indexer);
+        $indexer->expects(self::once())
+            ->method('enqueueOne')
+            ->with(3);
+
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($indexer);
+
+        $this->subject->processPageOfContentElement(1, 3);
+    }
+
+    /**
+     * Tests that processPageOfContentElement() leaves a page out of the queue that a
+     * hidden page above it hides, whichever change of a content element asks for it.
+     */
+    #[Test]
+    public function processPageOfContentElementLeavesAPageBelowAHiddenPageOutOfTheQueue(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+        $connection->insert('pages', ['uid' => 9, 'pid' => 4, 'title' => 'Below hidden', 'doktype' => 1]);
+
+        $indexer = $this->createMock(PageIndexer::class);
+        $indexer->method('withIndexingService')->willReturn($indexer);
+        $indexer->method('isIncludeContentElements')->willReturn(true);
+        $indexer->method('dequeueOne')->willReturn($indexer);
+        $indexer->expects(self::never())
+            ->method('enqueueOne');
+
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($indexer);
+
+        $this->subject->processPageOfContentElement(1, 9);
     }
 
     // -----------------------------------------------------------------------

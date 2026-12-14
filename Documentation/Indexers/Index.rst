@@ -188,7 +188,8 @@ Records are indexed through the indexing queue:
     selected page tree of a service. The records that are still accepted
     are queued again. A site root below the moved page keeps its own site
     and is left out together with everything below it, and a site root that
-    is moved does not change the site of its tree. A page that is hidden or
+    is moved does not change the site of its tree, unless a hidden page that
+    extends its state hides the new location, which removes the tree. A page that is hidden or
     not published at the moment and extends that state to its subpages is
     decided itself, but what lies below it is not, and neither are the
     subpages of a moved page that is in that state. The page that a content element was
@@ -226,7 +227,9 @@ Records are indexed through the indexing queue:
     affected, unless that page has :guilabel:`Extend to Subpages` enabled.
     The frontend hides its subpages as well, so their documents and the
     ones of their content elements are removed with it, and queued again
-    when the page is shown again. Pages below a hidden subpage that does
+    when the page is shown again. While such a page is hidden, saving or
+    moving a page or content element below it does not queue the record,
+    its document is removed instead. Pages below a hidden subpage that does
     not extend its state are skipped like in the :guilabel:`Queue` module
     and are not queued again.
 *   Saving or deleting a category queues the records assigned to it, and

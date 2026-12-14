@@ -509,6 +509,51 @@ readonly class PageRepository implements PageRepositoryInterface
     }
 
     /**
+     * Tells whether one of the ancestors of a page is hidden, or not yet or no longer
+     * published, and extends that state to its subpages, so that the page cannot be
+     * reached in the frontend. The walk follows the whole rootline up to the top, as the
+     * frontend does, and the page itself does not count.
+     *
+     * @param int $pageId The UID of the page
+     *
+     * @return bool TRUE if an ancestor hides the page
+     */
+    #[Override]
+    public function hasHidingAncestor(int $pageId): bool
+    {
+        $now     = PublicationWindow::now();
+        $visited = [$pageId => true];
+        $page    = $this->getPageRecord('pages', $pageId, 'uid,pid');
+        $parent  = (int) ($page['pid'] ?? 0);
+
+        // A ring in the page data ends at the first page that is met twice
+        while (
+            ($parent > 0)
+            && !isset($visited[$parent])
+        ) {
+            $visited[$parent] = true;
+
+            $ancestor = $this->getPageRecord(
+                'pages',
+                $parent,
+                'uid,pid,hidden,starttime,endtime,extendToSubpages',
+            );
+
+            if ($ancestor === []) {
+                return false;
+            }
+
+            if ($this->hidesItsSubpages($ancestor, $now)) {
+                return true;
+            }
+
+            $parent = (int) $ancestor['pid'];
+        }
+
+        return false;
+    }
+
+    /**
      * Tells whether a page is hidden, or not yet or no longer published, and extends that state
      * to its subpages, so that nothing below it can be reached in the frontend.
      *

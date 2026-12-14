@@ -121,4 +121,16 @@ interface PageRepositoryInterface
         int $pageId,
         bool $forSiteTree = false,
     ): array;
+
+    /**
+     * Tells whether one of the ancestors of a page is hidden, or not yet or no longer
+     * published, and extends that state to its subpages, so that the page cannot be
+     * reached in the frontend. The walk follows the whole rootline up to the top, as the
+     * frontend does, and the page itself does not count.
+     *
+     * @param int $pageId The UID of the page
+     *
+     * @return bool TRUE if an ancestor hides the page
+     */
+    public function hasHidingAncestor(int $pageId): bool;
 }

@@ -237,6 +237,40 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
+     * Tests that the translations of a content element on a page that a hidden page above
+     * it hides are removed and not queued.
+     */
+    #[Test]
+    public function theTranslationsOfAContentElementBelowAHiddenPageAreRemoved(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->pageRepositoryStub->method('hasHidingAncestor')
+            ->willReturn(true);
+        $this->recordRepositoryStub->method('findTranslationUids')
+            ->willReturn([8, 9]);
+
+        $recordHandler = $this->createMock(RecordHandlerInterface::class);
+        $recordHandler->method('getRecordRootPageId')
+            ->willReturn(1);
+        $recordHandler->expects(self::never())
+            ->method('updateRecordsInQueue');
+
+        $removed = [];
+
+        $recordHandler->method('removeRecords')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids) use (&$removed): void {
+                    $removed[] = [$table, $uids];
+                },
+            );
+
+        $this->createListener(recordHandler: $recordHandler)(new DataHandlerRecordUpdateEvent('tt_content', 7));
+
+        self::assertContains(['tt_content', [8, 9]], $removed);
+    }
+
+    /**
      * Tests that nothing about access is decided while the policy is disabled.
      */
     #[Test]
