@@ -579,7 +579,8 @@ readonly class RecordHandler implements RecordHandlerInterface
                     $uids,
                 );
             } else {
-                // Asked before anything is dequeued, so a failure leaves the queue as it is
+                // Asked before this service dequeues anything, so a failure stops the run
+                // without touching the queue of this service
                 if ($this->findClosedRecordUids($indexerInstance->getTable(), $uids) === null) {
                     return;
                 }
