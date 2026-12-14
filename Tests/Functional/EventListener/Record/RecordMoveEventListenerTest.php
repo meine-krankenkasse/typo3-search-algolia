@@ -189,11 +189,10 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that the move of a content element and a move without a former parent
-     * leave the cascade alone.
+     * Tests that the move of a content element leaves the cascade alone.
      */
     #[Test]
-    public function invokeLeavesTheCascadeAloneForAContentElementAndWithoutAFormerParent(): void
+    public function invokeLeavesTheCascadeAloneForAContentElement(): void
     {
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
@@ -206,11 +205,26 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
         $content = new DataHandlerRecordMoveEvent('tt_content', 1, 2);
         $content->setPreviousPid(1);
 
-        $withoutFormerParent = new DataHandlerRecordMoveEvent('pages', 4, 3);
+        $this->createSubjectWithCascade($cascade)($content);
+    }
 
-        $subject = $this->createSubjectWithCascade($cascade);
-        $subject($content);
-        $subject($withoutFormerParent);
+    /**
+     * Tests that a moved page without a known former parent is still handed to the
+     * cascade, so that a page that is closed after the move closes its tree.
+     */
+    #[Test]
+    public function invokeHandsAMovedPageWithoutAFormerParentToTheCascade(): void
+    {
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($this->indexerMock);
+
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::once())
+            ->method('applyAfterMove')
+            ->with(4, 1, null);
+
+        $this->createSubjectWithCascade($cascade)(new DataHandlerRecordMoveEvent('pages', 4, 3));
     }
 
     /**
