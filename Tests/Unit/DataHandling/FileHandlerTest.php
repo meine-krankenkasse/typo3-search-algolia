@@ -49,12 +49,12 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataUidReturnsUidForFileWithValidMetadata(): void
     {
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn(['uid' => 123]);
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
@@ -69,12 +69,12 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataUidReturnsFalseForZeroUid(): void
     {
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn(['uid' => 0]);
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
@@ -89,12 +89,12 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataUidReturnsFalseForEmptyMetadata(): void
     {
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn([]);
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
@@ -110,12 +110,12 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataUidReturnsFalseForMissingUidKey(): void
     {
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn(['title' => 'Test']);
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
@@ -132,12 +132,12 @@ class FileHandlerTest extends TestCase
     {
         $metadata = ['uid' => 1, 'title' => 'Test File'];
 
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn($metadata);
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
@@ -154,17 +154,17 @@ class FileHandlerTest extends TestCase
     {
         $metadata = ['uid' => 2, 'title' => 'Referenced File'];
 
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn($metadata);
 
-        $originalFileMock = $this->createMock(File::class);
+        $originalFileMock = self::createStub(File::class);
         $originalFileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
 
-        $fileReferenceMock = $this->createMock(FileReference::class);
+        $fileReferenceMock = self::createStub(FileReference::class);
         $fileReferenceMock
             ->method('getOriginalFile')
             ->willReturn($originalFileMock);
@@ -181,17 +181,17 @@ class FileHandlerTest extends TestCase
     {
         $metadata = ['uid' => 3, 'title' => 'Processed File'];
 
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn($metadata);
 
-        $originalFileMock = $this->createMock(File::class);
+        $originalFileMock = self::createStub(File::class);
         $originalFileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
 
-        $processedFileMock = $this->createMock(ProcessedFile::class);
+        $processedFileMock = self::createStub(ProcessedFile::class);
         $processedFileMock
             ->method('getOriginalFile')
             ->willReturn($originalFileMock);
@@ -207,7 +207,7 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataFromFileReturnsEmptyArrayForUnknownType(): void
     {
-        $unknownFileMock = $this->createMock(FileInterface::class);
+        $unknownFileMock = self::createStub(FileInterface::class);
 
         self::assertSame([], $this->fileHandler->getMetadataFromFile($unknownFileMock));
     }
@@ -219,17 +219,17 @@ class FileHandlerTest extends TestCase
     #[Test]
     public function getMetadataUidReturnsUidFromFileReference(): void
     {
-        $metaDataMock = $this->createMock(MetaDataAspect::class);
+        $metaDataMock = self::createStub(MetaDataAspect::class);
         $metaDataMock
             ->method('get')
             ->willReturn(['uid' => 456]);
 
-        $originalFileMock = $this->createMock(File::class);
+        $originalFileMock = self::createStub(File::class);
         $originalFileMock
             ->method('getMetaData')
             ->willReturn($metaDataMock);
 
-        $fileReferenceMock = $this->createMock(FileReference::class);
+        $fileReferenceMock = self::createStub(FileReference::class);
         $fileReferenceMock
             ->method('getOriginalFile')
             ->willReturn($originalFileMock);

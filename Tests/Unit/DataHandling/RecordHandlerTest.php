@@ -26,7 +26,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
@@ -52,14 +52,14 @@ use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
 final class RecordHandlerTest extends TestCase
 {
     /**
-     * @var MockObject&SearchEngineFactory
+     * @var Stub&SearchEngineFactory
      */
-    private MockObject $searchEngineFactoryMock;
+    private Stub $searchEngineFactoryMock;
 
     /**
-     * @var MockObject&IndexingServiceRepository
+     * @var Stub&IndexingServiceRepository
      */
-    private MockObject $indexingServiceRepositoryMock;
+    private Stub $indexingServiceRepositoryMock;
 
     private RecordHandler $recordHandler;
 
@@ -68,18 +68,18 @@ final class RecordHandlerTest extends TestCase
     {
         parent::setUp();
 
-        $this->searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
-        $this->indexingServiceRepositoryMock = $this->createMock(IndexingServiceRepository::class);
+        $this->searchEngineFactoryMock       = self::createStub(SearchEngineFactory::class);
+        $this->indexingServiceRepositoryMock = self::createStub(IndexingServiceRepository::class);
 
         // PageRepository and ContentRepository are readonly classes and cannot be mocked.
         // Create real instances with mocked ConnectionPool (which is not readonly).
-        $connectionPoolMock = $this->createMock(ConnectionPool::class);
+        $connectionPoolMock = self::createStub(ConnectionPool::class);
         $pageRepository     = new PageRepository($connectionPoolMock);
         $contentRepository  = new ContentRepository($connectionPoolMock);
 
         $this->recordHandler = new RecordHandler(
             $this->searchEngineFactoryMock,
-            $this->createMock(IndexerFactory::class),
+            self::createStub(IndexerFactory::class),
             $pageRepository,
             $this->indexingServiceRepositoryMock,
             $contentRepository,
@@ -95,9 +95,9 @@ final class RecordHandlerTest extends TestCase
     #[Test]
     public function removeRecordsFromTargetsDequeuesMultipleAndRemovesFromIndex(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock
             ->method('getIndexName')
             ->willReturn('test_index');
@@ -143,7 +143,7 @@ final class RecordHandlerTest extends TestCase
     #[Test]
     public function createIndexerGeneratorYieldsNothingWhenNoServices(): void
     {
-        $queryResultMock = $this->createMock(QueryResultInterface::class);
+        $queryResultMock = self::createStub(QueryResultInterface::class);
         $queryResultMock
             ->method('valid')
             ->willReturn(false);
@@ -166,16 +166,16 @@ final class RecordHandlerTest extends TestCase
     #[Test]
     public function createIndexerGeneratorYieldsAnEntryForEveryConfiguredService(): void
     {
-        $indexingServiceMock1 = $this->createMock(IndexingService::class);
+        $indexingServiceMock1 = self::createStub(IndexingService::class);
         $indexingServiceMock1->method('getType')->willReturn('sys_file_metadata');
 
-        $indexingServiceMock2 = $this->createMock(IndexingService::class);
+        $indexingServiceMock2 = self::createStub(IndexingService::class);
         $indexingServiceMock2->method('getType')->willReturn('sys_file_metadata');
 
         $positions = [$indexingServiceMock1, $indexingServiceMock2];
         $index     = 0;
 
-        $queryResultMock = $this->createMock(QueryResultInterface::class);
+        $queryResultMock = self::createStub(QueryResultInterface::class);
         $queryResultMock->method('rewind')->willReturnCallback(static function () use (&$index): void {
             $index = 0;
         });
@@ -196,10 +196,10 @@ final class RecordHandlerTest extends TestCase
             ->method('findAllByTableName')
             ->willReturn($queryResultMock);
 
-        $indexerMock1 = $this->createMock(IndexerInterface::class);
+        $indexerMock1 = self::createStub(IndexerInterface::class);
         $indexerMock1->method('withIndexingService')->willReturnSelf();
 
-        $indexerMock2 = $this->createMock(IndexerInterface::class);
+        $indexerMock2 = self::createStub(IndexerInterface::class);
         $indexerMock2->method('withIndexingService')->willReturnSelf();
 
         $indexerFactoryMock = $this->createMock(IndexerFactory::class);
@@ -211,7 +211,7 @@ final class RecordHandlerTest extends TestCase
                 $indexerMock2,
             );
 
-        $connectionPoolMock = $this->createMock(ConnectionPool::class);
+        $connectionPoolMock = self::createStub(ConnectionPool::class);
         $pageRepository     = new PageRepository($connectionPoolMock);
         $contentRepository  = new ContentRepository($connectionPoolMock);
 
