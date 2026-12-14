@@ -84,5 +84,8 @@ The option does not cover files. Content elements that belong to a
 restricted container element or to a restricted news record without a
 restriction of their own are not recognized. An indexing service that is
 hidden is not reached when documents are removed. A removal the search
-engine did not accept is logged and not repeated.
+engine did not accept is logged, and no retry is scheduled for it. Documents
+that were left behind stay until the record is saved again or the index is
+rebuilt. The worker checks a record that still has a queue item again on each
+run and removes its document then.
 
