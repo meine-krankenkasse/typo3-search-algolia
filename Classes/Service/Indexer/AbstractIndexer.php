@@ -519,8 +519,10 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * If no record UIDs are provided, all eligible records (based on the
      * constraints) will be prepared for queuing.
      *
-     * At most queueItemRecordLimit records are fetched (via SQL LIMIT), 0
-     * for unbounded.
+     * At most queueItemRecordLimit records are returned, 0 for unbounded. The
+     * statement limits the rows. While closed records are left out, the limit counts
+     * the open ones, so the ordered result is read in blocks of that size until enough
+     * open records are found.
      *
      * @param int[] $recordUids Optional array of record UIDs to prepare
      *
@@ -552,10 +554,14 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             );
         }
 
-        // While closed records are left out, the limit counts the open ones, so it is
-        // applied after them and not by the statement
-        $cutAfterwards = ($this->queueItemRecordLimit > 0)
-            && $this->accessRestrictionPolicy()->isEnabled();
+        // While closed records are left out, the limit counts the open ones
+        if (
+            ($this->queueItemRecordLimit > 0)
+            && !$matchPagesAfterwards
+            && $this->accessRestrictionPolicy()->isEnabled()
+        ) {
+            return $this->fetchOpenRecordsUpToLimit($recordUids);
+        }
 
         $rows = $this
             ->fetchRecords(
@@ -563,16 +569,11 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 $constraints,
                 $this->queueItemRecordLimit,
                 $matchPagesAfterwards,
-                $cutAfterwards,
             )
             ->fetchAllAssociative();
 
         if (!$matchPagesAfterwards) {
-            $rows = $this->excludeClosedRecords($rows);
-
-            return $cutAfterwards
-                ? array_slice($rows, 0, $this->queueItemRecordLimit)
-                : $rows;
+            return $this->excludeClosedRecords($rows);
         }
 
         $pages   = array_flip($this->pagesOfQueueRun ?? []);
@@ -591,6 +592,53 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
         }
 
         return $this->excludeClosedRecords($records);
+    }
+
+    /**
+     * Reads the ordered records in blocks of the limit until the limit of open records
+     * is reached or the table has no more, so a table of closed records is never read
+     * as a whole for a bounded result.
+     *
+     * @param int[] $recordUids Optional array of record UIDs to prepare
+     *
+     * @return array<int, array<string, int|string>> The open records, at most the limit
+     *
+     * @throws Exception                  If a database error occurs
+     * @throws AccessRestrictionException If it cannot be decided which records are closed
+     */
+    private function fetchOpenRecordsUpToLimit(array $recordUids): array
+    {
+        $limit  = $this->queueItemRecordLimit;
+        $open   = [];
+        $offset = 0;
+
+        do {
+            $queryBuilder = $this->connectionPool
+                ->getQueryBuilderForTable($this->getTable());
+
+            $constraints = array_merge(
+                [],
+                $this->getPagesQueryConstraint($queryBuilder),
+                $this->getAdditionalQueryConstraints($queryBuilder),
+            );
+
+            if ($recordUids !== []) {
+                $constraints[] = $queryBuilder->expr()->in('uid', $recordUids);
+            }
+
+            $rows = $this
+                ->fetchRecords($queryBuilder, $constraints, $limit, false, $offset)
+                ->fetchAllAssociative();
+
+            array_push($open, ...$this->excludeClosedRecords($rows));
+
+            $offset += $limit;
+        } while (
+            (count($open) < $limit)
+            && (count($rows) === $limit)
+        );
+
+        return array_slice($open, 0, $limit);
     }
 
     /**
@@ -680,7 +728,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * @param string[]     $constraints  An array of SQL constraint expressions
      * @param int          $limit        Maximum number of rows to fetch (via SQL LIMIT), 0 for unbounded
      * @param bool         $withPageUid  Whether the page of the record is selected as page_uid as well
-     * @param bool         $orderOnly    Whether the caller cuts the ordered result to the limit itself
+     * @param int          $offset       Number of ordered rows to skip, used with a positive limit
      *
      * @return Result The database query result object
      */
@@ -689,7 +737,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
         array $constraints,
         int $limit = 0,
         bool $withPageUid = false,
-        bool $orderOnly = false,
+        int $offset = 0,
     ): Result {
         // Set up the query restrictions
         $queryBuilder->getRestrictions()
@@ -737,9 +785,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 ->orderBy($tstampField, 'DESC')
                 ->addOrderBy('uid', 'DESC');
 
-            if (!$orderOnly) {
-                $queryBuilder->setMaxResults($limit);
-            }
+            $queryBuilder
+                ->setFirstResult($offset)
+                ->setMaxResults($limit);
         }
 
         return $queryBuilder->executeQuery();
