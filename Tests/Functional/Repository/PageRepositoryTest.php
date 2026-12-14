@@ -332,7 +332,7 @@ final class PageRepositoryTest extends AbstractFunctionalTestCase
     public function hasHidingAncestorIgnoresAParentThatDoesNotExistOrIsDeleted(): void
     {
         $this->insertPage(['uid' => 70, 'pid' => 999]);
-        $this->insertPage(['uid' => 72, 'pid' => 3, 'deleted' => 1]);
+        $this->insertPage(['uid' => 72, 'pid' => 3, 'deleted' => 1, 'hidden' => 1, 'extendToSubpages' => 1]);
         $this->insertPage(['uid' => 71, 'pid' => 72]);
 
         self::assertFalse($this->subject->hasHidingAncestor(70), 'A parent that does not exist');
