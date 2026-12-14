@@ -247,7 +247,8 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
             $policy,
         );
 
-        $subject->requeue(1);
+        // Category 7 has records assigned, so the policy is asked
+        $subject->requeue(7);
     }
 
     /**
