@@ -104,6 +104,22 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a successful removal takes the queue item of the closed record along and
+     * leaves the one of an open record in place.
+     */
+    #[Test]
+    public function removeClosedRecordsDequeuesTheClosedRecordAfterTheRemoval(): void
+    {
+        $this->queueContentElement(1);
+        $this->queueContentElement(2);
+
+        self::assertTrue($this->subject()->removeClosedRecords('tt_content', [2]));
+
+        self::assertSame([['tt_content', [2]]], $this->removals);
+        self::assertSame([1], $this->queuedContentUids());
+    }
+
+    /**
      * Tests that a failed removal is reported and keeps the queue item.
      */
     #[Test]

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\EventListener\Record;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascadeInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
@@ -81,6 +82,16 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
      */
     private RecordMoveEventListener $subject;
 
+    /**
+     * The record handler of the listener under test.
+     */
+    private RecordHandler $recordHandler;
+
+    /**
+     * The page repository of the listener under test.
+     */
+    private PageRepository $pageRepository;
+
     #[Override]
     protected function setUp(): void
     {
@@ -107,6 +118,8 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         $indexingServiceRepository = $this->get(IndexingServiceRepository::class);
 
+        $this->pageRepository = $pageRepository;
+
         $recordHandler = new RecordHandler(
             $this->searchEngineFactoryMock,
             $this->indexerFactoryMock,
@@ -114,6 +127,8 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             $indexingServiceRepository,
             new ContentRepository($connectionPool),
         );
+
+        $this->recordHandler = $recordHandler;
 
         $this->subject = new RecordMoveEventListener(
             $recordHandler,
@@ -149,6 +164,53 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
         $event->setPreviousPid(1);
 
         ($this->subject)($event);
+    }
+
+    /**
+     * Tests that a moved page hands its tree to the cascade with the root page of the
+     * target and its former parent.
+     */
+    #[Test]
+    public function invokeHandsAMovedPageToTheCascade(): void
+    {
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($this->indexerMock);
+
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::once())
+            ->method('applyAfterMove')
+            ->with(4, 1, 1);
+
+        $event = new DataHandlerRecordMoveEvent('pages', 4, 3);
+        $event->setPreviousPid(1);
+
+        $this->createSubjectWithCascade($cascade)($event);
+    }
+
+    /**
+     * Tests that the move of a content element and a move without a former parent
+     * leave the cascade alone.
+     */
+    #[Test]
+    public function invokeLeavesTheCascadeAloneForAContentElementAndWithoutAFormerParent(): void
+    {
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($this->indexerMock);
+
+        $cascade = $this->createMock(PageAccessCascadeInterface::class);
+        $cascade->expects(self::never())
+            ->method('applyAfterMove');
+
+        $content = new DataHandlerRecordMoveEvent('tt_content', 1, 2);
+        $content->setPreviousPid(1);
+
+        $withoutFormerParent = new DataHandlerRecordMoveEvent('pages', 4, 3);
+
+        $subject = $this->createSubjectWithCascade($cascade);
+        $subject($content);
+        $subject($withoutFormerParent);
     }
 
     /**
@@ -1648,5 +1710,20 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         self::assertSame([], $recorded['contentLists']);
         self::assertSame([], $recorded['contentQueued']);
+    }
+
+    /**
+     * Creates the listener with the given cascade and the collaborators of the other tests.
+     *
+     * @param PageAccessCascadeInterface $cascade The cascade
+     */
+    private function createSubjectWithCascade(PageAccessCascadeInterface $cascade): RecordMoveEventListener
+    {
+        return new RecordMoveEventListener(
+            $this->recordHandler,
+            $this->pageRepository,
+            new RecordRepository($this->getConnectionPool()),
+            $cascade,
+        );
     }
 }
