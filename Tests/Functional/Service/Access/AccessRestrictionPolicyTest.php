@@ -305,7 +305,7 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         $this->insertContent(85, '', 0);
         $this->insertContent(86, '', 85);
 
-        self::assertSame([], $this->subject->findContainedContentUids('sys_category', [1]));
+        self::assertSame([], $this->subject->findContainedContentUids('sys_category', [85]));
 
         $this->setOption('0');
 
@@ -390,6 +390,43 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
 
         self::assertSame([57], $this->subject->findClosedRecordUids('tt_content', [57, 58], []));
         self::assertSame([], $this->subject->findContainedContentUids('tx_demo_plain', [1]));
+    }
+
+    /**
+     * Tests that an inline relation of a table to another table than the content table, and
+     * a column of another type that names the content table, are no parent relation, so an
+     * element whose field holds a restricted record of the relation stays open.
+     */
+    #[Test]
+    public function findClosedRecordUidsIgnoresInlineRelationsToOtherTables(): void
+    {
+        $this->addInlineParentTable();
+        $this->addContentColumn('tx_demo_cat_ref');
+
+        $GLOBALS['TCA']['tx_demo_news']['columns']['categories'] = [
+            'config' => [
+                'type'          => 'inline',
+                'foreign_table' => 'sys_category',
+                'foreign_field' => 'tx_demo_cat_ref',
+            ],
+        ];
+
+        $GLOBALS['TCA']['tx_demo_news']['columns']['picked'] = [
+            'config' => [
+                'type'          => 'select',
+                'foreign_table' => 'tt_content',
+                'foreign_field' => 'tx_demo_cat_ref',
+            ],
+        ];
+
+        $this->insertContent(59, '');
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['tx_demo_cat_ref' => 2], ['uid' => 59]);
+
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [59], []));
+        self::assertSame([], $this->subject->findContainedContentUids('tx_demo_news', [2]));
     }
 
     /**
