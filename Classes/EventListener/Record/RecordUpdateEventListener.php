@@ -110,8 +110,9 @@ class RecordUpdateEventListener
      *    saves that name no field, decides the whole tree again while closed records are
      *    excluded, which removes the documents that became closed and queues the ones that
      *    became open
-     * 8. For default language records, decides their translations again, because the access
-     *    of a translation follows its default language record
+     * 8. For default language records of a table with a frontend group field, pages and file
+     *    metadata excepted, decides their translations again, because the access of a
+     *    translation follows its default language record
      *
      * The method handles different types of records differently:
      * - Regular records are simply updated in the queue and index
