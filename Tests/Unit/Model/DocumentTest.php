@@ -36,7 +36,7 @@ class DocumentTest extends TestCase
     #[Test]
     public function constructorStoresIndexerAndRecord(): void
     {
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $record      = ['uid' => 42, 'title' => 'Test'];
 
         $document = new Document($indexerMock, $record);
@@ -54,7 +54,7 @@ class DocumentTest extends TestCase
     public function getFieldsReturnsEmptyArrayInitially(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -70,7 +70,7 @@ class DocumentTest extends TestCase
     public function setFieldAddsField(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -88,7 +88,7 @@ class DocumentTest extends TestCase
     public function setFieldOverwritesExistingField(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -107,7 +107,7 @@ class DocumentTest extends TestCase
     public function setFieldWithNullRemovesField(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -126,7 +126,7 @@ class DocumentTest extends TestCase
     public function setFieldReturnsSelfForChaining(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -145,7 +145,7 @@ class DocumentTest extends TestCase
     public function removeFieldRemovesExistingField(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -166,7 +166,7 @@ class DocumentTest extends TestCase
     public function removeFieldDoesNothingForMissingField(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -185,7 +185,7 @@ class DocumentTest extends TestCase
     public function removeFieldReturnsSelfForChaining(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -204,7 +204,7 @@ class DocumentTest extends TestCase
     public function fluentInterfaceAllowsChaining(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
@@ -232,7 +232,7 @@ class DocumentTest extends TestCase
     public function setFieldAcceptsVariousValueTypes(): void
     {
         $document = new Document(
-            $this->createMock(IndexerInterface::class),
+            self::createStub(IndexerInterface::class),
             [],
         );
 
