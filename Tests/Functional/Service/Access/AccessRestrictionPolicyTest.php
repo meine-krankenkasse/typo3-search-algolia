@@ -260,9 +260,12 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
             $this->insertContent($uid, '', $uid - 1);
         }
 
+        // Element 200 has no parent, so element 200 + n has n parents.
         self::assertSame([230], $this->subject->findClosedRecordUids('tt_content', [230], []));
-        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [205], []));
+        self::assertSame([221], $this->subject->findClosedRecordUids('tt_content', [221], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [220], []));
         self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [215], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [205], []));
     }
 
     /**

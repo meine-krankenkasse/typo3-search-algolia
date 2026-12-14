@@ -69,7 +69,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     /**
      * The number of parents that are followed from a content element. A chain that is longer
      * cannot be judged, so the elements below it count as closed. That is also what ends a
-     * ring of parents, which no extension builds.
+     * ring of parents.
      */
     private const int MAX_PARENT_DEPTH = 20;
 
@@ -181,11 +181,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             );
         }
 
-        $groupField = $GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'] ?? null;
+        $groupField = $this->findGroupField($tableName);
 
         if (
             ($tableName === 'sys_file_metadata')
-            || !is_string($groupField)
+            || ($groupField === null)
             || ($groupField === '')
         ) {
             return [];
