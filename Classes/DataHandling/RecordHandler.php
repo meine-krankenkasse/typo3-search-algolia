@@ -156,7 +156,9 @@ readonly class RecordHandler implements RecordHandlerInterface
      * Records that are closed to anonymous visitors are decided before these steps. Their
      * documents are removed from every index of their table, whatever the caller asks for
      * the removal of rejected records, and they are not queued. When it cannot be decided
-     * which records are closed, nothing in the queue or in the index changes.
+     * which records are closed, nothing in the queue or in the index changes. A database
+     * failure after that decision, while the open records are queued again, leaves them
+     * out of the queue until they are saved again.
      *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as
