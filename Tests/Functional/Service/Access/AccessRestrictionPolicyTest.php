@@ -355,6 +355,44 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that an inline relation of a table without a frontend group column is no parent
+     * relation, so the content attached to such a table neither closes nor fails a decision.
+     */
+    #[Test]
+    public function findClosedRecordUidsIgnoresInlineRelationsOfTablesWithoutAFrontendGroupColumn(): void
+    {
+        $this->addInlineParentTable();
+        $this->addContentColumn('tx_demo_plain_ref');
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_demo_plain_ref'] = [
+            'config' => ['type' => 'passthrough'],
+        ];
+
+        $GLOBALS['TCA']['tx_demo_plain'] = [
+            'ctrl'    => ['delete' => 'deleted'],
+            'columns' => [
+                'content_elements' => [
+                    'config' => [
+                        'type'          => 'inline',
+                        'foreign_table' => 'tt_content',
+                        'foreign_field' => 'tx_demo_plain_ref',
+                    ],
+                ],
+            ],
+        ];
+
+        $this->insertContent(57, '', 0, 0, 2);
+        $this->insertContent(58, '', 0, 0, 1);
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['tx_demo_plain_ref' => 1], ['uid' => 58]);
+
+        self::assertSame([57], $this->subject->findClosedRecordUids('tt_content', [57, 58], []));
+        self::assertSame([], $this->subject->findContainedContentUids('tx_demo_plain', [1]));
+    }
+
+    /**
      * Tests that the content of a restricted container stays open while the policy is
      * disabled.
      */
