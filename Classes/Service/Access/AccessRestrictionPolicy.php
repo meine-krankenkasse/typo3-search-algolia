@@ -67,10 +67,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     private const string CONTAINER_PARENT_FIELD = 'tx_container_parent';
 
     /**
-     * The number of parents that are followed from a content element, which ends a ring of
-     * parents.
+     * The number of parents that are followed from a content element. A chain that is longer
+     * cannot be judged, so the elements below it count as closed. That is also what ends a
+     * ring of parents, which no extension builds.
      */
-    private const int MAX_PARENT_DEPTH = 10;
+    private const int MAX_PARENT_DEPTH = 20;
 
     /**
      * Initializes the policy.
@@ -630,7 +631,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * Returns those of the given content elements whose parent record is closed.
      *
      * The parent is judged like any record, so a container inside a restricted container is
-     * closed as well. A ring of parents ends at the depth limit and closes nothing by itself.
+     * closed as well. A chain of parents longer than the depth limit cannot be judged, so
+     * the elements below it are closed, which also ends a ring of parents.
      *
      * @param list<array{string, string, string}>        $relations      The parent relations of the content table
      * @param array<int, array<string, int|string|null>> $rows           The content elements with the fields of the relations
@@ -645,10 +647,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
         array $closedPageUids,
         int $depth,
     ): array {
-        if (
-            ($relations === [])
-            || ($depth >= self::MAX_PARENT_DEPTH)
-        ) {
+        if ($relations === []) {
             return [];
         }
 
@@ -666,6 +665,17 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             }
 
             if ($parentUids === []) {
+                continue;
+            }
+
+            // Nothing may become public while the access cannot be judged
+            if ($depth >= self::MAX_PARENT_DEPTH) {
+                foreach ($rows as $row) {
+                    if ((int) ($row[$field] ?? 0) > 0) {
+                        $closed[(int) $row['uid']] = true;
+                    }
+                }
+
                 continue;
             }
 
