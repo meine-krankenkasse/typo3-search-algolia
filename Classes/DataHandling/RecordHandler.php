@@ -477,6 +477,7 @@ readonly class RecordHandler implements RecordHandlerInterface
     #[Override]
     public function processPageOfContentElement(int $rootPageId, int $pageId): void
     {
+        // Asked before anything is dequeued, so a failure leaves the queue as it is
         if ($this->findClosedRecordUids(PageIndexer::TABLE, [$pageId]) === null) {
             return;
         }
@@ -576,6 +577,7 @@ readonly class RecordHandler implements RecordHandlerInterface
                     $uids,
                 );
             } else {
+                // Asked before anything is dequeued, so a failure leaves the queue as it is
                 if ($this->findClosedRecordUids($indexerInstance->getTable(), $uids) === null) {
                     return;
                 }
