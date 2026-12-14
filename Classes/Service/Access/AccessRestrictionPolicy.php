@@ -181,11 +181,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             );
         }
 
-        $groupField = $GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'] ?? null;
+        $groupField = $this->findGroupField($tableName);
 
         if (
             ($tableName === 'sys_file_metadata')
-            || !is_string($groupField)
+            || ($groupField === null)
             || ($groupField === '')
         ) {
             return [];
