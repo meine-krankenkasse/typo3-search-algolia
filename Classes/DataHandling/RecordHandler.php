@@ -20,6 +20,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
@@ -79,12 +81,14 @@ readonly class RecordHandler implements RecordHandlerInterface
      * It follows TYPO3's dependency injection pattern to ensure the handler
      * has access to all required functionality.
      *
-     * @param SearchEngineFactory       $searchEngineFactory       Factory for creating search engine service instances
-     * @param IndexerFactory            $indexerFactory            Factory for creating indexer instances
-     * @param PageRepository            $pageRepository            Repository for page-related operations
-     * @param IndexingServiceRepository $indexingServiceRepository Repository for accessing indexing service configurations
-     * @param ContentRepository         $contentRepository         Repository for content element operations
-     * @param LoggerInterface|null      $logger                    Logger for failures that must not abort the editor's action
+     * @param SearchEngineFactory                   $searchEngineFactory       Factory for creating search engine service instances
+     * @param IndexerFactory                        $indexerFactory            Factory for creating indexer instances
+     * @param PageRepository                        $pageRepository            Repository for page-related operations
+     * @param IndexingServiceRepository             $indexingServiceRepository Repository for accessing indexing service configurations
+     * @param ContentRepository                     $contentRepository         Repository for content element operations
+     * @param LoggerInterface|null                  $logger                    Logger for failures that must not abort the editor's action
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
+     *                                                                         anonymous visitors, none if omitted
      */
     public function __construct(
         private SearchEngineFactory $searchEngineFactory,
@@ -93,6 +97,7 @@ readonly class RecordHandler implements RecordHandlerInterface
         private IndexingServiceRepository $indexingServiceRepository,
         private ContentRepository $contentRepository,
         private ?LoggerInterface $logger = null,
+        private ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
     ) {
     }
 
@@ -148,6 +153,11 @@ readonly class RecordHandler implements RecordHandlerInterface
      *    service that writes to that index accepts the record, and when no service
      *    that was not consulted writes to it. The removal is sent in blocks.
      *
+     * Records that are closed to anonymous visitors are decided before these steps. Their
+     * documents are removed from every index of their table, whatever the caller asks for
+     * the removal of rejected records, and they are not queued. When it cannot be decided
+     * which records are closed, nothing in the queue or in the index changes.
+     *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as
      * well. The consulted services are the ones of the site of the root page, the
@@ -185,6 +195,24 @@ readonly class RecordHandler implements RecordHandlerInterface
 
         if ($recordUids === []) {
             return;
+        }
+
+        // Asked before anything is dequeued, so a failure changes neither queue nor index
+        $closedUids = $this->findClosedRecordUids($tableName, $recordUids);
+
+        if ($closedUids === null) {
+            return;
+        }
+
+        if ($closedUids !== []) {
+            $this->removeClosedRecords($tableName, $closedUids);
+
+            $recordUids = array_values(array_diff($recordUids, $closedUids));
+
+            // An empty list would mean every record of the table for the queue
+            if ($recordUids === []) {
+                return;
+            }
         }
 
         /** @var list<array{IndexingService, IndexerInterface, array<int, true>}> $verdicts */
@@ -449,6 +477,10 @@ readonly class RecordHandler implements RecordHandlerInterface
     #[Override]
     public function processPageOfContentElement(int $rootPageId, int $pageId): void
     {
+        if ($this->findClosedRecordUids(PageIndexer::TABLE, [$pageId]) === null) {
+            return;
+        }
+
         $indexerInstanceGenerator = $this->createIndexerGenerator(
             $rootPageId,
             PageIndexer::TABLE,
@@ -485,7 +517,8 @@ readonly class RecordHandler implements RecordHandlerInterface
      * 2. Retrieves all content elements on the specified page
      * 3. Based on the $removePageContentElements parameter:
      *    - If true: Removes all content elements from both the queue and search indices
-     *    - If false: Adds all content elements to the queue for indexing
+     *    - If false: Adds the content elements that are open to anonymous visitors to the
+     *      queue for indexing
      *
      * This ensures that content elements are properly synchronized with their
      * parent page's status in the search system.
@@ -543,6 +576,10 @@ readonly class RecordHandler implements RecordHandlerInterface
                     $uids,
                 );
             } else {
+                if ($this->findClosedRecordUids($indexerInstance->getTable(), $uids) === null) {
+                    return;
+                }
+
                 // Entries that are still pending would collide with the new ones, so
                 // they are taken out of the queue first
                 $indexerInstance
@@ -800,6 +837,112 @@ readonly class RecordHandler implements RecordHandlerInterface
     }
 
     /**
+     * Removes records that are closed to anonymous visitors from the index of every
+     * indexing service of their table, also of services of other page trees, which may
+     * write to the same index. The queue item of a service is removed once its
+     * documents are gone.
+     *
+     * @param string $tableName  The database table name of the records
+     * @param int[]  $recordUids The unique identifiers of the records
+     *
+     * @return bool FALSE if a document may still be in an index
+     */
+    #[Override]
+    public function removeClosedRecords(
+        string $tableName,
+        array $recordUids,
+    ): bool {
+        // An empty list would mean every record of the table for the queue
+        if ($recordUids === []) {
+            return true;
+        }
+
+        $removed = true;
+
+        /** @var IndexingService $indexingService */
+        foreach ($this->indexingServiceRepository->findAllByTableName($tableName) as $indexingService) {
+            try {
+                $indexerInstance = $this->indexerFactory
+                    ->makeInstanceByType($indexingService->getType())
+                    ?->withIndexingService($indexingService);
+
+                if (!($indexerInstance instanceof IndexerInterface)) {
+                    continue;
+                }
+
+                if (
+                    !$this->deleteRecordsFromSearchEngine(
+                        $indexingService->getSearchEngine(),
+                        $tableName,
+                        $recordUids,
+                    )
+                ) {
+                    $removed = false;
+
+                    continue;
+                }
+
+                $indexerInstance
+                    ->dequeueMultiple($recordUids);
+            } catch (Throwable $exception) {
+                $removed = false;
+
+                $this->logger?->error(
+                    'Documents of closed records could not be removed from the index',
+                    [
+                        'tableName' => $tableName,
+                        ...$this->describeRecordUids($recordUids),
+                        'exception' => $exception,
+                    ],
+                );
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
+     * Returns those of the given records that are closed to anonymous visitors.
+     *
+     * @param string $tableName  The database table name of the records
+     * @param int[]  $recordUids The unique identifiers of the records
+     *
+     * @return int[]|null The closed records, or NULL if it cannot be decided
+     */
+    private function findClosedRecordUids(
+        string $tableName,
+        array $recordUids,
+    ): ?array {
+        $policy = $this->accessRestrictionPolicy;
+
+        if (
+            !($policy instanceof AccessRestrictionPolicyInterface)
+            || !$policy->isEnabled()
+        ) {
+            return [];
+        }
+
+        try {
+            return $policy->findClosedRecordUids(
+                $tableName,
+                $recordUids,
+                $policy->findClosedPageUids(),
+            );
+        } catch (AccessRestrictionException $exception) {
+            $this->logger?->error(
+                'The queue and the index were not changed, because the access to the records is unknown',
+                [
+                    'tableName' => $tableName,
+                    ...$this->describeRecordUids($recordUids),
+                    'exception' => $exception,
+                ],
+            );
+
+            return null;
+        }
+    }
+
+    /**
      * Creates the search engine service for a search engine configuration.
      *
      * A configuration the factory cannot build a service for is logged, because
@@ -849,20 +992,21 @@ readonly class RecordHandler implements RecordHandlerInterface
      * @param string       $tableName    The database table name of the records
      * @param int[]        $recordUids   Array of unique identifiers for the records to delete
      *
-     * @return void
+     * @return bool FALSE if a block was not removed
      */
     private function deleteRecordsFromSearchEngine(
         SearchEngine $searchEngine,
         string $tableName,
         array $recordUids,
-    ): void {
+    ): bool {
         $searchEngineService = $this->createSearchEngineService($searchEngine);
 
         if (!($searchEngineService instanceof SearchEngineInterface)) {
-            return;
+            return false;
         }
 
         $failures = 0;
+        $removed  = true;
 
         foreach (array_chunk($recordUids, self::REMOVAL_BLOCK_SIZE) as $index => $block) {
             try {
@@ -875,7 +1019,9 @@ readonly class RecordHandler implements RecordHandlerInterface
 
                 $failures = 0;
             } catch (Throwable $exception) {
-                // The records are dequeued already, and the action of the editor goes on
+                // The action of the editor goes on
+                $removed = false;
+
                 $this->logger?->error(
                     'Documents of records could not be removed from the index',
                     [
@@ -900,10 +1046,12 @@ readonly class RecordHandler implements RecordHandlerInterface
                         );
                     }
 
-                    return;
+                    return false;
                 }
             }
         }
+
+        return $removed;
     }
 
     /**

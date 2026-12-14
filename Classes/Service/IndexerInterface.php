@@ -147,7 +147,8 @@ interface IndexerInterface extends SingletonInterface
      * has been created or updated and needs to be indexed.
      *
      * A record that is already in the queue counts as queued, so the result
-     * is zero only for a record that is not eligible for this indexer.
+     * is zero only for a record that is not eligible for this indexer. While closed
+     * records are excluded, a record that is closed to anonymous visitors is not eligible.
      *
      * @param int $recordUid The unique identifier of the record to add to the queue
      *
@@ -162,7 +163,8 @@ interface IndexerInterface extends SingletonInterface
      *
      * It tells which records were accepted, so that a caller can decide about the
      * rest. A record that is already in the queue counts as accepted. An empty list
-     * accepts nothing.
+     * accepts nothing. While closed records are excluded, a record that is closed to
+     * anonymous visitors is not accepted.
      *
      * @param int[] $recordUids The UIDs of the records to add to the queue
      *
@@ -178,6 +180,8 @@ interface IndexerInterface extends SingletonInterface
      * This method creates queue items for all records that match the indexing
      * criteria defined by the current indexing service configuration. This is
      * useful for initial indexing or for reindexing all content of a certain type.
+     * While closed records are excluded, the records that are closed to anonymous
+     * visitors are not added.
      *
      * @return int The number of records successfully added to the queue
      *

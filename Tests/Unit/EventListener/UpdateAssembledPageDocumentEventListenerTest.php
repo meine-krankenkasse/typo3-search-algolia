@@ -19,6 +19,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocume
 use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
@@ -258,6 +260,95 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         self::assertArrayHasKey('content', $document->getFields());
         self::assertStringContainsString('Hello World', $document->getFields()['content']);
         self::assertStringContainsString('More content here', $document->getFields()['content']);
+    }
+
+    /**
+     * Tests that content elements an anonymous visitor cannot see are left out of the
+     * page content, and that the UID read for the decision is not part of it.
+     */
+    #[Test]
+    public function invokeLeavesClosedContentElementsOut(): void
+    {
+        $policyMock = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policyMock->method('isEnabled')
+            ->willReturn(true);
+        $policyMock
+            ->expects(self::once())
+            ->method('findClosedRecordUids')
+            ->with('tt_content', [7001, 7002], [])
+            ->willReturn([7002]);
+
+        $fields = $this->assemblePageWithContent($policyMock);
+
+        self::assertSame('Open text', $fields['content']);
+    }
+
+    /**
+     * Tests that the page document gets no content when it cannot be decided which
+     * content elements are closed.
+     */
+    #[Test]
+    public function invokeAddsNoContentWhenTheAccessCannotBeDecided(): void
+    {
+        $policyStub = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policyStub->method('isEnabled')
+            ->willReturn(true);
+        $policyStub->method('findClosedRecordUids')
+            ->willThrowException(new AccessRestrictionException('failed'));
+
+        $fields = $this->assemblePageWithContent($policyStub);
+
+        self::assertArrayNotHasKey('content', $fields);
+    }
+
+    /**
+     * Assembles a page document with two content elements, with the UIDs 7001 and
+     * 7002, and returns its fields.
+     *
+     * @param AccessRestrictionPolicyInterface $policy The access policy of the listener
+     *
+     * @return array<string, mixed>
+     */
+    private function assemblePageWithContent(AccessRestrictionPolicyInterface $policy): array
+    {
+        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
+        $contentRepositoryMock
+            ->expects(self::once())
+            ->method('findAllByPid')
+            ->with(42, ['bodytext', 'uid'], [], [])
+            ->willReturn([
+                ['bodytext' => 'Open text', 'uid' => 7001],
+                ['bodytext' => 'Members only', 'uid' => 7002],
+            ]);
+
+        $typoScriptServiceStub = self::createStub(TypoScriptServiceInterface::class);
+        $typoScriptServiceStub->method('getFieldMappingByType')
+            ->willReturn(['bodytext' => 'bodytext']);
+
+        $indexerStub = self::createStub(PageIndexer::class);
+        $indexerStub->method('getTable')
+            ->willReturn('pages');
+
+        $indexingServiceStub = self::createStub(IndexingService::class);
+        $indexingServiceStub->method('isIncludeContentElements')
+            ->willReturn(true);
+        $indexingServiceStub->method('getContentElementTypes')
+            ->willReturn('');
+
+        $record   = ['uid' => 42, 'pid' => 0, 'SYS_LASTCHANGED' => 0];
+        $document = new Document($indexerStub, $record);
+
+        $listener = new UpdateAssembledPageDocumentEventListener(
+            self::createStub(SiteFinder::class),
+            $contentRepositoryMock,
+            $typoScriptServiceStub,
+            $policy,
+        );
+        $listener(
+            new AfterDocumentAssembledEvent($document, $indexerStub, $indexingServiceStub, $record),
+        );
+
+        return $document->getFields();
     }
 
     /**

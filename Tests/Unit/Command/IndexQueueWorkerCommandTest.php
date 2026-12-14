@@ -15,11 +15,14 @@ use Algolia\AlgoliaSearch\Exceptions\BadRequestException;
 use Doctrine\DBAL\Result;
 use MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use Override;
@@ -224,6 +227,150 @@ class IndexQueueWorkerCommandTest extends TestCase
 
         $commandTester = new CommandTester($command);
         $commandTester->execute(['--documentsToIndex' => 1]);
+    }
+
+    /**
+     * Arranges the worker with an access policy and a record handler, and the queue item
+     * of arrangeSingleQueueItem().
+     *
+     * @param IndexerInterface                 $indexer The indexer of the queue item
+     * @param AccessRestrictionPolicyInterface $policy  The access policy
+     * @param RecordHandlerInterface           $handler The record handler that removes closed records
+     * @param LoggerInterface|null             $logger  The logger to set on the command, none when omitted
+     *
+     * @return QueueItem The queue item
+     */
+    private function runWithAccess(
+        IndexerInterface $indexer,
+        AccessRestrictionPolicyInterface $policy,
+        RecordHandlerInterface $handler,
+        ?LoggerInterface $logger = null,
+    ): QueueItem {
+        $queueItem = $this->arrangeSingleQueueItem($indexer);
+
+        $command = new IndexQueueWorkerCommand(
+            $this->persistenceManagerMock,
+            $this->registryMock,
+            $this->connectionPoolMock,
+            $this->queueItemRepositoryMock,
+            $this->indexingServiceRepositoryMock,
+            $this->queueStatusServiceMock,
+            $this->indexerFactoryMock,
+            $policy,
+            $handler,
+        );
+        $command->setName('mkk:queue:index:worker');
+
+        if ($logger instanceof LoggerInterface) {
+            $command->setLogger($logger);
+        }
+
+        (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
+
+        return $queueItem;
+    }
+
+    /**
+     * Tests that a record that is closed to anonymous visitors is removed from the index
+     * and not indexed, without an error in the log.
+     */
+    #[Test]
+    public function aClosedRecordIsRemovedAndNotIndexed(): void
+    {
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')->willReturn(true);
+        $policy->method('findClosedPageUids')->willReturn([]);
+        $policy->method('findClosedRecordUids')->willReturn([8754]);
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::once())
+            ->method('removeClosedRecords')
+            ->with('sys_file_metadata', [8754])
+            ->willReturn(true);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
+    }
+
+    /**
+     * Tests that a queue item stays and the failure is logged when the removal of a closed
+     * record failed, so that the next run tries again.
+     */
+    #[Test]
+    public function aFailedRemovalKeepsTheQueueItem(): void
+    {
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')->willReturn(true);
+        $policy->method('findClosedPageUids')->willReturn([]);
+        $policy->method('findClosedRecordUids')->willReturn([8754]);
+
+        $handler = self::createStub(RecordHandlerInterface::class);
+        $handler->method('removeClosedRecords')->willReturn(false);
+
+        $this->queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(self::stringContains('could not be removed'));
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
+    }
+
+    /**
+     * Tests that nothing is indexed or removed, and the queue item stays, when it cannot
+     * be decided whether the record is closed.
+     */
+    #[Test]
+    public function anUndecidableAccessKeepsTheQueueItemAndIndexesNothing(): void
+    {
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')->willReturn(true);
+        $policy->method('findClosedPageUids')
+            ->willThrowException(new AccessRestrictionException('failed'));
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::never())->method('removeClosedRecords');
+
+        $this->queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(self::stringContains('access to its record is unknown'));
+
+        $this->runWithAccess($indexer, $policy, $handler, $logger);
+    }
+
+    /**
+     * Tests that an open record is indexed as before.
+     */
+    #[Test]
+    public function anOpenRecordIsIndexed(): void
+    {
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())->method('indexRecord');
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')->willReturn(true);
+        $policy->method('findClosedPageUids')->willReturn([]);
+        $policy->method('findClosedRecordUids')->willReturn([]);
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::never())->method('removeClosedRecords');
+
+        $this->runWithAccess($indexer, $policy, $handler);
     }
 
     /**

@@ -12,12 +12,16 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Record;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascadeInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\DataHandlerRecordUpdateEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
+
+use function array_key_exists;
 
 /**
  * Event listener for handling record creation and update operations in the search indexing system.
@@ -70,14 +74,19 @@ class RecordUpdateEventListener
      *   and navigating page hierarchies, which is necessary for updating the entire
      *   page tree when a page is modified.
      *
-     * @param RecordHandlerInterface    $recordHandler    The record handler service for database operations
-     * @param RecordRepositoryInterface $recordRepository The repository for accessing generic database records
-     * @param PageRepositoryInterface   $pageRepository   The repository for page-related operations
+     * @param RecordHandlerInterface                $recordHandler           The record handler service for database operations
+     * @param RecordRepositoryInterface             $recordRepository        The repository for accessing generic database records
+     * @param PageRepositoryInterface               $pageRepository          The repository for page-related operations
+     * @param PageAccessCascadeInterface|null       $pageAccessCascade       Carries a changed page access over to the page tree, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
+     *                                                                       anonymous visitors, none if omitted
      */
     public function __construct(
         private readonly RecordHandlerInterface $recordHandler,
         private readonly RecordRepositoryInterface $recordRepository,
         private readonly PageRepositoryInterface $pageRepository,
+        private readonly ?PageAccessCascadeInterface $pageAccessCascade = null,
+        private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
     ) {
     }
 
@@ -138,6 +147,10 @@ class RecordUpdateEventListener
             $isRecordEnabled,
             !$this->event->isNew(),
         );
+
+        // The access to a translation follows its default record, which no save of the
+        // translation announces
+        $this->decideTranslations($rootPageId);
 
         // Update the page if required
         if ($this->isContentElementUpdate()) {
@@ -201,7 +214,71 @@ class RecordUpdateEventListener
                         );
                 }
             }
+
+            if (
+                ($this->accessRestrictionPolicy?->isEnabled() === true)
+                && $this->changesPageAccess()
+            ) {
+                $this->pageAccessCascade?->apply(
+                    $this->event->getRecordUid(),
+                    $rootPageId,
+                );
+            }
         }
+    }
+
+    /**
+     * Decides the translations of a saved record, which are closed or open together with
+     * it, whether the saved record is enabled or not.
+     *
+     * @param int $rootPageId The root page of the saved record
+     *
+     * @return void
+     */
+    private function decideTranslations(int $rootPageId): void
+    {
+        $tableName = $this->event->getTable();
+
+        if (
+            !($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)
+            || ($tableName === 'pages')
+            || ($tableName === 'sys_file_metadata')
+            || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
+            || !$this->accessRestrictionPolicy->isEnabled()
+        ) {
+            return;
+        }
+
+        $translationUids = $this->recordRepository
+            ->findTranslationUids($tableName, [$this->event->getRecordUid()]);
+
+        if ($translationUids === []) {
+            return;
+        }
+
+        $this->recordHandler
+            ->updateRecordsInQueue(
+                $rootPageId,
+                $tableName,
+                $translationUids,
+                false,
+            );
+    }
+
+    /**
+     * Tells whether the save of a page can change who may open its tree: it names a field
+     * of the access, or it names no field, as the publish of a workspace change does.
+     *
+     * @return bool TRUE if the tree of the page is decided again
+     */
+    private function changesPageAccess(): bool
+    {
+        $fields = $this->event->getFields();
+
+        return ($fields === [])
+            || array_key_exists('fe_group', $fields)
+            || array_key_exists('extendToSubpages', $fields)
+            || array_key_exists('doktype', $fields);
     }
 
     /**
@@ -279,8 +356,9 @@ class RecordUpdateEventListener
      *
      * 1. If the records are enabled (not hidden, deleted, excluded from the search or outside
      *    of its publication window):
-     *    - Removes them from the indexing queue and adds them back for re-indexing with
-     *      their updated content, see RecordHandlerInterface::updateRecordsInQueue(). That
+     *    - Removes them from the indexing queue and adds those that are open to anonymous
+     *      visitors back for re-indexing with their updated content, see
+     *      RecordHandlerInterface::updateRecordsInQueue(). That
      *      method also removes the documents from each search index in which no consulted
      *      indexer accepts a record, unless the caller asks for no removal.
      * 2. If the records are disabled:

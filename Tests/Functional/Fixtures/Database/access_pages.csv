@@ -1,0 +1,23 @@
+"pages"
+,"uid","pid","title","doktype","fe_group","extendToSubpages","hidden","deleted","is_siteroot","sys_language_uid","l10n_parent","t3ver_wsid"
+,1,0,"Root",1,"",0,0,0,1,0,0,0
+,2,1,"Restricted without extension",1,"3",0,0,0,0,0,0,0
+,3,2,"Below restricted without extension",1,"",0,0,0,0,0,0,0
+,4,1,"Hidden restricted extending",1,"-2",1,1,0,0,0,0,0
+,5,4,"Below extending",1,"",0,0,0,0,0,0,0
+,6,5,"Site root below extending",1,"",0,0,0,1,0,0,0
+,7,1,"Backend user section",6,"",0,0,0,0,0,0,0
+,8,7,"Below backend user section",1,"",0,0,0,0,0,0,0
+,9,1,"Hide at login",1,"-1",0,0,0,0,0,0,0
+,10,1,"Hide at login or group",1,"-1,3",0,0,0,0,0,0,0
+,11,1,"No access setting",1,"0",0,0,0,0,0,0,0
+,12,1,"Two groups",1,"1,2",0,0,0,0,0,0,0
+,13,1,"Deleted extending",1,"3",1,0,1,0,0,0,0
+,14,13,"Below deleted",1,"",0,0,0,0,0,0,0
+,15,1,"Translation of restricted",1,"",0,0,0,0,1,2,0
+,16,4,"Translation below extending",1,"",0,0,0,0,1,5,0
+,17,1,"Workspace draft",1,"3",1,0,0,0,0,0,1
+,18,19,"Ring one",1,"3",1,0,0,0,0,0,0
+,19,18,"Ring two",1,"",0,0,0,0,0,0,0
+,20,1,"Translation of a missing page",1,"",0,0,0,0,1,999,0
+,21,1,"Space before hide at login",1,"3, -1",0,0,0,0,0,0,0
