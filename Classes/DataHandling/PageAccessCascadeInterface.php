@@ -40,7 +40,8 @@ interface PageAccessCascadeInterface
      *
      * @param int      $pageUid     The moved page
      * @param int      $rootPageId  The root page of the site the page was moved to
-     * @param int|null $previousPid The former parent of the page
+     * @param int|null $previousPid The former parent of the page, none if it is unknown,
+     *                              in which case only the moved page itself is checked
      *
      * @return void
      */

@@ -30,6 +30,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
  * - Updates the record in the indexing queue to ensure it will be re-indexed
  * - For a record that came from another site, also asks the indexing services of
  *   that site, so that its document is removed from the index of the former site
+ * - For pages, hands the moved page to the access cascade, which decides its tree again
+ *   when the move closes or opens it
  * - For content elements, also processes the page that previously contained the element
  *   to ensure that page's index entry is updated to reflect the removal of the content
  *
@@ -82,7 +84,9 @@ class RecordMoveEventListener
      *    accepts it any longer
      * 5. For a record that came from another site, asks the indexing services of that site
      *    as well, so that its document is removed from the index of the former site
-     * 6. For content elements, also processes the page that previously contained the element
+     * 6. For pages, hands the moved page to the access cascade, which decides its tree again
+     *    when the move closes or opens it, also when the former parent is not known
+     * 7. For content elements, also processes the page that previously contained the element
      *    to ensure that page's index entry is updated to reflect the removal of the content
      *
      * @param DataHandlerRecordMoveEvent $event The record move event containing information about the moved record
