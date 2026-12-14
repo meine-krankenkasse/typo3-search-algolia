@@ -246,7 +246,8 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
 
     /**
      * Tests that a chain of containers longer than the limit cannot be judged, so the
-     * element at its end is closed although no container of the chain is restricted.
+     * element at its end is closed although no container of the chain is restricted, while
+     * the element of a chain within the limit stays open.
      */
     #[Test]
     public function findClosedRecordUidsClosesTheEndOfAChainThatIsTooLongToJudge(): void
@@ -261,6 +262,7 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
 
         self::assertSame([230], $this->subject->findClosedRecordUids('tt_content', [230], []));
         self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [205], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [215], []));
     }
 
     /**
