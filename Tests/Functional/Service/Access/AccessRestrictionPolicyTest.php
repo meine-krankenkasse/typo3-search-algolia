@@ -19,7 +19,6 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use Throwable;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 use function array_keys;
@@ -194,6 +193,24 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a chain of containers is followed to its end, so an element far below a
+     * restricted container is closed whatever the number of containers between them.
+     */
+    #[Test]
+    public function findClosedRecordUidsFollowsALongChainOfContainersToItsRestrictedTop(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(100, '3', 0);
+
+        for ($uid = 101; $uid <= 115; ++$uid) {
+            $this->insertContent($uid, '', $uid - 1);
+        }
+
+        self::assertSame([115], $this->subject->findClosedRecordUids('tt_content', [115], []));
+    }
+
+    /**
      * Tests that a content element inside a container is closed when the container is
      * closed by its default language record.
      */
@@ -210,7 +227,8 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that a ring of containers ends the walk and closes nothing by itself.
+     * Tests that a ring of containers ends the walk and cannot be judged, so its elements
+     * are closed.
      */
     #[Test]
     public function findClosedRecordUidsEndsForARingOfContainers(): void
@@ -220,7 +238,31 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         $this->insertContent(40, '', 41);
         $this->insertContent(41, '', 40);
 
-        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [40, 41], []));
+        $closed = $this->subject->findClosedRecordUids('tt_content', [40, 41], []);
+        sort($closed);
+
+        self::assertSame([40, 41], $closed);
+    }
+
+    /**
+     * Tests that a chain of containers longer than the limit cannot be judged, so the
+     * element at its end is closed although no container of the chain is restricted, while
+     * the element of a chain within the limit stays open.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheEndOfAChainThatIsTooLongToJudge(): void
+    {
+        $this->addContainerParentField();
+
+        $this->insertContent(200, '', 0);
+
+        for ($uid = 201; $uid <= 230; ++$uid) {
+            $this->insertContent($uid, '', $uid - 1);
+        }
+
+        self::assertSame([230], $this->subject->findClosedRecordUids('tt_content', [230], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [205], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('tt_content', [215], []));
     }
 
     /**
@@ -351,7 +393,7 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
             ->update('tt_content', ['tx_demo_other_ref' => 2], ['uid' => 56]);
 
         self::assertSame([55], $this->subject->findClosedRecordUids('tt_content', [55, 56], []));
-        self::assertSame([], $this->subject->findContainedContentUids('tx_demo_news', [3]));
+        self::assertSame([55], $this->subject->findContainedContentUids('tx_demo_news', [2]));
     }
 
     /**
@@ -546,13 +588,9 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
      */
     private function addContentColumn(string $column): void
     {
-        try {
-            $this->get(ConnectionPool::class)
-                ->getConnectionForTable('tt_content')
-                ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
-        } catch (Throwable) {
-            // The column exists from an earlier test of the same run
-        }
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
     }
 
     /**

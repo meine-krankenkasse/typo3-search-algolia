@@ -24,6 +24,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Psr\Log\LoggerInterface;
 
 use function array_key_exists;
+use function is_string;
 
 /**
  * Event listener for handling record creation and update operations in the search indexing system.
@@ -276,10 +277,8 @@ class RecordUpdateEventListener
 
         if (
             !($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)
-            || ($tableName === 'pages')
-            || ($tableName === 'sys_file_metadata')
-            || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
             || !$this->accessRestrictionPolicy->isEnabled()
+            || ($this->findGroupColumn($tableName) === null)
         ) {
             return [];
         }
@@ -291,26 +290,66 @@ class RecordUpdateEventListener
             return [];
         }
 
+        $this->removeOrQueue($rootPageId, $tableName, $translationUids, $isBelowHidingPage);
+
+        return $translationUids;
+    }
+
+    /**
+     * Returns the frontend group column that decides the access to the records of a table.
+     *
+     * @param string $tableName The table of the records
+     *
+     * @return string|null The column, none for pages, file metadata and a table without one
+     */
+    private function findGroupColumn(string $tableName): ?string
+    {
+        if (
+            ($tableName === 'pages')
+            || ($tableName === 'sys_file_metadata')
+        ) {
+            return null;
+        }
+
+        $groupColumn = $GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'] ?? null;
+
+        return is_string($groupColumn) ? $groupColumn : null;
+    }
+
+    /**
+     * Removes records that a hidden page above them hides, and queues the others again.
+     *
+     * @param int    $rootPageId        The root page of the records
+     * @param string $tableName         The table of the records
+     * @param int[]  $recordUids        The records to decide
+     * @param bool   $isBelowHidingPage Whether a hidden page above the records hides them
+     *
+     * @return void
+     */
+    private function removeOrQueue(
+        int $rootPageId,
+        string $tableName,
+        array $recordUids,
+        bool $isBelowHidingPage,
+    ): void {
         if ($isBelowHidingPage) {
             $this->recordHandler
                 ->removeRecords(
                     $rootPageId,
                     $tableName,
-                    $translationUids,
+                    $recordUids,
                 );
 
-            return $translationUids;
+            return;
         }
 
         $this->recordHandler
             ->updateRecordsInQueue(
                 $rootPageId,
                 $tableName,
-                $translationUids,
+                $recordUids,
                 false,
             );
-
-        return $translationUids;
     }
 
     /**
@@ -333,18 +372,17 @@ class RecordUpdateEventListener
         bool $isBelowHidingPage,
         array $translationUids,
     ): void {
-        $tableName = $this->event->getTable();
-        $fields    = $this->event->getFields();
+        $tableName   = $this->event->getTable();
+        $fields      = $this->event->getFields();
+        $groupColumn = $this->findGroupColumn($tableName);
 
         if (
             !($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)
-            || ($tableName === 'pages')
-            || ($tableName === 'sys_file_metadata')
-            || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
             || !$this->accessRestrictionPolicy->isEnabled()
+            || ($groupColumn === null)
             || (
                 ($fields !== [])
-                && !array_key_exists('fe_group', $fields)
+                && !array_key_exists($groupColumn, $fields)
             )
         ) {
             return;
@@ -357,7 +395,7 @@ class RecordUpdateEventListener
                     [$this->event->getRecordUid(), ...$translationUids],
                 );
         } catch (AccessRestrictionException $exception) {
-            // The save goes on, so the page of the element is decided as before
+            // The save goes on without deciding the content, as the other consumers of the policy do
             $this->logger?->error(
                 'The content inside the record was not decided, because it could not be determined',
                 [
@@ -374,24 +412,7 @@ class RecordUpdateEventListener
             return;
         }
 
-        if ($isBelowHidingPage) {
-            $this->recordHandler
-                ->removeRecords(
-                    $rootPageId,
-                    ContentIndexer::TABLE,
-                    $containedUids,
-                );
-
-            return;
-        }
-
-        $this->recordHandler
-            ->updateRecordsInQueue(
-                $rootPageId,
-                ContentIndexer::TABLE,
-                $containedUids,
-                false,
-            );
+        $this->removeOrQueue($rootPageId, ContentIndexer::TABLE, $containedUids, $isBelowHidingPage);
     }
 
     /**

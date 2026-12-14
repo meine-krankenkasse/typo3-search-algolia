@@ -73,8 +73,10 @@ Only ``false``, ``0`` and ``'0'`` switch it off.
 When the access to a record or to a page tree changes, the documents of
 the records that became restricted are removed from every index, and the
 records that became public are queued again. The content elements inside a
-container or a news record are decided again when its access changes. The queue worker checks every
-queue item once more before it indexes the record.
+container or a news record are decided again when its access changes. A
+lookup that fails is logged and leaves the content as it is until the record
+is saved again or the index is rebuilt. The queue worker checks every queue
+item once more before it indexes the record.
 
 ..  warning::
     Documents that are in an index already stay there until the record is

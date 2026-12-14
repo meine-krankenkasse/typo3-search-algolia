@@ -324,6 +324,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
             ->willReturn(true);
         $policy->expects(self::once())
             ->method('findContainedContentUids')
+            ->with('tt_content', [7])
             ->willReturn([11]);
 
         $calls = [];
@@ -340,6 +341,42 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         );
 
         self::assertContains(['tt_content', [11], false], $calls);
+    }
+
+    /**
+     * Tests that a table whose frontend group column has another name decides the content
+     * inside the record when the save names that column, and not when it names a column
+     * called fe_group.
+     */
+    #[Test]
+    public function aSaveNamingTheGroupColumnOfTheTableDecidesTheContentInsideTheRecord(): void
+    {
+        $GLOBALS['TCA']['tx_demo_item']['ctrl']['enablecolumns']['fe_group'] = 'access_groups';
+        $GLOBALS['TCA']['tx_demo_item']['ctrl']['delete']                    = 'deleted';
+
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $asked = [];
+
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->method('findContainedContentUids')
+            ->willReturnCallback(
+                static function (string $table, array $uids) use (&$asked): array {
+                    $asked[] = [$table, $uids];
+
+                    return [];
+                },
+            );
+
+        $listener = $this->createListener(policy: $policy);
+
+        $listener(new DataHandlerRecordUpdateEvent('tx_demo_item', 7, ['access_groups' => '3']));
+        $listener(new DataHandlerRecordUpdateEvent('tx_demo_item', 8, ['fe_group' => '3']));
+
+        self::assertSame([['tx_demo_item', [7]]], $asked);
     }
 
     /**
