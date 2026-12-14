@@ -62,15 +62,15 @@ final class ContentIndexerTest extends TestCase
     {
         parent::setUp();
 
-        $connectionPool = $this->createMock(ConnectionPool::class);
+        $connectionPool = self::createStub(ConnectionPool::class);
 
         $this->subject = new ContentIndexer(
             $connectionPool,
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $this->createMock(SearchEngineFactory::class),
-            $this->createMock(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(SearchEngineFactory::class),
+            self::createStub(QueueItemRepository::class),
+            self::createStub(DocumentBuilder::class),
         );
     }
 
@@ -90,7 +90,7 @@ final class ContentIndexerTest extends TestCase
     #[Test]
     public function withIndexingServiceReturnsNewInstance(): void
     {
-        $indexingService = $this->createMock(IndexingService::class);
+        $indexingService = self::createStub(IndexingService::class);
         $clone           = $this->subject->withIndexingService($indexingService);
 
         self::assertNotSame($this->subject, $clone);
@@ -183,15 +183,15 @@ final class ContentIndexerTest extends TestCase
         ?SearchEngineFactory $searchEngineFactory = null,
         ?DocumentBuilder $documentBuilder = null,
     ): ContentIndexer {
-        $connectionPool = $this->createMock(ConnectionPool::class);
+        $connectionPool = self::createStub(ConnectionPool::class);
 
         return new ContentIndexer(
             $connectionPool,
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $searchEngineFactory ?? $this->createMock(SearchEngineFactory::class),
-            $queueItemRepository ?? $this->createMock(QueueItemRepository::class),
-            $documentBuilder ?? $this->createMock(DocumentBuilder::class),
+            $searchEngineFactory ?? self::createStub(SearchEngineFactory::class),
+            $queueItemRepository ?? self::createStub(QueueItemRepository::class),
+            $documentBuilder ?? self::createStub(DocumentBuilder::class),
         );
     }
 
@@ -208,7 +208,7 @@ final class ContentIndexerTest extends TestCase
             ->method('deleteByTableAndRecordUIDs')
             ->with('tt_content', [42], 7);
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock
             ->method('getUid')
             ->willReturn(7);
@@ -233,7 +233,7 @@ final class ContentIndexerTest extends TestCase
             ->method('deleteByTableAndRecordUIDs')
             ->with('tt_content', [1, 2, 3], 7);
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock
             ->method('getUid')
             ->willReturn(7);
@@ -252,7 +252,7 @@ final class ContentIndexerTest extends TestCase
     #[Test]
     public function dequeueAllCallsDeleteByIndexingService(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $queueItemRepositoryMock = $this->createMock(QueueItemRepository::class);
         $queueItemRepositoryMock
@@ -286,21 +286,21 @@ final class ContentIndexerTest extends TestCase
         $searchEngineMock->expects(self::once())
             ->method('indexClose');
 
-        $searchEngineModelMock = $this->createMock(SearchEngine::class);
+        $searchEngineModelMock = self::createStub(SearchEngine::class);
         $searchEngineModelMock->method('getIndexName')
             ->willReturn('test_index');
 
-        $searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
+        $searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
         $searchEngineFactoryMock->method('makeInstanceBySearchEngineModel')
             ->willReturn($searchEngineMock);
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('getSearchEngine')
             ->willReturn($searchEngineModelMock);
 
-        $documentMock = $this->createMock(Document::class);
+        $documentMock = self::createStub(Document::class);
 
-        $documentBuilderMock = $this->createMock(DocumentBuilder::class);
+        $documentBuilderMock = self::createStub(DocumentBuilder::class);
         $documentBuilderMock->method('setIndexer')->willReturnSelf();
         $documentBuilderMock->method('setRecord')->willReturnSelf();
         $documentBuilderMock->method('setIndexingService')->willReturnSelf();
@@ -324,13 +324,13 @@ final class ContentIndexerTest extends TestCase
     #[Test]
     public function indexRecordReturnsFalseWhenNoSearchEngine(): void
     {
-        $searchEngineModelMock = $this->createMock(SearchEngine::class);
+        $searchEngineModelMock = self::createStub(SearchEngine::class);
 
-        $searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
+        $searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
         $searchEngineFactoryMock->method('makeInstanceBySearchEngineModel')
             ->willReturn(null);
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('getSearchEngine')
             ->willReturn($searchEngineModelMock);
 
@@ -364,21 +364,21 @@ final class ContentIndexerTest extends TestCase
         $searchEngineMock->expects(self::once())
             ->method('indexClose');
 
-        $searchEngineModelMock = $this->createMock(SearchEngine::class);
+        $searchEngineModelMock = self::createStub(SearchEngine::class);
         $searchEngineModelMock->method('getIndexName')
             ->willReturn('test_index');
 
-        $searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
+        $searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
         $searchEngineFactoryMock->method('makeInstanceBySearchEngineModel')
             ->willReturn($searchEngineMock);
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('getSearchEngine')
             ->willReturn($searchEngineModelMock);
 
-        $documentMock = $this->createMock(Document::class);
+        $documentMock = self::createStub(Document::class);
 
-        $documentBuilderMock = $this->createMock(DocumentBuilder::class);
+        $documentBuilderMock = self::createStub(DocumentBuilder::class);
         $documentBuilderMock->method('setIndexer')->willReturnSelf();
         $documentBuilderMock->method('setRecord')->willReturnSelf();
         $documentBuilderMock->method('setIndexingService')->willReturnSelf();
@@ -402,7 +402,7 @@ final class ContentIndexerTest extends TestCase
     #[Test]
     public function withIndexingServiceSetsServiceOnClone(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock
             ->method('getUid')
             ->willReturn(1);

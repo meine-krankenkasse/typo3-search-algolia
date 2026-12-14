@@ -29,7 +29,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
@@ -49,25 +49,24 @@ use function preg_quote;
 #[UsesClass(CreateUniqueDocumentIdEvent::class)]
 final class AlgoliaSearchEngineTest extends TestCase
 {
-    private MockObject&EventDispatcherInterface $eventDispatcherMock;
+    private Stub&EventDispatcherInterface $eventDispatcherMock;
 
-    private MockObject&ExtensionConfiguration $extensionConfigMock;
+    private Stub&ExtensionConfiguration $extensionConfigMock;
 
-    private MockObject&SearchClientFactoryInterface $searchClientFactoryMock;
+    private Stub&SearchClientFactoryInterface $searchClientFactoryMock;
 
-    private MockObject&SearchClient $searchClientMock;
+    private Stub&SearchClient $searchClientMock;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->eventDispatcherMock     = $this->createMock(EventDispatcherInterface::class);
-        $this->extensionConfigMock     = $this->createMock(ExtensionConfiguration::class);
-        $this->searchClientFactoryMock = $this->createMock(SearchClientFactoryInterface::class);
-        $this->searchClientMock        = $this->createMock(SearchClient::class);
+        $this->eventDispatcherMock = self::createStub(EventDispatcherInterface::class);
+        $this->searchClientMock    = self::createStub(SearchClient::class);
 
-        $this->extensionConfigMock
+        $extensionConfigMock = $this->createMock(ExtensionConfiguration::class);
+        $extensionConfigMock
             ->method('get')
             ->with(Constants::EXTENSION_NAME)
             ->willReturn([
@@ -75,10 +74,14 @@ final class AlgoliaSearchEngineTest extends TestCase
                 'apiKey' => 'test-api-key',
             ]);
 
-        $this->searchClientFactoryMock
+        $searchClientFactoryMock = $this->createMock(SearchClientFactoryInterface::class);
+        $searchClientFactoryMock
             ->method('create')
             ->with('test-app-id', 'test-api-key')
-            ->willReturn($this->searchClientMock);
+            ->willReturnCallback(fn (): SearchClient => $this->searchClientMock);
+
+        $this->extensionConfigMock     = $extensionConfigMock;
+        $this->searchClientFactoryMock = $searchClientFactoryMock;
     }
 
     private function createEngine(): AlgoliaSearchEngine
@@ -107,16 +110,16 @@ final class AlgoliaSearchEngineTest extends TestCase
     /**
      * Creates a Document mock with standard test values.
      */
-    private function createDocumentMock(): MockObject&Document
+    private function createDocumentMock(): Stub&Document
     {
         $fields = ['title' => 'Test'];
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $documentMock = $this->createMock(Document::class);
+        $documentMock = self::createStub(Document::class);
         $documentMock
             ->method('getIndexer')
             ->willReturn($indexerMock);
@@ -152,7 +155,7 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function constructorThrowsExceptionWhenAppIdIsFalse(): void
     {
-        $this->extensionConfigMock = $this->createMock(ExtensionConfiguration::class);
+        $this->extensionConfigMock = self::createStub(ExtensionConfiguration::class);
         $this->extensionConfigMock
             ->method('get')
             ->willReturn([
@@ -172,7 +175,7 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function constructorThrowsExceptionWhenApiKeyIsFalse(): void
     {
-        $this->extensionConfigMock = $this->createMock(ExtensionConfiguration::class);
+        $this->extensionConfigMock = self::createStub(ExtensionConfiguration::class);
         $this->extensionConfigMock
             ->method('get')
             ->willReturn([
@@ -192,12 +195,14 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function constructorCallsFactoryWithCredentials(): void
     {
-        $this->searchClientFactoryMock = $this->createMock(SearchClientFactoryInterface::class);
-        $this->searchClientFactoryMock
+        $searchClientFactoryMock = $this->createMock(SearchClientFactoryInterface::class);
+        $searchClientFactoryMock
             ->expects(self::once())
             ->method('create')
             ->with('test-app-id', 'test-api-key')
             ->willReturn($this->searchClientMock);
+
+        $this->searchClientFactoryMock = $searchClientFactoryMock;
 
         $this->createEngine();
     }
@@ -235,7 +240,10 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function indexExistsReturnsTrueWhenIndexExists(): void
     {
-        $this->searchClientMock
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
+        $searchClientMock
             ->method('indexExists')
             ->with('test_index')
             ->willReturn(true);
@@ -272,12 +280,15 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function indexDeleteCallsClientAndReturnsResult(): void
     {
-        $responseMock = $this->createMock(DeletedAtResponse::class);
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
+        $responseMock = self::createStub(DeletedAtResponse::class);
         $responseMock
             ->method('valid')
             ->willReturn(true);
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('deleteIndex')
             ->with('test_index')
@@ -315,12 +326,15 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function indexClearCallsClientAndReturnsResult(): void
     {
-        $responseMock = $this->createMock(UpdatedAtResponse::class);
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
+        $responseMock = self::createStub(UpdatedAtResponse::class);
         $responseMock
             ->method('valid')
             ->willReturn(true);
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('clearObjects')
             ->with('test_index')
@@ -391,14 +405,17 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function documentAddSavesObjectToAlgolia(): void
     {
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
         $this->configureEventDispatcher('pages-42');
 
-        $responseMock = $this->createMock(SaveObjectResponse::class);
+        $responseMock = self::createStub(SaveObjectResponse::class);
         $responseMock
             ->method('valid')
             ->willReturn(true);
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('saveObject')
             ->with(
@@ -426,14 +443,17 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function documentUpdateDelegatesToDocumentAdd(): void
     {
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
         $this->configureEventDispatcher();
 
-        $responseMock = $this->createMock(SaveObjectResponse::class);
+        $responseMock = self::createStub(SaveObjectResponse::class);
         $responseMock
             ->method('valid')
             ->willReturn(true);
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('saveObject')
             ->willReturn($responseMock);
@@ -470,7 +490,10 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function documentDeleteManyCallsTheBatchDeleteOfTheClient(): void
     {
-        $this->searchClientMock
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
+        $searchClientMock
             ->expects(self::once())
             ->method('deleteObjects')
             ->with('test_index', ['doc-1', 'doc-2'])
@@ -489,6 +512,9 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function deleteManyFromIndexRemovesTheDocumentsOfAllRecordsInOneCall(): void
     {
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
         $this->eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(
@@ -499,7 +525,7 @@ final class AlgoliaSearchEngineTest extends TestCase
                 },
             );
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('deleteObjects')
             ->with('test_index', ['ext:pages:4', 'ext:pages:7'])
@@ -517,6 +543,9 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function deleteManyFromIndexRemovesTheDocumentsAndClosesTheIndexAgain(): void
     {
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
         $this->eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(
@@ -527,7 +556,7 @@ final class AlgoliaSearchEngineTest extends TestCase
                 },
             );
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('deleteObjects')
             ->with('test_index', ['ext:pages:4', 'ext:pages:7'])
@@ -549,6 +578,9 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function deleteManyFromIndexClosesTheIndexWhenTheRemovalFails(): void
     {
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
         $this->eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(
@@ -559,7 +591,7 @@ final class AlgoliaSearchEngineTest extends TestCase
                 },
             );
 
-        $this->searchClientMock
+        $searchClientMock
             ->expects(self::once())
             ->method('deleteObjects')
             ->willThrowException(new RuntimeException('Algolia is not reachable'));
@@ -586,7 +618,10 @@ final class AlgoliaSearchEngineTest extends TestCase
     #[Test]
     public function deleteManyFromIndexMakesNoRequestForNoRecords(): void
     {
-        $this->searchClientMock
+        $searchClientMock       = $this->createMock(SearchClient::class);
+        $this->searchClientMock = $searchClientMock;
+
+        $searchClientMock
             ->expects(self::never())
             ->method('deleteObjects');
 
