@@ -40,7 +40,7 @@
         "infection/infection": "^0.35.2",
         "overtrue/phplint": "^9.5",
         "phpat/phpat": "^0.12.4",
-        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan": "~2.3.7",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
