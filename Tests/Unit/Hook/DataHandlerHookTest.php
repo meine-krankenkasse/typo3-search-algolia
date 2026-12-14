@@ -50,7 +50,7 @@ use TYPO3\CMS\Core\Type\VirtualRecord;
 final class DataHandlerHookTest extends TestCase
 {
     /**
-     * The requeuer the hook delegates the category handling to.
+     * The requeuer of the hook that records the events it dispatches.
      */
     private CategoryRecordRequeuerInterface&MockObject $requeuerMock;
 
@@ -115,13 +115,23 @@ final class DataHandlerHookTest extends TestCase
                     || (bool) ($GLOBALS['TCA'][$table]['ctrl']['versioningWS_alwaysAllowLiveEdit'] ?? false),
             );
 
-        $this->requeuerMock = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject(self::createStub(CategoryRecordRequeuerInterface::class));
+    }
 
-        $this->subject = new DataHandlerHook(
+    /**
+     * Creates the hook with the given requeuer.
+     *
+     * @param CategoryRecordRequeuerInterface $requeuer The requeuer the hook delegates the category handling to
+     *
+     * @return DataHandlerHook The hook
+     */
+    private function createSubject(CategoryRecordRequeuerInterface $requeuer): DataHandlerHook
+    {
+        return new DataHandlerHook(
             self::createStub(EventDispatcherInterface::class),
             $this->pageRepositoryStub,
             self::createStub(TcaSchemaFactory::class),
-            $this->requeuerMock,
+            $requeuer,
         );
     }
 
@@ -186,7 +196,10 @@ final class DataHandlerHookTest extends TestCase
     #[DataProvider('existingCategoryIdProvider')]
     public function remembersTheAssignedRecordsBeforeAnExistingCategoryIsSaved(int|string $id): void
     {
-        $this->requeuerMock
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
+        $requeuerMock
             ->expects(self::once())
             ->method('rememberAssignedRecords')
             ->with(39);
@@ -212,6 +225,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function remembersNothingForACategoryTheUserMayNotEdit(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $this->pageRepositoryStub
             ->method('getPageRecord')
             ->willReturnCallback(
@@ -225,7 +241,7 @@ final class DataHandlerHookTest extends TestCase
             ->with('sys_category', ['uid' => 1, 'pid' => 0])
             ->willReturn(false);
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         $fieldArray = ['title' => 'Service'];
 
@@ -244,6 +260,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function aCategoryAtTheRootIsCheckedAgainstTheRootPage(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $this->pageRepositoryStub
             ->method('getPageRecord')
             ->willReturn(['uid' => 39, 'pid' => 0]);
@@ -255,7 +274,7 @@ final class DataHandlerHookTest extends TestCase
             ->with('sys_category', VirtualRecord::RootPage)
             ->willReturn(false);
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         $fieldArray = ['title' => 'Service'];
 
@@ -274,6 +293,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function remembersNothingForACategoryTheRecordAccessRefuses(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $this->pageRepositoryStub
             ->method('getPageRecord')
             ->willReturnCallback(
@@ -287,7 +309,7 @@ final class DataHandlerHookTest extends TestCase
             ->method('checkRecordEditAccess')
             ->willReturn(new AccessCheckResult(false, 'No access'));
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         $fieldArray = ['title' => 'Service'];
 
@@ -305,6 +327,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function remembersNothingForACategoryThatDoesNotExist(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $this->pageRepositoryStub
             ->method('getPageRecord')
             ->willReturn([]);
@@ -312,7 +337,7 @@ final class DataHandlerHookTest extends TestCase
         $dataHandler = self::createStub(DataHandler::class);
         $dataHandler->method('hasPermissionToUpdate')->willReturn(true);
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         $fieldArray = ['title' => 'Service'];
 
@@ -349,7 +374,10 @@ final class DataHandlerHookTest extends TestCase
         string $table,
         int|string $id,
     ): void {
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         // DataHandler accepts the save, so only the guards of the hook decide
         $dataHandler = self::createStub(DataHandler::class);
@@ -371,10 +399,13 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function remembersNothingInAWorkspace(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $GLOBALS['BE_USER']->workspace                          = 1;
         $GLOBALS['TCA']['sys_category']['ctrl']['versioningWS'] = true;
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         // DataHandler accepts the save, so only the guards of the hook decide
         $dataHandler = self::createStub(DataHandler::class);
@@ -397,11 +428,14 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function remembersTheAssignedRecordsOfATableThatAlwaysAllowsTheLiveEdit(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $GLOBALS['BE_USER']->workspace                                              = 1;
         $GLOBALS['TCA']['sys_category']['ctrl']['versioningWS']                     = true;
         $GLOBALS['TCA']['sys_category']['ctrl']['versioningWS_alwaysAllowLiveEdit'] = true;
 
-        $this->requeuerMock
+        $requeuerMock
             ->expects(self::once())
             ->method('rememberAssignedRecords')
             ->with(39);
@@ -426,6 +460,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function requeuesNewCategoriesAfterAllOperations(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $dataHandler                  = self::createStub(DataHandler::class);
         $dataHandler->substNEWwithIDs = [
             'NEW1' => 40,
@@ -440,7 +477,7 @@ final class DataHandlerHookTest extends TestCase
 
         $requeuedCategoryUids = [];
 
-        $this->requeuerMock
+        $requeuerMock
             ->expects(self::exactly(2))
             ->method('requeue')
             ->willReturnCallback(
@@ -462,8 +499,11 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function touchesNoCategoryRecordsBeforeACategoryIsDeleted(): void
     {
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
-        $this->requeuerMock->expects(self::never())->method('requeue');
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('requeue');
 
         $this->subject->processCmdmap_preProcess(
             'delete',
@@ -481,6 +521,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function aMoveOfARecordOfATableWithoutWorkspaceSupportLooksForNoVersionOfIt(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $requestedFields = [];
 
         $pageRepository = self::createStub(PageRepositoryInterface::class);
@@ -498,10 +541,10 @@ final class DataHandlerHookTest extends TestCase
             self::createStub(EventDispatcherInterface::class),
             $pageRepository,
             self::createStub(TcaSchemaFactory::class),
-            $this->requeuerMock,
+            $requeuerMock,
         );
 
-        $this->requeuerMock->expects(self::never())->method('requeue');
+        $requeuerMock->expects(self::never())->method('requeue');
 
         $subject->processCmdmap_postProcess(
             'move',
@@ -522,6 +565,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function forgetsTheRememberedRecordsOfTheSavedCategoriesAfterAllOperations(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $dataHandler          = self::createStub(DataHandler::class);
         $dataHandler->datamap = [
             'sys_category' => [
@@ -533,7 +579,7 @@ final class DataHandlerHookTest extends TestCase
             ],
         ];
 
-        $this->requeuerMock
+        $requeuerMock
             ->expects(self::once())
             ->method('forgetRememberedRecords')
             ->with(39);
@@ -547,6 +593,9 @@ final class DataHandlerHookTest extends TestCase
     #[Test]
     public function requeuesNoNewCategoriesInAWorkspace(): void
     {
+        $requeuerMock  = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->subject = $this->createSubject($requeuerMock);
+
         $GLOBALS['BE_USER']->workspace                          = 1;
         $GLOBALS['TCA']['sys_category']['ctrl']['versioningWS'] = true;
 
@@ -554,7 +603,7 @@ final class DataHandlerHookTest extends TestCase
         $dataHandler->substNEWwithIDs       = ['NEW1' => 40];
         $dataHandler->substNEWwithIDs_table = ['NEW1' => 'sys_category'];
 
-        $this->requeuerMock->expects(self::never())->method('requeue');
+        $requeuerMock->expects(self::never())->method('requeue');
 
         $this->subject->processDatamap_afterAllOperations($dataHandler);
     }
@@ -567,6 +616,9 @@ final class DataHandlerHookTest extends TestCase
      */
     private function createCollectingHook(): DataHandlerHook
     {
+        $requeuerMock       = $this->createMock(CategoryRecordRequeuerInterface::class);
+        $this->requeuerMock = $requeuerMock;
+
         $this->pageRepositoryStub
             ->method('hasPageRecord')
             ->willReturnCallback(
@@ -590,13 +642,13 @@ final class DataHandlerHookTest extends TestCase
                 },
             );
 
-        $this->requeuerMock->expects(self::never())->method('rememberAssignedRecords');
+        $requeuerMock->expects(self::never())->method('rememberAssignedRecords');
 
         return new DataHandlerHook(
             $dispatcher,
             $this->pageRepositoryStub,
             self::createStub(TcaSchemaFactory::class),
-            $this->requeuerMock,
+            $requeuerMock,
         );
     }
 
