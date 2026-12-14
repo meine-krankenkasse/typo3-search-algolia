@@ -24,6 +24,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Psr\Log\LoggerInterface;
 
 use function array_key_exists;
+use function is_string;
 
 /**
  * Event listener for handling record creation and update operations in the search indexing system.
@@ -333,18 +334,19 @@ class RecordUpdateEventListener
         bool $isBelowHidingPage,
         array $translationUids,
     ): void {
-        $tableName = $this->event->getTable();
-        $fields    = $this->event->getFields();
+        $tableName   = $this->event->getTable();
+        $fields      = $this->event->getFields();
+        $groupColumn = $GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'] ?? null;
 
         if (
             !($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)
             || ($tableName === 'pages')
             || ($tableName === 'sys_file_metadata')
-            || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
+            || !is_string($groupColumn)
             || !$this->accessRestrictionPolicy->isEnabled()
             || (
                 ($fields !== [])
-                && !array_key_exists('fe_group', $fields)
+                && !array_key_exists($groupColumn, $fields)
             )
         ) {
             return;

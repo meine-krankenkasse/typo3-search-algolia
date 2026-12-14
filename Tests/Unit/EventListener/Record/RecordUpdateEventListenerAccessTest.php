@@ -343,6 +343,42 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
+     * Tests that a table whose frontend group column has another name decides the content
+     * inside the record when the save names that column, and not when it names a column
+     * called fe_group.
+     */
+    #[Test]
+    public function aSaveNamingTheGroupColumnOfTheTableDecidesTheContentInsideTheRecord(): void
+    {
+        $GLOBALS['TCA']['tx_demo_item']['ctrl']['enablecolumns']['fe_group'] = 'access_groups';
+        $GLOBALS['TCA']['tx_demo_item']['ctrl']['delete']                    = 'deleted';
+
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $asked = [];
+
+        $policy = $this->createStub(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->method('findContainedContentUids')
+            ->willReturnCallback(
+                static function (string $table, array $uids) use (&$asked): array {
+                    $asked[] = [$table, $uids];
+
+                    return [];
+                },
+            );
+
+        $listener = $this->createListener(policy: $policy);
+
+        $listener(new DataHandlerRecordUpdateEvent('tx_demo_item', 7, ['access_groups' => '3']));
+        $listener(new DataHandlerRecordUpdateEvent('tx_demo_item', 8, ['fe_group' => '3']));
+
+        self::assertSame([['tx_demo_item', [7]]], $asked);
+    }
+
+    /**
      * Tests that a save that names only other fields decides no content inside the record.
      */
     #[Test]
