@@ -17,6 +17,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceReposi
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
@@ -27,7 +28,9 @@ use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
+use function array_filter;
 use function array_map;
+use function count;
 use function sort;
 
 /**
@@ -105,6 +108,56 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
     public function findRecordUidsInScopeAppliesTheLimitToOpenRecords(): void
     {
         self::assertSame([11], $this->pageIndexer()->findRecordUidsInScope(1));
+    }
+
+    /**
+     * Tests that a bounded lookup reads the ordered records in blocks of the limit, so a
+     * table of closed records is never handed to the policy as a whole.
+     */
+    #[Test]
+    public function findRecordUidsInScopeDecidesBlocksOfTheLimit(): void
+    {
+        $policy = new class($this->get(AccessRestrictionPolicyInterface::class)) implements AccessRestrictionPolicyInterface {
+            /**
+             * The number of records of every decision.
+             *
+             * @var int[]
+             */
+            public array $blockSizes = [];
+
+            public function __construct(private readonly AccessRestrictionPolicyInterface $inner)
+            {
+            }
+
+            public function isEnabled(): bool
+            {
+                return $this->inner->isEnabled();
+            }
+
+            public function findClosedPageUids(): array
+            {
+                return $this->inner->findClosedPageUids();
+            }
+
+            public function findClosedRecordUids(string $tableName, array $recordUids, array $closedPageUids): array
+            {
+                $this->blockSizes[] = count($recordUids);
+
+                return $this->inner->findClosedRecordUids($tableName, $recordUids, $closedPageUids);
+            }
+        };
+
+        $connectionPool = $this->getConnectionPool();
+
+        $indexer = new class($connectionPool, self::createStub(SiteFinder::class), new PageRepository($connectionPool), self::createStub(SearchEngineFactory::class), $this->get(QueueItemRepository::class), self::createStub(DocumentBuilder::class), $policy) extends PageIndexer {
+        };
+
+        self::assertSame([11], $indexer->withIndexingService($this->indexingService(1))->findRecordUidsInScope(1));
+        self::assertGreaterThan(1, count($policy->blockSizes));
+        self::assertSame(
+            [],
+            array_filter($policy->blockSizes, static fn (int $size): bool => $size > 1),
+        );
     }
 
     /**

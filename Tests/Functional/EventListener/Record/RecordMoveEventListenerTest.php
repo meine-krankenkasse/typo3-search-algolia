@@ -180,10 +180,10 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
         $cascade = $this->createMock(PageAccessCascadeInterface::class);
         $cascade->expects(self::once())
             ->method('applyAfterMove')
-            ->with(4, 1, 1);
+            ->with(4, 1, 2);
 
         $event = new DataHandlerRecordMoveEvent('pages', 4, 3);
-        $event->setPreviousPid(1);
+        $event->setPreviousPid(2);
 
         $this->createSubjectWithCascade($cascade)($event);
     }
