@@ -161,7 +161,7 @@ class RecordUpdateEventListener
 
         // The access to a translation follows its default record, which no save of the
         // translation announces
-        $this->decideTranslations($rootPageId);
+        $this->decideTranslations($rootPageId, $isBelowHidingPage);
 
         // Update the page if required
         if ($this->isContentElementUpdate()) {
@@ -244,12 +244,16 @@ class RecordUpdateEventListener
      * Decides the translations of a saved record, which are closed or open together with
      * it, whether the saved record is enabled or not.
      *
-     * @param int $rootPageId The root page of the saved record
+     * @param int  $rootPageId        The root page of the saved record
+     * @param bool $isBelowHidingPage Whether a hidden page above the record hides it, so that
+     *                                the translations are removed and not queued
      *
      * @return void
      */
-    private function decideTranslations(int $rootPageId): void
-    {
+    private function decideTranslations(
+        int $rootPageId,
+        bool $isBelowHidingPage,
+    ): void {
         $tableName = $this->event->getTable();
 
         if (
@@ -266,6 +270,13 @@ class RecordUpdateEventListener
             ->findTranslationUids($tableName, [$this->event->getRecordUid()]);
 
         if ($translationUids === []) {
+            return;
+        }
+
+        if ($isBelowHidingPage) {
+            $this->recordHandler
+                ->removeRecords($rootPageId, $tableName, $translationUids);
+
             return;
         }
 
