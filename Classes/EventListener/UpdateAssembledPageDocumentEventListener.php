@@ -38,7 +38,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * - Site domain (for identifying which site the page belongs to)
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
- * - Page content (optionally, by aggregating content from all content elements on the page)
+ * - Page content (optionally, by aggregating content from the content elements on the page
+ *   that anonymous visitors can see)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the
@@ -110,7 +111,8 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *    - Last changed timestamp (for sorting and filtering by modification date)
      *    - Page URL (for linking to the page in search results)
      * 6. If the indexing service is configured to include content elements,
-     *    adds the aggregated content from all content elements on the page
+     *    adds the aggregated content from the content elements on the page that
+     *    anonymous visitors can see
      *
      * These enhancements make page search results more useful by providing both
      * the necessary metadata for display and filtering, as well as the actual
@@ -248,15 +250,18 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
     }
 
     /**
-     * Aggregates and processes the content from all content elements on a page.
+     * Aggregates and processes the content from the content elements on a page that
+     * anonymous visitors can see.
      *
-     * This helper method retrieves all content elements on the specified page,
+     * This helper method retrieves the content elements on the specified page,
      * extracts their content, and combines it into a single text string for
      * full-text indexing. The process involves:
      *
      * 1. Retrieving content elements from the database using the ContentRepository
-     * 2. Filtering elements by content element type (indexing service) and leaving out the
-     *    colPos values excluded via TypoScript
+     * 2. Filtering elements by content element type (indexing service), leaving out the
+     *    colPos values excluded via TypoScript and, while closed records are excluded, the
+     *    elements that are closed to anonymous visitors. The content stays empty when it
+     *    cannot be decided which elements are closed
      * 3. Extracting content from specific fields of each content element based on TypoScript configuration
      * 4. Cleaning and normalizing the content using ContentExtractor
      * 5. Combining all content into a single string with proper spacing between elements
@@ -267,7 +272,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * @param int $pageId The ID of the page to extract content from
      *
-     * @return string|null The combined and processed content from all content elements, or null if empty
+     * @return string|null The combined and processed content from the content elements that anonymous visitors can see, or null if empty
      *
      * @throws Exception If a database error occurs during content retrieval
      */

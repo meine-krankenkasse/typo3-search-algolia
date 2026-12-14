@@ -83,7 +83,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     protected bool $excludeHiddenPages = false;
 
     /**
-     * Maximum number of records initQueueItemRecords() fetches, 0 for unbounded.
+     * Maximum number of records initQueueItemRecords() returns, 0 for unbounded.
      *
      * Only findRecordUidsInScope() sets it, on a clone of its own, so the
      * queueing methods always work with the complete eligible set. It is a
