@@ -596,8 +596,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
 
     /**
      * Reads the ordered records in blocks of the limit until the limit of open records
-     * is reached or the table has no more, so a table of closed records is never read
-     * as a whole for a bounded result.
+     * is reached or the table has no more, so no statement returns more than the limit.
      *
      * @param int[] $recordUids Optional array of record UIDs to prepare
      *
