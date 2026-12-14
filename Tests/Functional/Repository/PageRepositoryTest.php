@@ -297,6 +297,61 @@ final class PageRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that hasHidingAncestor() is true for a page below a page that is hidden, not
+     * yet published or no longer published and extends that state to its subpages, and
+     * false for the page itself, for a page below a hidden page that does not extend its
+     * state and for a page below a visible one.
+     */
+    #[Test]
+    public function hasHidingAncestorTellsWhetherAnAncestorHidesTheSubpages(): void
+    {
+        $this->insertPage(['uid' => 20, 'pid' => 3, 'hidden' => 1, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 21, 'pid' => 20]);
+        $this->insertPage(['uid' => 22, 'pid' => 21]);
+        $this->insertPage(['uid' => 30, 'pid' => 3, 'hidden' => 1]);
+        $this->insertPage(['uid' => 31, 'pid' => 30]);
+        $this->insertPage(['uid' => 40, 'pid' => 3, 'endtime' => 1000, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 41, 'pid' => 40]);
+        $this->insertPage(['uid' => 50, 'pid' => 3, 'starttime' => 4102444800, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 51, 'pid' => 50]);
+
+        self::assertTrue($this->subject->hasHidingAncestor(21), 'A hidden parent that extends its state');
+        self::assertTrue($this->subject->hasHidingAncestor(22), 'A hidden grandparent that extends its state');
+        self::assertTrue($this->subject->hasHidingAncestor(41), 'A parent that is no longer published');
+        self::assertTrue($this->subject->hasHidingAncestor(51), 'A parent that is not yet published');
+        self::assertFalse($this->subject->hasHidingAncestor(20), 'The page itself is not an ancestor');
+        self::assertFalse($this->subject->hasHidingAncestor(31), 'A hidden parent that does not extend its state');
+        self::assertFalse($this->subject->hasHidingAncestor(3), 'A visible tree');
+    }
+
+    /**
+     * Tests that hasHidingAncestor() does not count a parent that does not exist or is
+     * deleted as a hidden page.
+     */
+    #[Test]
+    public function hasHidingAncestorIgnoresAParentThatDoesNotExistOrIsDeleted(): void
+    {
+        $this->insertPage(['uid' => 70, 'pid' => 999]);
+        $this->insertPage(['uid' => 72, 'pid' => 3, 'deleted' => 1]);
+        $this->insertPage(['uid' => 71, 'pid' => 72]);
+
+        self::assertFalse($this->subject->hasHidingAncestor(70), 'A parent that does not exist');
+        self::assertFalse($this->subject->hasHidingAncestor(71), 'A parent that is deleted');
+    }
+
+    /**
+     * Tests that hasHidingAncestor() ends for pages that are the parent of each other.
+     */
+    #[Test]
+    public function hasHidingAncestorEndsForARingInThePageData(): void
+    {
+        $this->insertPage(['uid' => 60, 'pid' => 61]);
+        $this->insertPage(['uid' => 61, 'pid' => 60]);
+
+        self::assertFalse($this->subject->hasHidingAncestor(60));
+    }
+
+    /**
      * Tests that getDescendantPageIds() follows every type of page, hidden pages
      * and pages outside of their start and end time, and everything below them,
      * and leaves out deleted pages and the page itself.

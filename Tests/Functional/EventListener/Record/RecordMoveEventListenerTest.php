@@ -708,6 +708,84 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a page that is moved below a hidden page that extends its state is removed
+     * from the index with its subpages and its content elements, and that none of them is
+     * queued, because nothing below such a page can be reached in the frontend.
+     */
+    #[Test]
+    public function invokeRemovesAMovedTreeThatLandsBelowAHiddenPageThatExtendsItsState(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+
+        // The page has its new parent when the event is dispatched
+        $connection->update('pages', ['pid' => 4], ['uid' => 2]);
+
+        $recorded = &$this->bindTreeRecorders();
+
+        // Page 2 with the subpage 3 moves below the hidden page 4
+        $event = new DataHandlerRecordMoveEvent('pages', 2, 4);
+        $event->setPreviousPid(1);
+
+        ($this->subject)($event);
+
+        self::assertContains('test_index:pages:2', $recorded['removed'], 'The moved page is removed');
+        self::assertContains('test_index:pages:3', $recorded['removed'], 'Its subpage is removed');
+        self::assertSame([], $recorded['pagesDecided'], 'No page is queued');
+        self::assertSame([], $recorded['contentQueued'], 'No content element is queued');
+    }
+
+    /**
+     * Tests that a content element that is moved to a page below a hidden page that extends
+     * its state is removed from the index and that the target page is not queued for it.
+     */
+    #[Test]
+    public function invokeRemovesAContentElementMovedToAPageBelowAHiddenPageThatExtendsItsState(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+        $connection->insert('pages', ['uid' => 9, 'pid' => 4, 'title' => 'Below hidden', 'doktype' => 1]);
+
+        $recorded = &$this->bindTreeRecorders();
+
+        // Content element 1 moves from page 2 to page 9
+        $event = new DataHandlerRecordMoveEvent('tt_content', 1, 9);
+        $event->setPreviousPid(2);
+
+        ($this->subject)($event);
+
+        self::assertContains('test_index:tt_content:1', $recorded['removed'], 'The element is removed');
+        self::assertNotContains(1, $recorded['contentQueued'], 'The element is not queued');
+        self::assertNotContains(9, $recorded['pagesDecided'], 'The target page is not queued for it');
+    }
+
+    /**
+     * Tests that a page that moves from another site to a place below a hidden page that
+     * extends its state is removed from the index of its former site as well.
+     */
+    #[Test]
+    public function invokeRemovesAMovedPageFromTheIndexOfItsFormerSiteWhenItLandsBelowAHiddenPage(): void
+    {
+        $this->insertFormerSite();
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+
+        // The page has its new parent when the event is dispatched
+        $connection->insert('pages', ['uid' => 20, 'pid' => 4, 'title' => 'Moved page', 'doktype' => 1]);
+
+        $recorded = &$this->bindMoveRecorders([]);
+
+        $event = new DataHandlerRecordMoveEvent('pages', 20, 4);
+        $event->setPreviousPid(10);
+
+        ($this->subject)($event);
+
+        self::assertContains('test_index:pages:20', $recorded['removed'], 'Removed from the index of the new site');
+        self::assertContains('former_index:pages:20', $recorded['removed'], 'Removed from the index of the former site');
+    }
+
+    /**
      * Tests that a site root below a moved page is left to its own site. Neither
      * it nor the pages below it are decided with the services of the site the
      * page moved to.
@@ -1526,6 +1604,31 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         self::assertSame([1, 20], $queued, 'The element and its translation are decided');
         self::assertSame([2, 3], $pages, 'The former and the new page are queued again');
+    }
+
+    /**
+     * Tests that the translation of a content element that is moved to a page below a
+     * hidden page that extends its state is removed as well, because DataHandler moves
+     * it without a command of its own.
+     */
+    #[Test]
+    public function invokeRemovesTheTranslationOfAContentElementMovedBelowAHiddenPage(): void
+    {
+        $this->insertContentElement(20, 2, 1);
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+        $connection->insert('pages', ['uid' => 9, 'pid' => 4, 'title' => 'Below hidden', 'doktype' => 1]);
+
+        $recorded = &$this->bindTreeRecorders();
+
+        $event = new DataHandlerRecordMoveEvent('tt_content', 1, 9);
+        $event->setPreviousPid(2);
+
+        ($this->subject)($event);
+
+        self::assertContains('test_index:tt_content:20', $recorded['removed'], 'The translation is removed');
+        self::assertNotContains(20, $recorded['contentQueued'], 'The translation is not queued');
     }
 
     /**

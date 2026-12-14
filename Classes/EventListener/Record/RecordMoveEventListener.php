@@ -121,13 +121,16 @@ class RecordMoveEventListener
             ? $this->pageRepository->getRootPageId($previousPid)
             : null;
 
-        $this->recordHandler
-            ->updateRecordsInQueue(
-                $rootPageId,
-                $this->event->getTable(),
-                [$this->event->getRecordUid()],
-                previousRootPageId: $previousRootPageId,
-            );
+        // Nothing below a hidden page that extends its state can be reached in the frontend
+        $isBelowHidingPage = $this->isBelowHidingPage();
+
+        $this->queueOrRemove(
+            $rootPageId,
+            $previousRootPageId,
+            $this->event->getTable(),
+            [$this->event->getRecordUid()],
+            $isBelowHidingPage,
+        );
 
         if ($previousPid === null) {
             // Without the former parent only the page itself can be found closed
@@ -143,7 +146,7 @@ class RecordMoveEventListener
             ($this->event->getTable() === 'pages')
             && (((int) ($pageRecord['is_siteroot'] ?? 0)) !== 1)
         ) {
-            $this->updateMovedTree($rootPageId, $previousRootPageId);
+            $this->updateMovedTree($rootPageId, $previousRootPageId, $isBelowHidingPage);
         }
 
         $this->decideAccessAfterMove($rootPageId, $previousPid);
@@ -158,13 +161,13 @@ class RecordMoveEventListener
                     [$this->event->getTable()],
                 )[$this->event->getTable()] ?? [];
 
-            $this->recordHandler
-                ->updateRecordsInQueue(
-                    $rootPageId,
-                    $this->event->getTable(),
-                    $dependentUids,
-                    previousRootPageId: $previousRootPageId,
-                );
+            $this->queueOrRemove(
+                $rootPageId,
+                $previousRootPageId,
+                $this->event->getTable(),
+                $dependentUids,
+                $isBelowHidingPage,
+            );
 
             // Update previous page, with the services of the site it belongs to
             $this->recordHandler
@@ -173,9 +176,12 @@ class RecordMoveEventListener
                     $previousPid,
                 );
 
-            // The page that received the element has a new content element in its document
-            $this->recordHandler
-                ->processPageOfContentElement($rootPageId, $this->event->getTargetPid());
+            // The page that received the element has a new content element in its document,
+            // unless a hidden page above it keeps the page out of the index
+            if (!$isBelowHidingPage) {
+                $this->recordHandler
+                    ->processPageOfContentElement($rootPageId, $this->event->getTargetPid());
+            }
         }
     }
 
@@ -218,12 +224,15 @@ class RecordMoveEventListener
      *
      * @param int      $rootPageId         The UID of the root page of the new location
      * @param int|null $previousRootPageId The UID of the root page of the former location, 0 or NULL outside of a site
+     * @param bool     $isBelowHidingPage  Whether a hidden page above the new location hides the tree, so that
+     *                                     it is removed from the index and not queued
      *
      * @return void
      */
     private function updateMovedTree(
         int $rootPageId,
         ?int $previousRootPageId,
+        bool $isBelowHidingPage,
     ): void {
         $recordUid = $this->event->getRecordUid();
 
@@ -238,26 +247,96 @@ class RecordMoveEventListener
 
         // The subpages are decided in one pass, so the services of the sites are resolved
         // and asked once and not once per subpage
-        $this->recordHandler
-            ->updateRecordsInQueue(
-                $rootPageId,
-                'pages',
-                $subPageIds,
-                previousRootPageId: $previousRootPageId,
-            );
+        $this->queueOrRemove(
+            $rootPageId,
+            $previousRootPageId,
+            'pages',
+            $subPageIds,
+            $isBelowHidingPage,
+        );
 
         $contentElementUids = $this->recordRepository
             ->findUidsByPids('tt_content', [$recordUid, ...$subPageIds]);
 
         // Content elements are accepted by the page tree a service selects, so the move
         // can take them out of it within a site just like it can take the pages
+        $this->queueOrRemove(
+            $rootPageId,
+            $previousRootPageId,
+            'tt_content',
+            $contentElementUids,
+            $isBelowHidingPage,
+        );
+    }
+
+    /**
+     * Decides the records of a move, which are queued for the new location or, when a
+     * hidden page above it hides them, removed from the index of both sites.
+     *
+     * @param int      $rootPageId         The UID of the root page of the new location
+     * @param int|null $previousRootPageId The UID of the root page of the former location, 0 or NULL outside of a site
+     * @param string   $tableName          The table of the records
+     * @param int[]    $recordUids         The records
+     * @param bool     $remove             Whether the records are removed and not queued
+     *
+     * @return void
+     */
+    private function queueOrRemove(
+        int $rootPageId,
+        ?int $previousRootPageId,
+        string $tableName,
+        array $recordUids,
+        bool $remove,
+    ): void {
+        if (!$remove) {
+            $this->recordHandler
+                ->updateRecordsInQueue(
+                    $rootPageId,
+                    $tableName,
+                    $recordUids,
+                    previousRootPageId: $previousRootPageId,
+                );
+
+            return;
+        }
+
+        if ($recordUids === []) {
+            return;
+        }
+
         $this->recordHandler
-            ->updateRecordsInQueue(
-                $rootPageId,
-                'tt_content',
-                $contentElementUids,
-                previousRootPageId: $previousRootPageId,
-            );
+            ->removeRecords($rootPageId, $tableName, $recordUids);
+
+        if (
+            ($previousRootPageId !== null)
+            && ($previousRootPageId > 0)
+            && ($previousRootPageId !== $rootPageId)
+        ) {
+            $this->recordHandler
+                ->removeRecords($previousRootPageId, $tableName, $recordUids);
+        }
+    }
+
+    /**
+     * Tells whether a hidden page that extends its state hides the new location of the
+     * moved record.
+     *
+     * Only pages and content elements are decided this way, because they are the records
+     * that the frontend shows through the page tree. The page that is moved already has
+     * its new parent when the event is dispatched.
+     *
+     * @return bool TRUE if an ancestor of the new location hides it
+     */
+    private function isBelowHidingPage(): bool
+    {
+        $pageId = match ($this->event->getTable()) {
+            'pages'      => $this->event->getRecordUid(),
+            'tt_content' => $this->event->getTargetPid(),
+            default      => 0,
+        };
+
+        return ($pageId > 0)
+            && $this->pageRepository->hasHidingAncestor($pageId);
     }
 
     /**

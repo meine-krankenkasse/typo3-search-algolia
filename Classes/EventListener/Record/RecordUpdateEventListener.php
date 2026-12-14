@@ -142,10 +142,14 @@ class RecordUpdateEventListener
                 $this->event->getRecordUid(),
             );
 
-        $isRecordEnabled = $this->isRecordEnabled(
-            $pageRecord,
-            $this->event->getTable(),
-        );
+        // Nothing below a hidden page that extends its state can be reached in the frontend
+        $isBelowHidingPage = $this->isBelowHidingPage($pageRecord);
+
+        $isRecordEnabled = !$isBelowHidingPage
+            && $this->isRecordEnabled(
+                $pageRecord,
+                $this->event->getTable(),
+            );
 
         // Update record at queue and index
         $this->processRecordUpdate(
@@ -169,7 +173,10 @@ class RecordUpdateEventListener
                 );
 
             // Process page update
-            if ($pageId !== false) {
+            if (
+                ($pageId !== false)
+                && !$isBelowHidingPage
+            ) {
                 $this->recordHandler
                     ->processPageOfContentElement($rootPageId, $pageId);
             }
@@ -191,6 +198,8 @@ class RecordUpdateEventListener
             );
 
             if ($subtreeEnabled !== null) {
+                $subtreeEnabled = $subtreeEnabled && !$isBelowHidingPage;
+
                 // A page that is hidden and extends that state hides its subpages, so the walk
                 // includes the subpages that are hidden themselves and removes everything below
                 $subPageIds = $this->pageRepository
@@ -431,6 +440,28 @@ class RecordUpdateEventListener
             // The indexer does not accept a page outside of its publication window
             || (($tableName === 'pages') && PublicationWindow::isOutside($record))
         );
+    }
+
+    /**
+     * Tells whether the saved record lies on a page that a hidden ancestor hides.
+     *
+     * Only pages and content elements are decided this way, because they are the records
+     * that the frontend shows through the page tree.
+     *
+     * @param array<string, int|string|null> $record The saved record
+     *
+     * @return bool TRUE if an ancestor of the page of the record hides it
+     */
+    private function isBelowHidingPage(array $record): bool
+    {
+        $pageId = match ($this->event->getTable()) {
+            'pages'      => $this->event->getRecordUid(),
+            'tt_content' => (int) ($record['pid'] ?? 0),
+            default      => 0,
+        };
+
+        return ($pageId > 0)
+            && $this->pageRepository->hasHidingAncestor($pageId);
     }
 
     /**

@@ -226,7 +226,9 @@ Records are indexed through the indexing queue:
     affected, unless that page has :guilabel:`Extend to Subpages` enabled.
     The frontend hides its subpages as well, so their documents and the
     ones of their content elements are removed with it, and queued again
-    when the page is shown again. Pages below a hidden subpage that does
+    when the page is shown again. While such a page is hidden, saving or
+    moving a page or content element below it does not queue the record,
+    its document is removed instead. Pages below a hidden subpage that does
     not extend its state are skipped like in the :guilabel:`Queue` module
     and are not queued again.
 *   Saving or deleting a category queues the records assigned to it, and
