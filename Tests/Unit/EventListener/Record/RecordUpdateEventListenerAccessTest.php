@@ -271,14 +271,146 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
+     * Tests that a save that names the frontend groups of a record decides the content
+     * elements inside it, those of its translations included, because they are closed or
+     * open together with it.
+     */
+    #[Test]
+    public function aSaveNamingTheFrontendGroupsDecidesTheContentInsideTheRecord(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+        $this->recordRepositoryStub->method('findTranslationUids')
+            ->willReturn([8]);
+
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->expects(self::once())
+            ->method('findContainedContentUids')
+            ->with('tt_content', [7, 8])
+            ->willReturn([11, 12]);
+
+        $calls = [];
+
+        $this->recordHandlerStub->method('updateRecordsInQueue')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids, bool $remove) use (&$calls): void {
+                    $calls[] = [$table, $uids, $remove];
+                },
+            );
+
+        $this->createListener(policy: $policy)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['fe_group' => '3']),
+        );
+
+        self::assertContains(['tt_content', [11, 12], false], $calls);
+    }
+
+    /**
+     * Tests that a save that names no field, as the publish of a workspace change does,
+     * decides the content inside the record as well.
+     */
+    #[Test]
+    public function aSaveNamingNoFieldDecidesTheContentInsideTheRecord(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->expects(self::once())
+            ->method('findContainedContentUids')
+            ->willReturn([11]);
+
+        $calls = [];
+
+        $this->recordHandlerStub->method('updateRecordsInQueue')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids, bool $remove) use (&$calls): void {
+                    $calls[] = [$table, $uids, $remove];
+                },
+            );
+
+        $this->createListener(policy: $policy)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7),
+        );
+
+        self::assertContains(['tt_content', [11], false], $calls);
+    }
+
+    /**
+     * Tests that a save that names only other fields decides no content inside the record.
+     */
+    #[Test]
+    public function aSaveNamingOnlyOtherFieldsDecidesNoContentInsideTheRecord(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->expects(self::never())
+            ->method('findContainedContentUids');
+
+        $this->createListener(policy: $policy)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'Other']),
+        );
+    }
+
+    /**
+     * Tests that the content inside a record on a page that a hidden page above it hides
+     * is removed and not queued.
+     */
+    #[Test]
+    public function theContentInsideARecordBelowAHiddenPageIsRemoved(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->pageRepositoryStub->method('hasHidingAncestor')
+            ->willReturn(true);
+
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->method('findContainedContentUids')
+            ->willReturn([11, 12]);
+
+        $recordHandler = $this->createMock(RecordHandlerInterface::class);
+        $recordHandler->method('getRecordRootPageId')
+            ->willReturn(1);
+        $recordHandler->expects(self::never())
+            ->method('updateRecordsInQueue');
+
+        $removed = [];
+
+        $recordHandler->method('removeRecords')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids) use (&$removed): void {
+                    $removed[] = [$table, $uids];
+                },
+            );
+
+        $this->createListener(recordHandler: $recordHandler, policy: $policy)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['fe_group' => '3']),
+        );
+
+        self::assertContains(['tt_content', [11, 12]], $removed);
+    }
+
+    /**
      * Tests that nothing about access is decided while the policy is disabled.
      */
     #[Test]
     public function nothingIsDecidedWhileThePolicyIsDisabled(): void
     {
-        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
         $policy->method('isEnabled')
             ->willReturn(false);
+        $policy->expects(self::never())
+            ->method('findContainedContentUids');
 
         $this->pageRepositoryStub->method('getPageRecord')
             ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
@@ -302,7 +434,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
-     * Tests that a table without a frontend group column has no translations decided.
+     * Tests that a table without a frontend group column has no translations and no content decided.
      */
     #[Test]
     public function aTableWithoutAFrontendGroupColumnDecidesNoTranslations(): void
@@ -316,7 +448,15 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $recordRepository->expects(self::never())
             ->method('findTranslationUids');
 
-        $this->createListener(recordRepository: $recordRepository)(new DataHandlerRecordUpdateEvent('tt_content', 7));
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->expects(self::never())
+            ->method('findContainedContentUids');
+
+        $this->createListener(recordRepository: $recordRepository, policy: $policy)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7),
+        );
     }
 
     /**

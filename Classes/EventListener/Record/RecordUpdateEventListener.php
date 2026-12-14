@@ -42,6 +42,8 @@ use function array_key_exists;
  * - For pages, also processes the content elements on the page and, when the state they
  *   inherit changed, its subpages
  *   to ensure that the entire page tree is properly indexed
+ * - Decides the translations and the content elements inside a record again when its
+ *   frontend groups changed, because their access follows the record
  *
  * This listener is essential for maintaining the integrity of the search index
  * when content is created or modified in the TYPO3 system.
@@ -117,6 +119,9 @@ class RecordUpdateEventListener
      * 8. For default language records of a table with a frontend group field, pages and file
      *    metadata excepted, decides their translations again, because the access of a
      *    translation follows its default language record
+     * 9. For saves of such a record that name the frontend group or no field, decides the
+     *    content elements inside it again, as in a container or held by an inline relation,
+     *    because their access follows the record
      *
      * The method handles different types of records differently:
      * - Regular records are simply updated in the queue and index
@@ -165,7 +170,11 @@ class RecordUpdateEventListener
 
         // The access to a translation follows its default record, which no save of the
         // translation announces
-        $this->decideTranslations($rootPageId, $isBelowHidingPage);
+        $translationUids = $this->decideTranslations($rootPageId, $isBelowHidingPage);
+
+        // The content inside a container or a record that holds it is closed or open together
+        // with it, which no save of the content announces
+        $this->decideContainedContent($rootPageId, $isBelowHidingPage, $translationUids);
 
         // Update the page if required
         if ($this->isContentElementUpdate()) {
@@ -253,12 +262,12 @@ class RecordUpdateEventListener
      * @param bool $isBelowHidingPage Whether a hidden page above the record hides it, so that
      *                                the translations are removed and not queued
      *
-     * @return void
+     * @return int[] The translations of the saved record, empty if none were decided
      */
     private function decideTranslations(
         int $rootPageId,
         bool $isBelowHidingPage,
-    ): void {
+    ): array {
         $tableName = $this->event->getTable();
 
         if (
@@ -268,14 +277,14 @@ class RecordUpdateEventListener
             || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
             || !$this->accessRestrictionPolicy->isEnabled()
         ) {
-            return;
+            return [];
         }
 
         $translationUids = $this->recordRepository
             ->findTranslationUids($tableName, [$this->event->getRecordUid()]);
 
         if ($translationUids === []) {
-            return;
+            return [];
         }
 
         if ($isBelowHidingPage) {
@@ -286,7 +295,7 @@ class RecordUpdateEventListener
                     $translationUids,
                 );
 
-            return;
+            return $translationUids;
         }
 
         $this->recordHandler
@@ -294,6 +303,75 @@ class RecordUpdateEventListener
                 $rootPageId,
                 $tableName,
                 $translationUids,
+                false,
+            );
+
+        return $translationUids;
+    }
+
+    /**
+     * Decides the content elements inside a saved record, which are closed or open together
+     * with it.
+     *
+     * That is the content of a container and the content that a record holds by an inline
+     * relation, as a news record does. The elements are decided when the save names the
+     * frontend groups or no field at all, as the publish of a workspace change does.
+     *
+     * @param int   $rootPageId        The root page of the saved record
+     * @param bool  $isBelowHidingPage Whether a hidden page above the record hides it, so that
+     *                                 the content is removed and not queued
+     * @param int[] $translationUids   The translations of the saved record, whose content is decided as well
+     *
+     * @return void
+     */
+    private function decideContainedContent(
+        int $rootPageId,
+        bool $isBelowHidingPage,
+        array $translationUids,
+    ): void {
+        $tableName = $this->event->getTable();
+        $fields    = $this->event->getFields();
+
+        if (
+            !($this->accessRestrictionPolicy instanceof AccessRestrictionPolicyInterface)
+            || ($tableName === 'pages')
+            || ($tableName === 'sys_file_metadata')
+            || !isset($GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'])
+            || !$this->accessRestrictionPolicy->isEnabled()
+            || (
+                ($fields !== [])
+                && !array_key_exists('fe_group', $fields)
+            )
+        ) {
+            return;
+        }
+
+        $containedUids = $this->accessRestrictionPolicy
+            ->findContainedContentUids(
+                $tableName,
+                [$this->event->getRecordUid(), ...$translationUids],
+            );
+
+        if ($containedUids === []) {
+            return;
+        }
+
+        if ($isBelowHidingPage) {
+            $this->recordHandler
+                ->removeRecords(
+                    $rootPageId,
+                    ContentIndexer::TABLE,
+                    $containedUids,
+                );
+
+            return;
+        }
+
+        $this->recordHandler
+            ->updateRecordsInQueue(
+                $rootPageId,
+                ContentIndexer::TABLE,
+                $containedUids,
                 false,
             );
     }
