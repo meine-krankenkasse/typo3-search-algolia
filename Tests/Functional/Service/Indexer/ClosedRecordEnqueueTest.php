@@ -165,6 +165,19 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
 
                 return $this->inner->findClosedRecordUids($tableName, $recordUids, $closedPageUids);
             }
+
+            /**
+             * Answers like the wrapped policy.
+             *
+             * @param string $tableName  The table of the records
+             * @param int[]  $recordUids The records whose content is looked for
+             *
+             * @return int[]
+             */
+            public function findContainedContentUids(string $tableName, array $recordUids): array
+            {
+                return $this->inner->findContainedContentUids($tableName, $recordUids);
+            }
         };
 
         $connectionPool = $this->getConnectionPool();

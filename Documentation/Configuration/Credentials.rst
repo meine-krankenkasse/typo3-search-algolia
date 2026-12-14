@@ -53,8 +53,12 @@ Records that visitors who are not logged in cannot see stay out of the
 index. This covers pages and content elements restricted to frontend user
 groups, news records with such a restriction, the pages below a restricted
 page that extends its access to its subpages, pages in a backend user
-section, and the translations of these records. A restricted content
-element is also left out of the text of its page.
+section, and the translations of these records. A content element inside
+a restricted container element, or attached to a restricted news record, is
+left out as well, even without a restriction of its own. The container is
+found by the field of the container extension, a news record by its inline
+relation to the content elements. A restricted content element is also left
+out of the text of its page.
 
 The option is on by default. It is switched off in the extension
 configuration, for example in :file:`config/system/additional.php`:
@@ -68,7 +72,8 @@ Only ``false``, ``0`` and ``'0'`` switch it off.
 
 When the access to a record or to a page tree changes, the documents of
 the records that became restricted are removed from every index, and the
-records that became public are queued again. The queue worker checks every
+records that became public are queued again. The content elements inside a
+container or a news record are decided again when its access changes. The queue worker checks every
 queue item once more before it indexes the record.
 
 ..  warning::
@@ -80,10 +85,8 @@ queue item once more before it indexes the record.
     after access restrictions were set without the backend, for example by
     an import.
 
-The option does not cover files. Content elements that belong to a
-restricted container element or to a restricted news record without a
-restriction of their own are not recognized. An indexing service that is
-hidden is not reached when documents are removed. A removal the search
+The option does not cover files. An indexing service that is hidden is not
+reached when documents are removed. A removal the search
 engine did not accept is logged, and no retry is scheduled for it. Documents
 that were left behind stay until the record is saved again or the index is
 rebuilt. The worker checks a record that still has a queue item again on each
