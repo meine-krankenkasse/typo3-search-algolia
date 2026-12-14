@@ -32,9 +32,11 @@ use function array_key_exists;
  *
  * The listener performs the following tasks:
  * - Determines the root page ID for the updated record to establish the correct indexing context
- * - Checks if the record is enabled (not hidden, deleted, excluded from the search or outside
- *   of its publication window) to decide whether to index it
- * - Updates the record in the indexing queue to ensure it will be re-indexed
+ * - Checks if the record is enabled (not hidden, deleted, excluded from the search, outside
+ *   of its publication window or below a hidden page that extends its state to its
+ *   subpages) to decide whether to index it
+ * - Updates an enabled record in the indexing queue to ensure it will be re-indexed, and
+ *   removes a record that is not enabled from the queue and the index
  * - For content elements, also processes the page that contains the element
  *   to ensure that page's index entry is updated to reflect the changes to the content
  * - For pages, also processes the content elements on the page and, when the state they
@@ -98,9 +100,11 @@ class RecordUpdateEventListener
      *
      * 1. Stores the event for later reference
      * 2. Determines the root page ID for the updated record to establish the correct indexing context
-     * 3. Checks if the record is enabled (not hidden, deleted, excluded from the search or
-     *    outside of its publication window) to decide whether to index it
-     * 4. Updates the record in the indexing queue to ensure it will be re-indexed with its new content
+     * 3. Checks if the record is enabled (not hidden, deleted, excluded from the search,
+     *    outside of its publication window or below a hidden page that extends its state to
+     *    its subpages) to decide whether to index it
+     * 4. Updates an enabled record in the indexing queue to ensure it will be re-indexed with its
+     *    new content, and removes a record that is not enabled from the queue and the index
      * 5. For content elements, also processes the page that contains the element
      *    to ensure that page's index entry is updated to reflect the changes to the content
      * 6. For pages, also processes the content elements on the page and, when the state that

@@ -27,7 +27,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
  * The listener performs the following tasks:
  * - Verifies that the record has actually changed location (different target and source PIDs)
  * - Determines the root page ID for the moved record to establish the correct indexing context
- * - Updates the record in the indexing queue to ensure it will be re-indexed
+ * - Updates the record in the indexing queue to ensure it will be re-indexed, unless a hidden
+ *   page above the new location hides it, which removes it from the index instead
  * - For a record that came from another site, also asks the indexing services of
  *   that site, so that its document is removed from the index of the former site
  * - For pages, hands the moved page to the access cascade, which decides its tree again
@@ -81,7 +82,8 @@ class RecordMoveEventListener
      * 3. Determines the root page ID for the moved record to establish the correct indexing context
      * 4. Updates the record in the indexing queue to ensure it will be re-indexed with its new location,
      *    and removes its document from each search index in which no consulted indexing service
-     *    accepts it any longer
+     *    accepts it any longer. A hidden page above the new location that extends its state hides
+     *    the record, which is then removed from the index of both sites and not queued
      * 5. For a record that came from another site, asks the indexing services of that site
      *    as well, so that its document is removed from the index of the former site
      * 6. For pages, hands the moved page to the access cascade, which decides its tree again
@@ -216,8 +218,8 @@ class RecordMoveEventListener
      * The subpages and the content elements are decided like the moved page, each list in
      * one pass, so a document is removed from an index when no service of either site that
      * writes to it accepts the record any longer, and the records that are accepted are
-     * queued again for the new location. A site root below the moved page, and everything
-     * below it, keeps its own site and is left out.
+     * queued again for the new location, unless a hidden page above it hides them. A site
+     * root below the moved page, and everything below it, keeps its own site and is left out.
      *
      * @param int      $rootPageId         The UID of the root page of the new location
      * @param int|null $previousRootPageId The UID of the root page of the former location, 0 or NULL outside of a site
