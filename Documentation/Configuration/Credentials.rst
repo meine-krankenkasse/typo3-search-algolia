@@ -43,3 +43,46 @@ Both values are shown in the Algolia dashboard.
 If ``typo3/cms-lowlevel`` is installed, the backend module
 :guilabel:`System > Configuration` shows the API key as ``******``. The
 application ID stays visible.
+
+..  _configuration-restricted-content:
+
+Restricted content
+==================
+
+Records that visitors who are not logged in cannot see stay out of the
+index. This covers pages and content elements restricted to frontend user
+groups, news records with such a restriction, the pages below a restricted
+page that extends its access to its subpages, pages in a backend user
+section, and the translations of these records. A restricted content
+element is also left out of the text of its page.
+
+The option is on by default. It is switched off in the extension
+configuration, for example in :file:`config/system/additional.php`:
+
+..  code-block:: php
+    :caption: Index restricted records as before
+
+    $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['typo3_search_algolia']['excludeRestrictedContent'] = false;
+
+Only ``false``, ``0`` and ``'0'`` switch it off.
+
+When the access to a record or to a page tree changes, the documents of
+the records that became restricted are removed from every index, and the
+records that became public are queued again. The queue worker checks every
+queue item once more before it indexes the record.
+
+..  warning::
+    Documents that are in an index already stay there until the record is
+    saved again or the index is rebuilt. After the update, and also after
+    the option is switched on, stop the queue worker, queue every indexing
+    service again in the Queue module, clear every index in the
+    administration module and start the queue worker. The same applies
+    after access restrictions were set without the backend, for example by
+    an import.
+
+The option does not cover files. Content elements that belong to a
+restricted container element or to a restricted news record without a
+restriction of their own are not recognized. An indexing service that is
+hidden is not reached when documents are removed. A removal the search
+engine did not accept is logged and not repeated.
+

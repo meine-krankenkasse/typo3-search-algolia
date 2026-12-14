@@ -33,13 +33,8 @@ The form then shows the options of the selected type.
 A record type can have several indexing services, for example to index
 different page trees into different indexes.
 
-..  warning::
-    Frontend user group access restrictions are not evaluated, neither on
-    pages, nor on content elements or news records, nor when a page passes
-    its restriction on to its subpages. Such records are indexed like
-    public records. Keep restricted pages with their subpages, and
-    restricted content elements and news records, out of the pages
-    selected in the indexing services.
+Records that visitors who are not logged in cannot see are kept out of the
+index, see :ref:`configuration-restricted-content`.
 
 ..  warning::
     The hidden state of a page is not applied to news records on it. A
