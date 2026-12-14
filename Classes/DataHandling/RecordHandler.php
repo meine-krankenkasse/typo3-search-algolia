@@ -153,6 +153,11 @@ readonly class RecordHandler implements RecordHandlerInterface
      *    service that writes to that index accepts the record, and when no service
      *    that was not consulted writes to it. The removal is sent in blocks.
      *
+     * Records that are closed to anonymous visitors are decided before these steps. Their
+     * documents are removed from every index of their table, whatever the caller asks for
+     * the removal of rejected records, and they are not queued. When it cannot be decided
+     * which records are closed, nothing in the queue or in the index changes.
+     *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as
      * well. The consulted services are the ones of the site of the root page, the
@@ -512,7 +517,8 @@ readonly class RecordHandler implements RecordHandlerInterface
      * 2. Retrieves all content elements on the specified page
      * 3. Based on the $removePageContentElements parameter:
      *    - If true: Removes all content elements from both the queue and search indices
-     *    - If false: Adds all content elements to the queue for indexing
+     *    - If false: Adds the content elements that are open to anonymous visitors to the
+     *      queue for indexing
      *
      * This ensures that content elements are properly synchronized with their
      * parent page's status in the search system.

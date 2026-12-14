@@ -356,8 +356,9 @@ class RecordUpdateEventListener
      *
      * 1. If the records are enabled (not hidden, deleted, excluded from the search or outside
      *    of its publication window):
-     *    - Removes them from the indexing queue and adds them back for re-indexing with
-     *      their updated content, see RecordHandlerInterface::updateRecordsInQueue(). That
+     *    - Removes them from the indexing queue and adds those that are open to anonymous
+     *      visitors back for re-indexing with their updated content, see
+     *      RecordHandlerInterface::updateRecordsInQueue(). That
      *      method also removes the documents from each search index in which no consulted
      *      indexer accepts a record, unless the caller asks for no removal.
      * 2. If the records are disabled:
