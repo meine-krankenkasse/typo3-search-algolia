@@ -172,7 +172,7 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
              * @param string $tableName  The table of the records
              * @param int[]  $recordUids The records whose content is looked for
              *
-             * @return int[]
+             * @return int[] The content elements that belong to the records
              */
             public function findContainedContentUids(string $tableName, array $recordUids): array
             {

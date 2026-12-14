@@ -19,7 +19,6 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use Throwable;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 use function array_keys;
@@ -392,7 +391,7 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
             ->update('tt_content', ['tx_demo_other_ref' => 2], ['uid' => 56]);
 
         self::assertSame([55], $this->subject->findClosedRecordUids('tt_content', [55, 56], []));
-        self::assertSame([], $this->subject->findContainedContentUids('tx_demo_news', [3]));
+        self::assertSame([55], $this->subject->findContainedContentUids('tx_demo_news', [2]));
     }
 
     /**
@@ -587,13 +586,9 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
      */
     private function addContentColumn(string $column): void
     {
-        try {
-            $this->get(ConnectionPool::class)
-                ->getConnectionForTable('tt_content')
-                ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
-        } catch (Throwable) {
-            // The column exists from an earlier test of the same run
-        }
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
     }
 
     /**

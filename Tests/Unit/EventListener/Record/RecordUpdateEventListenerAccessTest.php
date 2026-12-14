@@ -324,6 +324,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
             ->willReturn(true);
         $policy->expects(self::once())
             ->method('findContainedContentUids')
+            ->with('tt_content', [7])
             ->willReturn([11]);
 
         $calls = [];
@@ -358,7 +359,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
 
         $asked = [];
 
-        $policy = $this->createStub(AccessRestrictionPolicyInterface::class);
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
         $policy->method('isEnabled')
             ->willReturn(true);
         $policy->method('findContainedContentUids')
