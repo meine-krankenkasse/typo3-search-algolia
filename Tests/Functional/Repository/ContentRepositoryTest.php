@@ -122,7 +122,10 @@ final class ContentRepositoryTest extends AbstractFunctionalTestCase
 
         $elements = $this->subject->findAllByPid(2, ['uid']);
 
-        self::assertNotContains(900, array_column($elements, 'uid'));
+        $uids = array_column($elements, 'uid');
+
+        self::assertContains(1, $uids);
+        self::assertNotContains(900, $uids);
     }
 
     /**

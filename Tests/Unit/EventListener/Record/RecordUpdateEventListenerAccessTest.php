@@ -40,16 +40,34 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[UsesClass(PublicationWindow::class)]
 final class RecordUpdateEventListenerAccessTest extends TestCase
 {
+    /**
+     * The record handler that no test expects calls on, unless a test passes its own.
+     */
     private Stub&RecordHandlerInterface $recordHandlerStub;
 
+    /**
+     * The record repository that no test expects calls on, unless a test passes its own.
+     */
     private Stub&RecordRepositoryInterface $recordRepositoryStub;
 
+    /**
+     * The page repository that answers with the page record of the test.
+     */
     private Stub&PageRepositoryInterface $pageRepositoryStub;
 
+    /**
+     * The cascade that no test expects calls on, unless a test passes its own.
+     */
     private Stub&PageAccessCascadeInterface $cascadeStub;
 
+    /**
+     * The policy that is enabled.
+     */
     private Stub&AccessRestrictionPolicyInterface $policyStub;
 
+    /**
+     * Creates the collaborators and the table configuration the listener reads.
+     */
     #[Override]
     protected function setUp(): void
     {
@@ -73,6 +91,9 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $GLOBALS['TCA']['tt_content']['ctrl']['delete']                    = 'deleted';
     }
 
+    /**
+     * Removes the table configuration and the instances that the test registered.
+     */
     #[Override]
     protected function tearDown(): void
     {

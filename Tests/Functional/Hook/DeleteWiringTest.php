@@ -34,10 +34,8 @@ use TYPO3\CMS\Core\Resource\Processing\FileDeletionAspect;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
-use function array_map;
 use function array_search;
 use function file_get_contents;
-use function intval;
 use function is_array;
 use function is_file;
 use function preg_match;
@@ -105,32 +103,6 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Returns the UIDs of the pages in the indexing queue.
-     *
-     * @return list<int> The queued page UIDs in ascending order
-     */
-    private function findQueuedPageUids(): array
-    {
-        $queryBuilder = $this->getConnectionPool()
-            ->getQueryBuilderForTable('tx_typo3searchalgolia_domain_model_queueitem');
-
-        $recordUids = $queryBuilder
-            ->select('record_uid')
-            ->from('tx_typo3searchalgolia_domain_model_queueitem')
-            ->where(
-                $queryBuilder->expr()->eq(
-                    'table_name',
-                    $queryBuilder->createNamedParameter('pages'),
-                ),
-            )
-            ->orderBy('record_uid')
-            ->executeQuery()
-            ->fetchFirstColumn();
-
-        return array_map(intval(...), $recordUids);
-    }
-
-    /**
      * Replaces the search engine factory of the container by a double that
      * records the removed documents, so no request leaves the test.
      *
@@ -186,7 +158,7 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
         $dataHandler->process_cmdmap();
 
         self::assertSame([], $dataHandler->errorLog);
-        self::assertSame([4], $this->findQueuedPageUids(), 'Only the page that stays is queued');
+        self::assertSame([4], $this->fetchQueuedRecordUids('pages'), 'Only the page that stays is queued');
         self::assertContains('pages:2', $removed);
         self::assertContains('pages:3', $removed);
         self::assertNotContains('pages:4', $removed);
@@ -221,7 +193,7 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
             NestedDeleteHook::reset();
         }
 
-        self::assertSame([], $this->findQueuedPageUids(), 'The pages of both commands are dequeued');
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'), 'The pages of both commands are dequeued');
         self::assertContains('pages:2', $removed, 'The page of the outer command is removed');
         self::assertContains('pages:3', $removed);
         self::assertContains('pages:4', $removed);

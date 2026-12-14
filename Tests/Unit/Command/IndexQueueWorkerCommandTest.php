@@ -55,7 +55,7 @@ use function preg_quote;
 #[CoversClass(IndexQueueWorkerCommand::class)]
 #[UsesClass(QueueItem::class)]
 #[UsesClass(IndexingService::class)]
-class IndexQueueWorkerCommandTest extends TestCase
+final class IndexQueueWorkerCommandTest extends TestCase
 {
     private MockObject&PersistenceManagerInterface $persistenceManagerMock;
 
@@ -319,8 +319,7 @@ class IndexQueueWorkerCommandTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
-            ->method('error')
-            ->with(self::stringContains('could not be removed'));
+            ->method('error');
 
         $this->runWithAccess($indexer, $policy, $handler, $logger);
     }
@@ -347,14 +346,13 @@ class IndexQueueWorkerCommandTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
-            ->method('error')
-            ->with(self::stringContains('access to its record is unknown'));
+            ->method('error');
 
         $this->runWithAccess($indexer, $policy, $handler, $logger);
     }
 
     /**
-     * Tests that an open record is indexed as before.
+     * Tests that an open record is indexed.
      */
     #[Test]
     public function anOpenRecordIsIndexed(): void

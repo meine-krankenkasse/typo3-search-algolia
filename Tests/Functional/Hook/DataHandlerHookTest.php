@@ -29,9 +29,7 @@ use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Type\Bitmask\Permission;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
-use function array_map;
 use function implode;
-use function intval;
 
 /**
  * Functional tests for the category handling and for the announcement of
@@ -113,32 +111,6 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Returns the UIDs of the pages currently in the indexing queue.
-     *
-     * @return list<int> The queued page UIDs in ascending order
-     */
-    private function findQueuedPageUids(): array
-    {
-        $queryBuilder = $this->getConnectionPool()
-            ->getQueryBuilderForTable('tx_typo3searchalgolia_domain_model_queueitem');
-
-        $recordUids = $queryBuilder
-            ->select('record_uid')
-            ->from('tx_typo3searchalgolia_domain_model_queueitem')
-            ->where(
-                $queryBuilder->expr()->eq(
-                    'table_name',
-                    $queryBuilder->createNamedParameter('pages'),
-                ),
-            )
-            ->orderBy('record_uid')
-            ->executeQuery()
-            ->fetchFirstColumn();
-
-        return array_map(intval(...), $recordUids);
-    }
-
-    /**
      * Saving a category requeues its pages, including the page whose
      * assignment this very save removes from the category's items.
      */
@@ -153,7 +125,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             ],
         ]);
 
-        self::assertSame([2, 3], $this->findQueuedPageUids());
+        self::assertSame([2, 3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -174,7 +146,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             ],
         ]);
 
-        self::assertSame([2, 3], $this->findQueuedPageUids());
+        self::assertSame([2, 3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -194,7 +166,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
         ]);
 
         self::assertArrayHasKey('NEW1', $dataHandler->substNEWwithIDs);
-        self::assertSame([3], $this->findQueuedPageUids());
+        self::assertSame([3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -211,7 +183,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             ],
         ]);
 
-        self::assertSame([2, 3], $this->findQueuedPageUids());
+        self::assertSame([2, 3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -230,7 +202,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             GeneralUtility::makeInstance(DataHandler::class),
         );
 
-        self::assertSame([], $this->findQueuedPageUids());
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -257,7 +229,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             GeneralUtility::makeInstance(DataHandler::class),
         );
 
-        self::assertSame([], $this->findQueuedPageUids());
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -285,7 +257,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             GeneralUtility::makeInstance(DataHandler::class),
         );
 
-        self::assertSame([], $this->findQueuedPageUids());
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -306,7 +278,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             $dataHandler,
         );
 
-        self::assertSame([], $this->findQueuedPageUids());
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -933,7 +905,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
         self::assertCount(1, $deleteSpy->events, 'The delete is collected for the user of the DataHandler');
         self::assertCount(1, $deletedSpy->events, 'And announced as deleted after the command');
         self::assertCount(1, $moveSpy->events, 'The move is announced after the command');
-        self::assertSame([2, 3], $this->findQueuedPageUids(), 'The category requeued its pages once deleted');
+        self::assertSame([2, 3], $this->fetchQueuedRecordUids('pages'), 'The category requeued its pages once deleted');
     }
 
     /**
@@ -953,7 +925,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
         // that was remembered before the save
         $this->runForUser($liveUser, ['sys_category' => [50 => ['items' => 'pages_2']]], []);
 
-        self::assertSame([2, 3], $this->findQueuedPageUids());
+        self::assertSame([2, 3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -975,7 +947,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
             [],
         );
 
-        self::assertSame([3], $this->findQueuedPageUids());
+        self::assertSame([3], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**
@@ -1005,7 +977,7 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
         self::assertSame([], $deletedSpy->events);
         self::assertSame([], $refusedSpy->events);
         self::assertSame([], $moveSpy->events);
-        self::assertSame([], $this->findQueuedPageUids());
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
     }
 
     /**

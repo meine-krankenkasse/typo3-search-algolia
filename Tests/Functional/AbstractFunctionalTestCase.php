@@ -20,6 +20,9 @@ use TYPO3\CMS\Core\Database\Driver\DriverConnection;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
+use function array_map;
+use function sort;
+
 /**
  * Abstract base class for functional tests in the typo3-search-algolia extension.
  *
@@ -137,5 +140,31 @@ abstract class AbstractFunctionalTestCase extends FunctionalTestCase
             )
             ->executeQuery()
             ->fetchAssociative();
+    }
+
+    /**
+     * Returns the record UIDs of a table that are in the indexing queue, in ascending order.
+     *
+     * @param string $tableName The table of the queued records
+     *
+     * @return int[]
+     */
+    protected function fetchQueuedRecordUids(string $tableName): array
+    {
+        $uids = array_map(
+            static fn (int|string $uid): int => (int) $uid,
+            $this->getConnectionPool()
+                ->getConnectionForTable('tx_typo3searchalgolia_domain_model_queueitem')
+                ->select(
+                    ['record_uid'],
+                    'tx_typo3searchalgolia_domain_model_queueitem',
+                    ['table_name' => $tableName],
+                )
+                ->fetchFirstColumn(),
+        );
+
+        sort($uids);
+
+        return $uids;
     }
 }

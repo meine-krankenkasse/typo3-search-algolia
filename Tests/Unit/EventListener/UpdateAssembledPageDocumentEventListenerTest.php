@@ -47,7 +47,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 #[UsesClass(AbstractIndexer::class)]
 #[UsesClass(ContentExtractor::class)]
 #[UsesClass(PageRepository::class)]
-class UpdateAssembledPageDocumentEventListenerTest extends TestCase
+final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 {
     /**
      * Tests that the listener does nothing when the indexer
