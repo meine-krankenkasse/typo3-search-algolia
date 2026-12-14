@@ -235,7 +235,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
         try {
             $relations = $this->findContentParentRelations();
-            $visited   = [$tableName => array_flip($recordUids)];
+            $visited   = ($tableName === 'tt_content') ? array_flip($recordUids) : [];
             $contained = [];
             $level     = [[$tableName, $recordUids]];
 
@@ -252,10 +252,10 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
                         foreach (array_chunk($parentUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
                             foreach ($this->findContentUidsByField($field, $block) as $uid) {
-                                if (!isset($visited['tt_content'][$uid])) {
-                                    $visited['tt_content'][$uid] = true;
-                                    $contained[]                 = $uid;
-                                    $found[]                     = $uid;
+                                if (!isset($visited[$uid])) {
+                                    $visited[$uid] = true;
+                                    $contained[]   = $uid;
+                                    $found[]       = $uid;
                                 }
                             }
                         }
@@ -538,7 +538,12 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 }
             }
 
-            $closedByParent = $this->findRowsOfClosedParents($relations, $rows, $closedPageUids, $depth);
+            $closedByParent = $this->findRowsOfClosedParents(
+                $relations,
+                $rows,
+                $closedPageUids,
+                $depth,
+            );
 
             foreach ($rows as $row) {
                 if (
@@ -567,64 +572,64 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      */
     private function findContentParentRelations(): array
     {
-        /** @var list<array{string, string}> $relations */
         $relations = [];
 
         if (isset($GLOBALS['TCA']['tt_content']['columns'][self::CONTAINER_PARENT_FIELD])) {
-            $relations[] = ['tt_content', self::CONTAINER_PARENT_FIELD];
+            $containerGroupField = $this->findGroupField('tt_content');
+
+            if ($containerGroupField !== null) {
+                $relations[] = ['tt_content', self::CONTAINER_PARENT_FIELD, $containerGroupField];
+            }
         }
 
         /** @var array<string, array<string, mixed>> $definitions */
         $definitions = $GLOBALS['TCA'] ?? [];
 
         foreach ($definitions as $parentTable => $definition) {
+            $parentGroupField = $this->findGroupField((string) $parentTable);
+            $columns          = $definition['columns'] ?? [];
+
             if (
-                ($parentTable === 'pages')
-                || ($parentTable === 'sys_file_metadata')
+                ($parentGroupField === null)
+                || !is_array($columns)
             ) {
                 continue;
             }
 
-            $columns = $definition['columns'] ?? [];
-
-            if (!is_array($columns)) {
-                continue;
-            }
-
             foreach ($columns as $column) {
-                $config = is_array($column) ? ($column['config'] ?? []) : [];
+                $config       = is_array($column) ? ($column['config'] ?? []) : [];
+                $foreignField = is_array($config) ? ($config['foreign_field'] ?? '') : '';
 
                 if (
                     !is_array($config)
                     || (($config['type'] ?? '') !== 'inline')
                     || (($config['foreign_table'] ?? '') !== 'tt_content')
                     || (($config['foreign_table_field'] ?? '') !== '')
+                    || !is_string($foreignField)
+                    || ($foreignField === '')
                 ) {
                     continue;
                 }
 
-                $foreignField = $config['foreign_field'] ?? '';
-
-                if (
-                    is_string($foreignField)
-                    && ($foreignField !== '')
-                ) {
-                    $relations[] = [(string) $parentTable, $foreignField];
-                }
+                $relations[] = [(string) $parentTable, $foreignField, $parentGroupField];
             }
         }
 
-        $result = [];
+        return $relations;
+    }
 
-        foreach ($relations as [$parentTable, $field]) {
-            $parentGroupField = $GLOBALS['TCA'][$parentTable]['ctrl']['enablecolumns']['fe_group'] ?? null;
+    /**
+     * Returns the frontend group column of a table from its TCA.
+     *
+     * @param string $tableName The table
+     *
+     * @return string|null The column, none for a table without one
+     */
+    private function findGroupField(string $tableName): ?string
+    {
+        $groupField = $GLOBALS['TCA'][$tableName]['ctrl']['enablecolumns']['fe_group'] ?? null;
 
-            if (is_string($parentGroupField)) {
-                $result[] = [$parentTable, $field, $parentGroupField];
-            }
-        }
-
-        return $result;
+        return is_string($groupField) ? $groupField : null;
     }
 
     /**
