@@ -201,8 +201,9 @@ class RecordUpdateEventListener
             if ($subtreeEnabled !== null) {
                 $subtreeEnabled = $subtreeEnabled && !$isBelowHidingPage;
 
-                // A page that is hidden and extends that state hides its subpages, so the walk
-                // includes the subpages that are hidden themselves and removes everything below
+                // A page that is hidden and extends that state, or lies below one, hides its
+                // subpages, so the walk includes the subpages that are hidden themselves and
+                // removes everything below
                 $subPageIds = $this->pageRepository
                     ->getPageIdsRecursive(
                         [
@@ -383,8 +384,8 @@ class RecordUpdateEventListener
     /**
      * Updates records of the saved table in the indexing queue and the search engine index.
      *
-     * 1. If the records are enabled (not hidden, deleted, excluded from the search or outside
-     *    of its publication window):
+     * 1. If the records are enabled (not hidden, deleted, excluded from the search, outside
+     *    of its publication window or below a hidden page that extends its state):
      *    - Removes them from the indexing queue and adds those that are open to anonymous
      *      visitors back for re-indexing with their updated content, see
      *      RecordHandlerInterface::updateRecordsInQueue(). That
