@@ -738,6 +738,32 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a site root that is moved below a hidden page that extends its state is
+     * removed from the index with its subpages, because the frontend does not reach any
+     * of them, although a site root keeps its tree when it moves to an open place.
+     */
+    #[Test]
+    public function invokeRemovesTheTreeOfASiteRootMovedBelowAHiddenPageThatExtendsItsState(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('pages');
+        $connection->update('pages', ['hidden' => 1, 'extendToSubpages' => 1], ['uid' => 4]);
+
+        // Page 2 is a site root with the subpage 3 and has its new parent when the event is dispatched
+        $connection->update('pages', ['pid' => 4, 'is_siteroot' => 1], ['uid' => 2]);
+
+        $recorded = &$this->bindTreeRecorders();
+
+        $event = new DataHandlerRecordMoveEvent('pages', 2, 4);
+        $event->setPreviousPid(1);
+
+        ($this->subject)($event);
+
+        self::assertContains('test_index:pages:2', $recorded['removed'], 'The site root is removed');
+        self::assertContains('test_index:pages:3', $recorded['removed'], 'Its subpage is removed');
+        self::assertContains('test_index:tt_content:3', $recorded['removed'], 'A content element of the subpage is removed');
+    }
+
+    /**
      * Tests that a content element that is moved to a page below a hidden page that extends
      * its state is removed from the index and that the target page is not queued for it.
      */

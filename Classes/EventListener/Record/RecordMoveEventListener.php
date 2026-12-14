@@ -143,10 +143,14 @@ class RecordMoveEventListener
 
         // The subpages and the content elements of a moved page are in another place
         // as well, because their ancestor moved, and there is no command for them. A
-        // site root keeps its own site, so its tree does not change with the move.
+        // site root keeps its own site, so its tree does not change with the move,
+        // unless a hidden page above the new location hides the site root with its tree.
         if (
             ($this->event->getTable() === 'pages')
-            && (((int) ($pageRecord['is_siteroot'] ?? 0)) !== 1)
+            && (
+                $isBelowHidingPage
+                || (((int) ($pageRecord['is_siteroot'] ?? 0)) !== 1)
+            )
         ) {
             $this->updateMovedTree($rootPageId, $previousRootPageId, $isBelowHidingPage);
         }
