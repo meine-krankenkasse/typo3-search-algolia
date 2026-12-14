@@ -731,6 +731,8 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         self::assertContains('test_index:pages:2', $recorded['removed'], 'The moved page is removed');
         self::assertContains('test_index:pages:3', $recorded['removed'], 'Its subpage is removed');
+        self::assertContains('test_index:tt_content:1', $recorded['removed'], 'A content element of the moved page is removed');
+        self::assertContains('test_index:tt_content:3', $recorded['removed'], 'A content element of the subpage is removed');
         self::assertSame([], $recorded['pagesDecided'], 'No page is queued');
         self::assertSame([], $recorded['contentQueued'], 'No content element is queued');
     }

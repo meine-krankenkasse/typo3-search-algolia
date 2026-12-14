@@ -258,7 +258,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     }
 
     // -----------------------------------------------------------------------
-    // updateRecordsInQueue for a single record
+    // processPageOfContentElement
     // -----------------------------------------------------------------------
 
     /**
@@ -306,6 +306,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
 
         $this->subject->processPageOfContentElement(1, 9);
     }
+
+    // -----------------------------------------------------------------------
+    // updateRecordsInQueue for a single record
+    // -----------------------------------------------------------------------
 
     /**
      * Tests that updateRecordsInQueue() dequeues and then re-enqueues the
