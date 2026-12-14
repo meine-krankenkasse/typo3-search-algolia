@@ -176,12 +176,9 @@ class RecordMoveEventListener
                     $previousPid,
                 );
 
-            // The page that received the element has a new content element in its document,
-            // unless a hidden page above it keeps the page out of the index
-            if (!$isBelowHidingPage) {
-                $this->recordHandler
-                    ->processPageOfContentElement($rootPageId, $this->event->getTargetPid());
-            }
+            // The page that received the element has a new content element in its document
+            $this->recordHandler
+                ->processPageOfContentElement($rootPageId, $this->event->getTargetPid());
         }
     }
 

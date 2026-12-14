@@ -173,10 +173,7 @@ class RecordUpdateEventListener
                 );
 
             // Process page update
-            if (
-                ($pageId !== false)
-                && !$isBelowHidingPage
-            ) {
+            if ($pageId !== false) {
                 $this->recordHandler
                     ->processPageOfContentElement($rootPageId, $pageId);
             }

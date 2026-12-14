@@ -306,7 +306,7 @@ final class RecordUpdateEventListenerTest extends TestCase
 
     /**
      * Tests that a content element on a page below a hidden page that extends its state
-     * is removed instead of queued, and that the page is not queued again for it.
+     * is removed instead of queued.
      */
     #[Test]
     public function invokeRemovesAContentElementOnAPageBelowAHiddenPageThatExtendsItsState(): void
@@ -337,10 +337,6 @@ final class RecordUpdateEventListenerTest extends TestCase
             ->expects(self::once())
             ->method('removeRecords')
             ->with(1, 'tt_content', [99]);
-
-        $this->recordHandlerMock
-            ->expects(self::never())
-            ->method('processPageOfContentElement');
 
         $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 99));
     }

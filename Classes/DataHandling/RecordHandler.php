@@ -479,6 +479,11 @@ readonly class RecordHandler implements RecordHandlerInterface
     #[Override]
     public function processPageOfContentElement(int $rootPageId, int $pageId): void
     {
+        // A page that a hidden page above it hides cannot be reached in the frontend
+        if ($this->pageRepository->hasHidingAncestor($pageId)) {
+            return;
+        }
+
         // Asked before anything is dequeued, so a failure leaves the queue as it is
         if ($this->findClosedRecordUids(PageIndexer::TABLE, [$pageId]) === null) {
             return;
