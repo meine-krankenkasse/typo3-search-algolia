@@ -511,7 +511,8 @@ readonly class PageRepository implements PageRepositoryInterface
     /**
      * Tells whether one of the ancestors of a page is hidden, or not yet or no longer
      * published, and extends that state to its subpages, so that the page cannot be
-     * reached in the frontend. The page itself does not count.
+     * reached in the frontend. The page itself does not count, and neither does
+     * anything above the site root of the page, which keeps its own site.
      *
      * @param int $pageId The UID of the page
      *
@@ -535,7 +536,7 @@ readonly class PageRepository implements PageRepositoryInterface
             $ancestor = $this->getPageRecord(
                 'pages',
                 $parent,
-                'uid,pid,hidden,starttime,endtime,extendToSubpages',
+                'uid,pid,is_siteroot,hidden,starttime,endtime,extendToSubpages',
             );
 
             if ($ancestor === []) {
@@ -544,6 +545,11 @@ readonly class PageRepository implements PageRepositoryInterface
 
             if ($this->hidesItsSubpages($ancestor, $now)) {
                 return true;
+            }
+
+            // A site root keeps its own site with its tree, whatever lies above it
+            if (((int) $ancestor['is_siteroot']) === 1) {
+                return false;
             }
 
             $parent = (int) $ancestor['pid'];

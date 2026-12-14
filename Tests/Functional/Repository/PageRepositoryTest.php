@@ -340,6 +340,23 @@ final class PageRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that hasHidingAncestor() stops at a site root, which keeps its own site with
+     * its tree, while a site root that hides its subpages itself still hides them.
+     */
+    #[Test]
+    public function hasHidingAncestorStopsAtASiteRoot(): void
+    {
+        $this->insertPage(['uid' => 80, 'pid' => 3, 'hidden' => 1, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 81, 'pid' => 80, 'is_siteroot' => 1]);
+        $this->insertPage(['uid' => 82, 'pid' => 81]);
+        $this->insertPage(['uid' => 83, 'pid' => 3, 'is_siteroot' => 1, 'hidden' => 1, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 84, 'pid' => 83]);
+
+        self::assertFalse($this->subject->hasHidingAncestor(82), 'A hidden page above the site root of the page');
+        self::assertTrue($this->subject->hasHidingAncestor(84), 'The site root itself hides its subpages');
+    }
+
+    /**
      * Tests that hasHidingAncestor() ends for pages that are the parent of each other.
      */
     #[Test]
