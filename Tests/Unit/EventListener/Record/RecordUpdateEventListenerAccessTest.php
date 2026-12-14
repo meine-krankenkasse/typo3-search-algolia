@@ -17,6 +17,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Event\DataHandlerRecordUpdateEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Record\RecordUpdateEventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Override;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -401,6 +403,40 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
+     * Tests that a lookup of the content inside a record that fails does not abort the
+     * save, so the page of the element is still decided, and that the failure is logged.
+     */
+    #[Test]
+    public function aFailingLookupOfTheContentInsideARecordDoesNotAbortTheSave(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+        $this->recordRepositoryStub->method('findPid')
+            ->willReturn(5);
+
+        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy->method('isEnabled')
+            ->willReturn(true);
+        $policy->method('findContainedContentUids')
+            ->willThrowException(new AccessRestrictionException('The content could not be read.'));
+
+        $recordHandler = $this->createMock(RecordHandlerInterface::class);
+        $recordHandler->method('getRecordRootPageId')
+            ->willReturn(1);
+        $recordHandler->expects(self::once())
+            ->method('processPageOfContentElement')
+            ->with(1, 5);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error');
+
+        $this->createListener(recordHandler: $recordHandler, policy: $policy, logger: $logger)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['fe_group' => '3']),
+        );
+    }
+
+    /**
      * Tests that nothing about access is decided while the policy is disabled.
      */
     #[Test]
@@ -466,12 +502,14 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
      * @param RecordHandlerInterface|null           $recordHandler    The record handler
      * @param RecordRepositoryInterface|null        $recordRepository The record repository
      * @param AccessRestrictionPolicyInterface|null $policy           The policy
+     * @param LoggerInterface|null                  $logger           The logger
      */
     private function createListener(
         ?PageAccessCascadeInterface $cascade = null,
         ?RecordHandlerInterface $recordHandler = null,
         ?RecordRepositoryInterface $recordRepository = null,
         ?AccessRestrictionPolicyInterface $policy = null,
+        ?LoggerInterface $logger = null,
     ): RecordUpdateEventListener {
         return new RecordUpdateEventListener(
             $recordHandler ?? $this->recordHandlerStub,
@@ -479,6 +517,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
             $this->pageRepositoryStub,
             $cascade ?? $this->cascadeStub,
             $policy ?? $this->policyStub,
+            $logger,
         );
     }
 }

@@ -17,9 +17,11 @@ use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\DataHandlerRecordUpdateEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
+use Psr\Log\LoggerInterface;
 
 use function array_key_exists;
 
@@ -84,6 +86,7 @@ class RecordUpdateEventListener
      * @param PageAccessCascadeInterface|null       $pageAccessCascade       Carries a changed page access over to the page tree, none if omitted
      * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
      *                                                                       anonymous visitors, none if omitted
+     * @param LoggerInterface|null                  $logger                  Logger for failures that must not abort the editor's action
      */
     public function __construct(
         private readonly RecordHandlerInterface $recordHandler,
@@ -91,6 +94,7 @@ class RecordUpdateEventListener
         private readonly PageRepositoryInterface $pageRepository,
         private readonly ?PageAccessCascadeInterface $pageAccessCascade = null,
         private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -346,11 +350,25 @@ class RecordUpdateEventListener
             return;
         }
 
-        $containedUids = $this->accessRestrictionPolicy
-            ->findContainedContentUids(
-                $tableName,
-                [$this->event->getRecordUid(), ...$translationUids],
+        try {
+            $containedUids = $this->accessRestrictionPolicy
+                ->findContainedContentUids(
+                    $tableName,
+                    [$this->event->getRecordUid(), ...$translationUids],
+                );
+        } catch (AccessRestrictionException $exception) {
+            // The save goes on, so the page of the element is decided as before
+            $this->logger?->error(
+                'The content inside the record was not decided, because it could not be determined',
+                [
+                    'tableName' => $tableName,
+                    'recordUid' => $this->event->getRecordUid(),
+                    'exception' => $exception,
+                ],
             );
+
+            return;
+        }
 
         if ($containedUids === []) {
             return;
