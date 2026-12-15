@@ -512,8 +512,9 @@ class RecordUpdateEventListener
      *
      * A save that names no field, such as an undelete or the publish of a workspace change,
      * can. Otherwise only the fields that decide the acceptance count: the columns that
-     * enable, hide, time or delete a record, its parent, its language, the search flag, the
-     * page type, the content element type and the categories of a file.
+     * enable, hide, time or delete a record, its parent, its language and its translation
+     * parent, the search flag, the page type, the content element type and the categories of
+     * a file.
      *
      * @return bool TRUE if the documents of the indexes that reject the record may have to go
      */

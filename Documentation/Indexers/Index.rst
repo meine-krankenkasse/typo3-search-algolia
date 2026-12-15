@@ -87,9 +87,9 @@ Records are indexed through the indexing queue:
     a page of a page type that is not indexed or a file that was moved out
     of the indexed folder, is removed from the index when it is moved or
     when a save changes a field that can decide the acceptance. Those are the
-    columns that enable, hide, time or delete a record, its parent and its
-    language, the search flag, the page type, the content element type and the
-    categories of a file. A save that names no field, such as an undelete or
+    columns that enable, hide, time or delete a record, its parent, its
+    language and its translation parent, the search flag, the page type, the
+    content element type and the categories of a file. A save that names no field, such as an undelete or
     the publish of a workspace change, counts too, while a plain edit of a
     text field sends no removal request. The same happens when a file is
     queued by hand from its context menu. That entry is offered for files that at least one file indexing
@@ -178,8 +178,8 @@ Records are indexed through the indexing queue:
     after the start time.
 
     A save that leaves a page enabled removes the document of the saved
-    record itself and not the ones of the subpages and content elements
-    that it queues along with it. A save that hides a page removes the
+    record itself, in the cases named above, and not the ones of the subpages
+    and content elements that it queues along with it. A save that hides a page removes the
     content elements of that page. Its subpages are decided only when the
     page has :guilabel:`Extend to Subpages` enabled after the save, in which
     case their documents are removed, or when the same save switches it off,
