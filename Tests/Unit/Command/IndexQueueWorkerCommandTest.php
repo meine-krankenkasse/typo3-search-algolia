@@ -356,6 +356,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
         $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
         $this->queueItemRepositoryMock = $queueItemRepositoryMock;
 
+        $persistenceManagerMock       = $this->createMock(PersistenceManagerInterface::class);
+        $this->persistenceManagerMock = $persistenceManagerMock;
+
+        $persistenceManagerMock->expects(self::once())->method('persistAll');
+
         $indexer = $this->createMock(IndexerInterface::class);
         $indexer->expects(self::never())->method('indexRecord');
 
