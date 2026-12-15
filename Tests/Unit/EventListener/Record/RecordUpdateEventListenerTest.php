@@ -30,6 +30,9 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_intersect;
+use function range;
+
 /**
  * Unit tests for RecordUpdateEventListener.
  *
@@ -947,6 +950,74 @@ final class RecordUpdateEventListenerTest extends TestCase
         $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42));
 
         self::assertContains([1, 'pages', [100], false], $updated, 'The subpages are queued again and not removed');
+    }
+
+    /**
+     * Tests that the effort of deciding the subpages of a page does not grow with the
+     * number of subpages. The page records are not read one by one, the subpages are
+     * decided in one call, and so are their content elements.
+     */
+    #[Test]
+    public function invokeDecidesAWideSubtreeWithoutOneLookupPerSubpage(): void
+    {
+        $subPageIds = range(100, 599);
+
+        $readPageUids = [];
+
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturnCallback(
+                static function (string $table, int $uid, string $fields = '*', bool $respectRestrictions = true) use (&$readPageUids): array {
+                    $readPageUids[] = $uid;
+
+                    return ($fields === 'hidden, starttime, endtime, extendToSubpages')
+                        ? ['hidden' => 0, 'extendToSubpages' => 1]
+                        : ['hidden' => 0, 'deleted' => 0, 'no_search' => 0];
+                },
+            );
+
+        $this->pageRepositoryMock
+            ->method('getPageIdsRecursive')
+            ->willReturn($subPageIds);
+
+        $recordRepositoryMock       = $this->createMock(RecordRepositoryInterface::class);
+        $this->recordRepositoryMock = $recordRepositoryMock;
+
+        $recordRepositoryMock
+            ->expects(self::once())
+            ->method('findUidsByPids')
+            ->with('tt_content', $subPageIds)
+            ->willReturn([7001, 7002]);
+
+        $this->recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $updatedUids = [];
+
+        $this->recordHandlerMock
+            ->method('updateRecordsInQueue')
+            ->willReturnCallback(
+                static function (int $rootPageId, string $table, array $uids) use (&$updatedUids): void {
+                    $updatedUids[] = $uids;
+                },
+            );
+
+        $processedContentLists = [];
+
+        $this->recordHandlerMock
+            ->method('processContentElementsOfPage')
+            ->willReturnCallback(
+                static function (int $pageId, bool $remove, ?array $contentUids = null) use (&$processedContentLists): void {
+                    $processedContentLists[] = $contentUids;
+                },
+            );
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('pages', 42, ['hidden' => 0]));
+
+        self::assertSame([], array_intersect($subPageIds, $readPageUids), 'No page record of a subpage is read');
+        self::assertSame([[42], $subPageIds], $updatedUids, 'The page and then all subpages are decided in one call each');
+        self::assertSame([null, [7001, 7002]], $processedContentLists, 'The content elements of all subpages are decided in one call');
     }
 
     /**
