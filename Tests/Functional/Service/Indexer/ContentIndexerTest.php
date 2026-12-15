@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Indexer;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Builder\DocumentBuilder;
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
@@ -26,7 +27,9 @@ use RuntimeException;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 use function array_map;
+use function count;
 use function preg_quote;
+use function range;
 use function sort;
 
 /**
@@ -153,6 +156,24 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
 
         self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
         self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999));
+    }
+
+    /**
+     * Tests that enqueueForRemoval() keeps a readable record out of the queue when the
+     * list is longer than one block of the query, so that the blocks do not forget each other.
+     */
+    #[Test]
+    public function enqueueForRemovalLeavesAReadableRecordOutAcrossBlocks(): void
+    {
+        $unreadableUids = range(5000, 5000 + Constants::IN_LIST_BLOCK_SIZE);
+        $recordUids     = [1, ...$unreadableUids];
+
+        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($recordUids));
+
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(count($unreadableUids), $indexer->enqueueForRemoval($recordUids));
+        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
     }
 
     /**
