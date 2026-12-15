@@ -112,7 +112,7 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
      */
     private function recordRemovedDocuments(array &$removed): void
     {
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -126,7 +126,7 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $searchEngineFactory = $this->createMock(SearchEngineFactory::class);
+        $searchEngineFactory = self::createStub(SearchEngineFactory::class);
         $searchEngineFactory
             ->method('makeInstanceBySearchEngineModel')
             ->willReturn($searchEngine);

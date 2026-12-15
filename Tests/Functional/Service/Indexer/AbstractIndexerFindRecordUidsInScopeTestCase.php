@@ -62,9 +62,9 @@ abstract class AbstractIndexerFindRecordUidsInScopeTestCase extends AbstractFunc
             $connectionPool,
             self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $this->get(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(DocumentBuilder::class),
         );
 
         // Real IndexingService (uid=1, type=pages, pages_recursive=1, pages_doktype=1),

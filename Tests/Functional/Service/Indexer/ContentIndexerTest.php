@@ -58,11 +58,11 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
 
         $this->contentIndexer = new ContentIndexer(
             $connectionPool,
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $this->get(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(DocumentBuilder::class),
         );
 
         // Get real IndexingService (uid=2, type=tt_content, pages_recursive=1)

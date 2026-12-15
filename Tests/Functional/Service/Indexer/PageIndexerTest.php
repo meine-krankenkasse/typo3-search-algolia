@@ -66,11 +66,11 @@ final class PageIndexerTest extends AbstractFunctionalTestCase
 
         $this->pageIndexer = new PageIndexer(
             $connectionPool,
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $this->get(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(DocumentBuilder::class),
         );
 
         // Get real IndexingService (uid=1, type=pages, pages_recursive=1, pages_doktype=1)
@@ -258,11 +258,11 @@ final class PageIndexerTest extends AbstractFunctionalTestCase
 
         $indexer = new PageIndexer(
             $this->getConnectionPool(),
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             $pageRepository,
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $this->get(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(DocumentBuilder::class),
         );
 
         // More records than one block of the lookup holds

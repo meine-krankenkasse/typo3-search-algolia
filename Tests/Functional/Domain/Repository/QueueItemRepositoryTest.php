@@ -465,7 +465,7 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
         $this->subject->insert(['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 1, 'changed' => 1700000002, 'priority' => 0]);
         $this->subject->insert(['table_name' => 'tt_content', 'record_uid' => 10, 'service_uid' => 2, 'changed' => 1700000003, 'priority' => 0]);
 
-        $indexingService = $this->createMock(IndexingService::class);
+        $indexingService = self::createStub(IndexingService::class);
         $indexingService
             ->method('getUid')
             ->willReturn(1);
