@@ -156,9 +156,12 @@ Records are indexed through the indexing queue:
     the request of the editor a few failed removal calls for each table and
     indexing service of the deletion, and not one for every block. The
     removal of a document that failed or was not sent is not retried by
-    the same deletion. The document of a deleted record stays in the index
-    until the index is cleared and built again. The document of a record that
-    still exists is removed by the next save or move that rejects the record.
+    the same deletion. The record is queued again for that indexing service
+    instead, and the queue worker repeats the removal on each run until the
+    search engine takes it. Such a queue item shows in the Queue module while
+    the removal is open. A removal for an indexing service whose search
+    engine cannot be resolved any more is not queued, and its document stays
+    in the index until the index is cleared and built again.
 
     A record with a start time in the future or an end time in the past, for
     example a page or content element, is not accepted by the indexer, so
