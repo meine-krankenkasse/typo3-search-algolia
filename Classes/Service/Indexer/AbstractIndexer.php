@@ -42,6 +42,7 @@ use function array_slice;
 use function array_unique;
 use function array_values;
 use function count;
+use function time;
 
 /**
  * Abstract base class for all indexers.
@@ -350,6 +351,44 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
             ->insert($queueItemRecord);
 
         return 1;
+    }
+
+    /**
+     * Adds records to the indexing queue whose documents have to leave the index.
+     *
+     * The records are queued without a check of their eligibility, because they may be
+     * deleted, hidden or closed by now. A record that is already in the queue stays as it is.
+     *
+     * @param int[] $recordUids The UIDs of the records whose documents have to be removed
+     *
+     * @return int The number of queue items added
+     *
+     * @throws RuntimeException If no indexing service is set
+     * @throws Exception        If a database error occurs
+     */
+    #[Override]
+    public function enqueueForRemoval(array $recordUids): int
+    {
+        if (!($this->indexingService instanceof IndexingService)) {
+            throw new RuntimeException('Missing indexing service instance.');
+        }
+
+        $serviceUid = (int) $this->indexingService->getUid();
+
+        $queueItemRecords = array_map(
+            fn (int $recordUid): array => [
+                'pid'         => 0,
+                'table_name'  => $this->getTable(),
+                'record_uid'  => $recordUid,
+                'service_uid' => $serviceUid,
+                'changed'     => time(),
+                'priority'    => $this->getPriority(),
+            ],
+            $recordUids,
+        );
+
+        return $this->queueItemRepository
+            ->bulkInsert($queueItemRecords);
     }
 
     /**

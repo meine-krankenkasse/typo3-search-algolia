@@ -22,7 +22,12 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTest
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use TYPO3\CMS\Core\Site\SiteFinder;
+
+use function array_map;
+use function preg_quote;
+use function sort;
 
 /**
  * Functional tests for ContentIndexer.
@@ -110,6 +115,71 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
         $result = $indexer->enqueueOne(999);
 
         self::assertSame(0, $result);
+    }
+
+    // -----------------------------------------------------------------------
+    // enqueueForRemoval
+    // -----------------------------------------------------------------------
+
+    /**
+     * Tests that enqueueForRemoval() queues records that do not exist any more, which
+     * enqueueOne() refuses, and does not queue a record twice.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesRecordsThatDoNotExist(): void
+    {
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(2, $indexer->enqueueForRemoval([999, 1000]));
+        self::assertSame(0, $indexer->enqueueForRemoval([999]), 'A queued record is not queued again');
+
+        $row = $this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999);
+
+        self::assertNotFalse($row);
+        self::assertSame('tt_content', $row['table_name']);
+        self::assertSame(2, (int) $row['service_uid']);
+    }
+
+    /**
+     * Tests that enqueueForRemoval() queues a record for the indexing service of the
+     * indexer, so that the same record of another service is queued on its own.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesTheRecordForTheIndexingServiceOfTheIndexer(): void
+    {
+        $otherService = $this->get(IndexingServiceRepository::class)->findByUid(3);
+
+        self::assertInstanceOf(IndexingService::class, $otherService);
+
+        $indexer      = $this->contentIndexer->withIndexingService($this->indexingService);
+        $otherIndexer = $this->contentIndexer->withIndexingService($otherService);
+
+        self::assertSame(1, $indexer->enqueueForRemoval([999]));
+        self::assertSame(1, $otherIndexer->enqueueForRemoval([999]));
+
+        $serviceUids = array_map(
+            static fn (array $row): int => (int) $row['service_uid'],
+            $this->getConnectionPool()
+                ->getConnectionForTable(self::QUEUE_TABLE)
+                ->select(['service_uid'], self::QUEUE_TABLE, ['record_uid' => 999])
+                ->fetchAllAssociative(),
+        );
+
+        sort($serviceUids);
+
+        self::assertSame([2, 3], $serviceUids);
+    }
+
+    /**
+     * Tests that enqueueForRemoval() needs the indexing service the queue item belongs to.
+     */
+    #[Test]
+    public function enqueueForRemovalNeedsAnIndexingService(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/' . preg_quote('Missing indexing service instance.', '/') . '/');
+
+        $this->contentIndexer->enqueueForRemoval([999]);
     }
 
     /**

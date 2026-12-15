@@ -159,6 +159,22 @@ interface IndexerInterface extends SingletonInterface
     public function enqueueOne(int $recordUid): int;
 
     /**
+     * Adds records to the indexing queue whose documents have to leave the index.
+     *
+     * It is meant for records the search engine did not take the removal of. The records
+     * are queued without a check of their eligibility, because they may be deleted,
+     * hidden or closed by now. The worker removes their documents and then the queue items.
+     * A record that is already in the queue stays as it is.
+     *
+     * @param int[] $recordUids The UIDs of the records whose documents have to be removed
+     *
+     * @return int The number of queue items added
+     *
+     * @throws RuntimeException If no indexing service is set or if there's an error adding to the queue
+     */
+    public function enqueueForRemoval(array $recordUids): int;
+
+    /**
      * Adds those of the given records that this indexer accepts to the indexing queue.
      *
      * It tells which records were accepted, so that a caller can decide about the
