@@ -29,6 +29,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use TYPO3\CMS\Core\Exception\Page\PageNotFoundException;
@@ -52,9 +53,9 @@ use function sort;
 #[CoversClass(RecordHandler::class)]
 final class RecordHandlerTest extends AbstractFunctionalTestCase
 {
-    private MockObject&IndexerFactory $indexerFactoryMock;
+    private Stub&IndexerFactory $indexerFactoryMock;
 
-    private MockObject&SearchEngineFactory $searchEngineFactoryMock;
+    private Stub&SearchEngineFactory $searchEngineFactoryMock;
 
     private RecordHandler $subject;
 
@@ -68,21 +69,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/tx_typo3searchalgolia_domain_model_searchengine.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/tx_typo3searchalgolia_domain_model_indexingservice.csv');
 
-        $connectionPool    = $this->getConnectionPool();
-        $pageRepository    = new PageRepository($connectionPool);
-        $contentRepository = new ContentRepository($connectionPool);
+        $this->indexerFactoryMock      = self::createStub(IndexerFactory::class);
+        $this->searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
 
-        $this->indexerFactoryMock      = $this->createMock(IndexerFactory::class);
-        $this->searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
-
-        // Subject with real IndexingServiceRepository (via DI/Extbase persistence)
-        $this->subject = new RecordHandler(
-            $this->searchEngineFactoryMock,
-            $this->indexerFactoryMock,
-            $pageRepository,
-            $this->get(IndexingServiceRepository::class),
-            $contentRepository,
-        );
+        $this->subject = $this->createSubject();
     }
 
     // -----------------------------------------------------------------------
@@ -183,14 +173,18 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function createIndexerGeneratorYieldsIndexerForMatchingRootPage(): void
     {
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
         // Indexing service uid=1 lives on pid=1 (root page 1).
         // So requesting rootPageId=1 for table 'pages' should yield it.
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('withIndexingService')
             ->willReturn($indexerMock);
 
-        $this->indexerFactoryMock
+        $indexerFactoryMock
             ->method('makeInstanceByType')
             ->with('pages')
             ->willReturn($indexerMock);
@@ -217,7 +211,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     {
         // Indexing service uid=1 lives on pid=1 (root page 1).
         // Requesting rootPageId=999 should yield nothing.
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('withIndexingService')
             ->willReturn($indexerMock);
@@ -390,7 +384,11 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueForOneRecordKeepsDocumentWhenRecordIsEligible(): void
     {
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('withIndexingService')
             ->willReturn($indexerMock);
@@ -405,7 +403,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('makeInstanceByType')
             ->willReturn($indexerMock);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -421,11 +419,15 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueForOneRecordKeepsDocumentWhenAnotherServiceOfTheSameIndexAccepts(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertSecondPageIndexingService(1);
 
         $this->bindIndexerVerdicts([1 => 0, 11 => 1]);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -474,7 +476,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         $indexNames  = [];
         $deleteCalls = 0;
 
-        $searchEngineServiceMock = $this->createMock(SearchEngineInterface::class);
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
         $searchEngineServiceMock
             ->method('withIndexName')
             ->willReturnCallback(
@@ -543,12 +545,16 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueForOneRecordTreatsSearchEngineRecordsOfTheSameIndexAsOne(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertSearchEngine(2, 'algolia', 'test_index');
         $this->insertSecondPageIndexingService(2);
 
         $this->bindIndexerVerdicts([1 => 1, 11 => 0]);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -598,7 +604,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
 
         $attempts     = 0;
         $failure      = new RuntimeException('Search engine is not reachable');
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -717,7 +723,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         $this->bindIndexerVerdicts([1 => 0, 11 => 0]);
 
         $indexNames   = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(
@@ -753,7 +759,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
 
         $this->bindIndexerVerdicts([1 => 0, 11 => 0]);
 
-        $searchEngineServiceMock = $this->createMock(SearchEngineInterface::class);
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
         $searchEngineServiceMock
             ->method('withIndexName')
             ->willReturn($searchEngineServiceMock);
@@ -778,11 +784,15 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueForOneRecordDoesNothingWhenNoIndexersMatch(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
             ->willReturn(null);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -801,9 +811,9 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsAFailureOfTheSearchEngine(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
@@ -814,7 +824,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('dequeueMultiple')
             ->with([1, 2]);
 
-        $searchEngineServiceMock = $this->createMock(SearchEngineInterface::class);
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
         $searchEngineServiceMock
             ->method('withIndexName')
             ->willReturn($searchEngineServiceMock);
@@ -847,7 +857,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsAnUnresolvedSearchEngineAndGoesOnWithTheNextTarget(): void
     {
-        $brokenService = $this->createMock(IndexingService::class);
+        $brokenService = self::createStub(IndexingService::class);
         $brokenService
             ->method('getSearchEngine')
             ->willThrowException(new RuntimeException('The search engine record is gone'));
@@ -858,11 +868,11 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('dequeueMultiple')
             ->with([4, 5]);
 
-        $workingEngine = $this->createMock(SearchEngine::class);
+        $workingEngine = self::createStub(SearchEngine::class);
         $workingEngine->method('getIndexName')->willReturn('test_index');
         $workingEngine->method('getEngine')->willReturn('algolia');
 
-        $workingService = $this->createMock(IndexingService::class);
+        $workingService = self::createStub(IndexingService::class);
         $workingService->method('getSearchEngine')->willReturn($workingEngine);
 
         $workingIndexer = $this->createMock(IndexerInterface::class);
@@ -904,14 +914,14 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsRemovesTheDocumentsWhenTheQueueRemovalFails(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('dequeueMultiple')
             ->willThrowException(new RuntimeException('The queue table is locked'));
@@ -950,17 +960,17 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsContinuesWithTheNextBlockAfterAFailure(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
         $blockSizes    = [];
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -1003,17 +1013,17 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsStopsAfterRepeatedFailures(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
         $blockSizes    = [];
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -1062,17 +1072,17 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsDoesNotStopForFailuresThatAreNotInARow(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
         $blockSizes    = [];
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -1118,16 +1128,16 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsNoUnsentRecordsWhenTheSecondFailureIsTheLastBlock(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -1162,9 +1172,9 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsDequeuesMultipleAndRemovesFromIndex(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
@@ -1207,11 +1217,15 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueAcceptsAllRecordsWithOneCallPerService(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $calls = [];
 
         $this->bindBulkIndexerVerdicts([1 => [2, 3]], $calls);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1290,9 +1304,13 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueKeepsTheDocumentsAndLogsWhenTheExtensionCheckFails(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertFileIndexingService();
 
-        $fileIndexer = $this->createMock(FileIndexer::class);
+        $fileIndexer = self::createStub(FileIndexer::class);
         $fileIndexer->method('withIndexingService')->willReturn($fileIndexer);
         $fileIndexer->method('dequeueMultiple')->willReturn($fileIndexer);
         $fileIndexer->method('enqueueEligible')->willReturn([]);
@@ -1304,7 +1322,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('makeInstanceByType')
             ->willReturn($fileIndexer);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1392,12 +1410,16 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueKeepsTheDocumentsWhenAnUnconsultedServiceWritesToTheSameIndex(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertSecondSiteRoot();
         $this->insertSecondPageIndexingService(1, 10);
 
         $this->bindBulkIndexerVerdicts([1 => []]);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1420,11 +1442,15 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueRemovesNothingWhenTheCallerAsksForNoRemoval(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $calls = [];
 
         $this->bindBulkIndexerVerdicts([1 => []], $calls);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1479,6 +1505,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueConsultsOnlyTheSiteWhenTheRecordsComeFromOutsideOfAnySite(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertPageOutsideOfAnySite();
         $this->insertSearchEngine(2, 'algolia', 'other_index');
         $this->insertSecondPageIndexingService(2, 20);
@@ -1486,7 +1516,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         // The second service is not bound, so asking it fails the test
         $this->bindBulkIndexerVerdicts([1 => [2]]);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1500,7 +1530,11 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueDoesNothingForAnEmptyList(): void
     {
-        $this->indexerFactoryMock
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
+        $indexerFactoryMock
             ->expects(self::never())
             ->method('makeInstanceByType');
 
@@ -1515,10 +1549,14 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueKeepsTheDocumentsOfRejectedFilesWithoutConfiguredExtensions(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertFileIndexingService();
         $this->bindBulkFileIndexer(false);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1589,7 +1627,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     {
         $calls = [];
 
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock->method('withExcludeHiddenPages')->willReturnSelf();
         $contentIndexerMock
             ->method('withIndexingService')
@@ -1635,6 +1673,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function processContentElementsOfPageRemovesNothingForAnEmptyList(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $contentIndexerMock = $this->createMock(ContentIndexer::class);
         $contentIndexerMock
             ->method('withIndexingService')
@@ -1647,7 +1689,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('makeInstanceByType')
             ->willReturn($contentIndexerMock);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -1664,7 +1706,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     {
         $queued = [];
 
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock->method('withExcludeHiddenPages')->willReturnSelf();
         $contentIndexerMock
             ->method('withIndexingService')
@@ -1702,7 +1744,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     {
         $dequeued = [];
 
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock
             ->method('withIndexingService')
             ->willReturn($contentIndexerMock);
@@ -1742,14 +1784,14 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsTheCountAndOnlyTheFirstUidsOfAFailingRemoval(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -1762,7 +1804,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->willReturn($searchService);
 
         $contexts = [];
-        $logger   = $this->createMock(LoggerInterface::class);
+        $logger   = self::createStub(LoggerInterface::class);
         $logger
             ->method('error')
             ->willReturnCallback(
@@ -1772,7 +1814,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             );
 
         $this->createSubject($logger)->removeRecordsFromTargets(
-            [[$indexingServiceMock, $this->createMock(IndexerInterface::class)]],
+            [[$indexingServiceMock, self::createStub(IndexerInterface::class)]],
             'pages',
             range(1, 50),
         );
@@ -1792,7 +1834,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
      */
     private function bindBulkFileIndexer(bool $hasExtensions): void
     {
-        $fileIndexer = $this->createMock(FileIndexer::class);
+        $fileIndexer = self::createStub(FileIndexer::class);
         $fileIndexer
             ->method('withIndexingService')
             ->willReturn($fileIndexer);
@@ -1826,7 +1868,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         array $acceptedByService,
         array &$calls = [],
     ): void {
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -1836,7 +1878,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
                         'No verdict bound for indexing service ' . $serviceUid,
                     );
 
-                    $indexerMock = $this->createMock(IndexerInterface::class);
+                    $indexerMock = self::createStub(IndexerInterface::class);
                     $indexerMock
                         ->method('dequeueMultiple')
                         ->willReturnCallback(
@@ -1875,7 +1917,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     private function bindRecordingSearchEngine(array &$removals): void
     {
         $indexName    = '';
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(
@@ -1932,11 +1974,11 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
      */
     private function bindIndexerVerdicts(array $verdicts): void
     {
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
-                fn (IndexingService $service): IndexerInterface => $this->createIndexerMock(
+                fn (IndexingService $service): IndexerInterface => $this->createIndexerStub(
                     $verdicts[$service->getUid()] ?? throw new RuntimeException(
                         'No verdict bound for indexing service ' . $service->getUid(),
                     ),
@@ -2100,9 +2142,9 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsAWarningWhenNoSearchEngineServiceCanBeCreated(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getEngine')->willReturn('unknown');
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
@@ -2153,7 +2195,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->willReturn($indexerMock);
 
         $removed      = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -2181,7 +2223,11 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsDoesNothingWithoutRecords(): void
     {
-        $this->indexerFactoryMock
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
+        $indexerFactoryMock
             ->expects(self::never())
             ->method('makeInstanceByType');
 
@@ -2265,11 +2311,15 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsDoesNothingWithoutAResponsibleService(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
             ->willReturn(null);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
@@ -2299,7 +2349,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->willReturn($indexerMock);
 
         $attempts     = 0;
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -2379,7 +2429,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function processContentElementsOfPageLogsAFailureWhenRemovingTheElements(): void
     {
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock
             ->method('withIndexingService')
             ->willReturn($contentIndexerMock);
@@ -2394,7 +2444,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->method('makeInstanceByType')
             ->willReturn($contentIndexerMock);
 
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -2451,19 +2501,48 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     private function createIndexerMock(int $enqueueResult): MockObject&IndexerInterface
     {
         $indexerMock = $this->createMock(IndexerInterface::class);
-        $indexerMock
+        $this->configureIndexerDouble($indexerMock, $enqueueResult);
+
+        return $indexerMock;
+    }
+
+    /**
+     * Creates an indexer stub that behaves like the one of createIndexerMock().
+     *
+     * @param int $enqueueResult 1 to enqueue every given record, any other value to enqueue none
+     *
+     * @return Stub&IndexerInterface
+     */
+    private function createIndexerStub(int $enqueueResult): Stub&IndexerInterface
+    {
+        $indexerStub = self::createStub(IndexerInterface::class);
+        $this->configureIndexerDouble($indexerStub, $enqueueResult);
+
+        return $indexerStub;
+    }
+
+    /**
+     * Lets the given indexer double return itself from the fluent calls and enqueue
+     * the records according to the given result.
+     *
+     * @param Stub&IndexerInterface $indexerDouble The indexer double to configure
+     * @param int                   $enqueueResult 1 to enqueue every given record, any other value to enqueue none
+     *
+     * @return void
+     */
+    private function configureIndexerDouble(Stub&IndexerInterface $indexerDouble, int $enqueueResult): void
+    {
+        $indexerDouble
             ->method('withIndexingService')
-            ->willReturn($indexerMock);
-        $indexerMock
+            ->willReturn($indexerDouble);
+        $indexerDouble
             ->method('dequeueMultiple')
-            ->willReturn($indexerMock);
-        $indexerMock
+            ->willReturn($indexerDouble);
+        $indexerDouble
             ->method('enqueueEligible')
             ->willReturnCallback(
                 static fn (array $recordUids): array => ($enqueueResult === 1) ? $recordUids : [],
             );
-
-        return $indexerMock;
     }
 
     /**
@@ -2474,16 +2553,16 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function removeRecordsFromTargetsLogsNoUnsentRecordsWhenTheLastBlockIsFullAndFails(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $searchEngineMock = $this->createMock(SearchEngine::class);
+        $searchEngineMock = self::createStub(SearchEngine::class);
         $searchEngineMock->method('getIndexName')->willReturn('test_index');
         $searchEngineMock->method('getEngine')->willReturn('algolia');
         $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
-        $searchService = $this->createMock(SearchEngineInterface::class);
+        $searchService = self::createStub(SearchEngineInterface::class);
         $searchService
             ->method('withIndexName')
             ->willReturn($searchService);
@@ -2521,13 +2600,17 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
     #[Test]
     public function updateRecordsInQueueLogsNothingWhenAnotherConsultedServiceAcceptsTheRejectedRecords(): void
     {
+        $searchEngineFactoryMock       = $this->createMock(SearchEngineFactory::class);
+        $this->searchEngineFactoryMock = $searchEngineFactoryMock;
+        $this->subject                 = $this->createSubject();
+
         $this->insertSecondSiteRoot();
         $this->insertSecondPageIndexingService(1, 1, 11);
         $this->insertSecondPageIndexingService(1, 10, 5);
 
         $this->bindBulkIndexerVerdicts([1 => [], 11 => [2, 3]]);
 
-        $this->searchEngineFactoryMock
+        $searchEngineFactoryMock
             ->expects(self::never())
             ->method('makeInstanceBySearchEngineModel');
 
