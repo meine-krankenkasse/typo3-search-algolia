@@ -1040,7 +1040,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->method('makeInstanceBySearchEngineModel')
             ->willReturn($searchEngine);
 
-        // Page 2 with the content elements 1, 2, 4 and 5 has subpage 3 with content element 3
+        // The moved page holds content elements and has a subpage with a content element of its own
         $event = new DataHandlerRecordMoveEvent('pages', 2, 1);
         $event->setPreviousPid(10);
 
@@ -1468,7 +1468,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     {
         $recorded = &$this->bindTreeRecorders();
 
-        // Page 2 with the content elements 1, 2, 4 and 5 and the subpage 3 with element 3
+        // The moved page holds content elements and has a subpage with a content element of its own
         $event = new DataHandlerRecordMoveEvent('pages', 2, 4);
         $event->setPreviousPid(1);
 

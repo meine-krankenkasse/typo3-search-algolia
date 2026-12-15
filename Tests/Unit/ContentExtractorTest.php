@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(ContentExtractor::class)]
-class ContentExtractorTest extends TestCase
+final class ContentExtractorTest extends TestCase
 {
     /**
      * Tests that sanitizeContent() strips inline <script> blocks and their content
