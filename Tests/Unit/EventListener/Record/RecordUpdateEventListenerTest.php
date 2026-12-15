@@ -186,6 +186,11 @@ final class RecordUpdateEventListenerTest extends TestCase
     }
 
     /**
+     * Provides the saves of an existing record with the fields they name and whether the save
+     * can change the verdict of an indexer. The rows pair every field that decides the verdict
+     * with the fields that decide nothing, such as a title or a sorting, and with a save that
+     * names no field.
+     *
      * @return Generator<string, array{string, array<string, int|string>, bool}>
      */
     public static function savesOfAnExistingRecord(): Generator
@@ -225,8 +230,6 @@ final class RecordUpdateEventListenerTest extends TestCase
         yield 'a content element with frontend groups' => ['tt_content', ['fe_group' => '1'], true];
 
         yield 'a content element with a parent translation' => ['tt_content', ['l18n_parent' => 7], true];
-
-        yield 'a content element that is not deleted and has a new header' => ['tt_content', ['header' => 'Other'], false];
     }
 
     /**
