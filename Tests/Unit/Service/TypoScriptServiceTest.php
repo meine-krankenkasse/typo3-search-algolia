@@ -201,8 +201,10 @@ class TypoScriptServiceTest extends TestCase
 
     /**
      * Tests that getExcludedColPos() drops empty and non-numeric entries
-     * instead of casting them to colPos 0, so a typo such as "9999x" can
-     * never silently exclude the main-content column.
+     * and the notations that are not plain digits, a decimal, a leading zero
+     * and a plus sign, instead of casting them to colPos 0 or to another
+     * number, so a typo such as "9999x" can never silently exclude the
+     * main-content column.
      */
     #[Test]
     public function getExcludedColPosIgnoresInvalidEntries(): void
