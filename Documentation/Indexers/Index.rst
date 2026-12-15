@@ -88,11 +88,11 @@ Records are indexed through the indexing queue:
     of the indexed folder, is removed from the index when it is moved or
     when a save changes a field that can decide the acceptance. Those are the
     columns that enable, hide, time or delete a record, its parent and its
-    language, the search flag, the page type and the content element type. A
-    save that names no field, such as an undelete or the publish of a
-    workspace change, counts too, while a plain edit of a text field sends no
-    removal request. The same happens when a file is queued by hand from its
-    context menu. That entry is offered for files that at least one file indexing
+    language, the search flag, the page type, the content element type and the
+    categories of a file. A save that names no field, such as an undelete or
+    the publish of a workspace change, counts too, while a plain edit of a
+    text field sends no removal request. The same happens when a file is
+    queued by hand from its context menu. That entry is offered for files that at least one file indexing
     service accepts and whose metadata the user may edit. Queueing such a
     file removes its document from every index in which no consulted file
     indexing service accepts the file.
