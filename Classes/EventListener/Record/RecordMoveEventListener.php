@@ -92,10 +92,11 @@ class RecordMoveEventListener
      *    as well, so that its document is removed from the index of the former site
      * 6. For pages, hands the moved page to the access cascade, which decides its tree again
      *    when the move closes or opens it, also when the former parent is not known
-     * 7. For every record that is not a page, also decides the translations of the record and the
-     *    children of its inline relations, each table once
-     * 8. For content elements, also processes the page that previously contained the element
-     *    to ensure that page's index entry is updated to reflect the removal of the content
+     * 7. When the former parent is known, for every record that is not a page, also decides the
+     *    translations of the record and the children of its inline relations, each table once
+     * 8. When the former parent is known, for content elements, also processes the page that
+     *    previously contained the element to ensure that page's index entry is updated to
+     *    reflect the removal of the content
      *
      * @param DataHandlerRecordMoveEvent $event The record move event containing information about the moved record
      *

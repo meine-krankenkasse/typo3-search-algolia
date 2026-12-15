@@ -248,6 +248,10 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     /**
      * Tests that a record that moved to another site is removed from the index
      * of its former site, which the services of the new site never look at.
+     *
+     * The moved page has no record attached to it, so the test pins the removal of the
+     * document of the page itself from the index of the former site, from the move event
+     * to the search engine.
      */
     #[Test]
     public function invokeRemovesTheDocumentFromTheIndexOfTheFormerSite(): void
@@ -1252,10 +1256,10 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
      * content indexers record the content elements that are queued and every
      * call that queues a list of them.
      *
-     * @param int[] $rejectingContentServices The UIDs of the content services that accept no element
-     *
      * The indexers of the tables other than pages and content elements accept every record and
      * record the records they decide by table.
+     *
+     * @param int[] $rejectingContentServices The UIDs of the content services that accept no element
      *
      * @return array{removed: string[], contentQueued: int[], contentLists: array<int, int[]>, pagesDecided: int[], otherDecided: array<string, int[]>} Filled while the test runs
      */
