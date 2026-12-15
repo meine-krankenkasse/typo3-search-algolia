@@ -142,6 +142,87 @@ final class RecordUpdateEventListenerTest extends TestCase
     }
 
     /**
+     * Tests that the listener asks for the removal of rejected documents only when the save
+     * can change whether an indexer accepts the record, so that a plain edit of a text field
+     * costs no request to the index of an indexing service that rejects the record.
+     *
+     * @param string                    $table           The table of the saved record
+     * @param array<string, int|string> $fields          The fields of the save
+     * @param bool                      $expectedRemoval Whether the removal is asked for
+     */
+    #[Test]
+    #[DataProvider('savesOfAnExistingRecord')]
+    public function invokeAsksForTheRemovalOfRejectedDocumentsOnlyWhenTheSaveCanChangeTheVerdict(
+        string $table,
+        array $fields,
+        bool $expectedRemoval,
+    ): void {
+        $GLOBALS['TCA'][$table]['ctrl']['enablecolumns']['starttime'] = 'starttime';
+        $GLOBALS['TCA'][$table]['ctrl']['enablecolumns']['endtime']   = 'endtime';
+        $GLOBALS['TCA'][$table]['ctrl']['enablecolumns']['fe_group']  = 'fe_group';
+        $GLOBALS['TCA'][$table]['ctrl']['languageField']              = 'sys_language_uid';
+        $GLOBALS['TCA'][$table]['ctrl']['transOrigPointerField']      = 'l18n_parent';
+
+        $recordHandlerMock       = $this->createMock(RecordHandlerInterface::class);
+        $this->recordHandlerMock = $recordHandlerMock;
+
+        $this->pageRepositoryMock
+            ->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0]);
+
+        $recordHandlerMock
+            ->method('getRecordRootPageId')
+            ->willReturn(1);
+
+        $recordHandlerMock
+            ->expects(self::once())
+            ->method('updateRecordsInQueue')
+            ->with(1, $table, [42], $expectedRemoval);
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent($table, 42, $fields));
+    }
+
+    /**
+     * @return Generator<string, array{string, array<string, int|string>, bool}>
+     */
+    public static function savesOfAnExistingRecord(): Generator
+    {
+        yield 'a page with a changed title' => ['pages', ['title' => 'New title'], false];
+
+        yield 'a page with a changed sorting' => ['pages', ['sorting' => 512], false];
+
+        yield 'a page with a changed page type' => ['pages', ['doktype' => 4], true];
+
+        yield 'a page that is no longer excluded from the search' => ['pages', ['no_search' => 0], true];
+
+        yield 'a page with a changed parent' => ['pages', ['pid' => 5], true];
+
+        yield 'a page with a changed language' => ['pages', ['sys_language_uid' => 1], true];
+
+        yield 'a page with a title and a page type' => ['pages', ['title' => 'New title', 'doktype' => 4], true];
+
+        yield 'a page with no field named' => ['pages', [], true];
+
+        yield 'a content element with a changed header' => ['tt_content', ['header' => 'New header'], false];
+
+        yield 'a content element with a changed type' => ['tt_content', ['CType' => 'image'], true];
+
+        yield 'a content element with a start time' => ['tt_content', ['starttime' => 1000], true];
+
+        yield 'a content element with an end time' => ['tt_content', ['endtime' => 1000], true];
+
+        yield 'a content element that is shown again' => ['tt_content', ['hidden' => 0], true];
+
+        yield 'a content element that is restored' => ['tt_content', ['deleted' => 0], true];
+
+        yield 'a content element with frontend groups' => ['tt_content', ['fe_group' => '1'], true];
+
+        yield 'a content element with a parent translation' => ['tt_content', ['l18n_parent' => 7], true];
+
+        yield 'a content element that is not deleted and has a new header' => ['tt_content', ['header' => 'Other'], false];
+    }
+
+    /**
      * Tests that the listener removes a disabled record (hidden) from the
      * queue and from the search index for every matching indexer, and
      * processes the content elements of the page.
