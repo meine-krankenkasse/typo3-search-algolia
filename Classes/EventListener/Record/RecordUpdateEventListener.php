@@ -23,6 +23,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Psr\Log\LoggerInterface;
 
+use function array_filter;
+use function array_flip;
+use function array_intersect_key;
 use function array_key_exists;
 use function is_string;
 
@@ -165,12 +168,14 @@ class RecordUpdateEventListener
                 $this->event->getTable(),
             );
 
-        // Update record at queue and index
+        // Update record at queue and index. A record that was just created has no document, and
+        // a save of fields that cannot change an indexer's verdict leaves the documents of the
+        // indexes that reject the record as they are, so neither costs a removal request.
         $this->processRecordUpdate(
             $rootPageId,
             [$this->event->getRecordUid()],
             $isRecordEnabled,
-            !$this->event->isNew(),
+            !$this->event->isNew() && $this->canChangeAcceptance(),
         );
 
         // The access to a translation follows its default record, which no save of the
@@ -503,6 +508,47 @@ class RecordUpdateEventListener
     }
 
     /**
+     * Tells whether the save can change whether an indexer accepts the saved record.
+     *
+     * A save that names no field, such as an undelete or the publish of a workspace change,
+     * can. Otherwise only the fields that decide the acceptance count: the columns that
+     * enable, hide, time or delete a record, its parent, its language, the search flag, the
+     * page type, the content element type and the categories of a file.
+     *
+     * @return bool TRUE if the documents of the indexes that reject the record may have to go
+     */
+    private function canChangeAcceptance(): bool
+    {
+        $fields = $this->event->getFields();
+
+        if ($fields === []) {
+            return true;
+        }
+
+        $ctrl = $GLOBALS['TCA'][$this->event->getTable()]['ctrl'] ?? [];
+
+        $decisiveFields = array_filter(
+            [
+                'pid',
+                'no_search',
+                'doktype',
+                'CType',
+                'categories',
+                $ctrl['delete'] ?? null,
+                $ctrl['languageField'] ?? null,
+                $ctrl['transOrigPointerField'] ?? null,
+                $ctrl['enablecolumns']['disabled'] ?? null,
+                $ctrl['enablecolumns']['starttime'] ?? null,
+                $ctrl['enablecolumns']['endtime'] ?? null,
+                $ctrl['enablecolumns']['fe_group'] ?? null,
+            ],
+            is_string(...),
+        );
+
+        return array_intersect_key($fields, array_flip($decisiveFields)) !== [];
+    }
+
+    /**
      * Updates records of the saved table in the indexing queue and the search engine index.
      *
      * 1. If the records are enabled (not hidden, deleted, excluded from the search, outside
@@ -522,7 +568,7 @@ class RecordUpdateEventListener
      * @param int   $rootPageId              The root page UID to establish the correct indexing context
      * @param int[] $recordUids              The unique identifiers of the records to update
      * @param bool  $isRecordEnabled         TRUE if the records are enabled and should be indexed, FALSE if they should be removed from the index
-     * @param bool  $removeRejectedDocuments Whether the documents of enabled records that no indexer accepts are removed, FALSE for a record that was just created and for the subpages of a saved page
+     * @param bool  $removeRejectedDocuments Whether the documents of enabled records that no indexer accepts are removed, FALSE for a record that was just created, for a save of fields that cannot change the verdict and for the subpages of a saved page
      *
      * @return void
      */

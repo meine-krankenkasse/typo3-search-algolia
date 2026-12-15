@@ -85,9 +85,14 @@ Records are indexed through the indexing queue:
     record is really deleted. A delete that is refused changes nothing. An
     enabled record that no indexing service accepts any longer, for example
     a page of a page type that is not indexed or a file that was moved out
-    of the indexed folder, is removed from the index when it is saved or
-    moved. The same happens when a file is queued by hand from its context
-    menu. That entry is offered for files that at least one file indexing
+    of the indexed folder, is removed from the index when it is moved or
+    when a save changes a field that can decide the acceptance. Those are the
+    columns that enable, hide, time or delete a record, its parent and its
+    language, the search flag, the page type, the content element type and the
+    categories of a file. A save that names no field, such as an undelete or
+    the publish of a workspace change, counts too, while a plain edit of a
+    text field sends no removal request. The same happens when a file is
+    queued by hand from its context menu. That entry is offered for files that at least one file indexing
     service accepts and whose metadata the user may edit. Queueing such a
     file removes its document from every index in which no consulted file
     indexing service accepts the file.
@@ -108,8 +113,8 @@ Records are indexed through the indexing queue:
     of another extension removes its document. A file indexing service
     without a file collection, or with hidden ones only, rejects every file.
     If it is the only service that writes to its index and the extensions
-    are configured, saving a file with an allowed extension removes its
-    document. A failure while removing the document of a rejected record is
+    are configured, saving the metadata of a file with an allowed extension
+    removes its document when the save changes a field that counts. A failure while removing the document of a rejected record is
     logged as an error and does not abort the save. An enabled record that
     the backend creates and a file that is uploaded or copied under a new
     name normally have no document yet, so nothing is removed for them. A file that
@@ -161,8 +166,8 @@ Records are indexed through the indexing queue:
     each run until the search engine takes it. Such a queue item shows in the
     Queue module while the removal is open. A record that still exists, for
     example one that moved to another site, is not queued, because the worker
-    would index it again, and its document is removed by the next save or move
-    that rejects the record. A removal for an indexing service whose search
+    would index it again, and its document is removed by the next move or by
+    the next save of a field that counts, which rejects the record. A removal for an indexing service whose search
     engine record is gone is not queued either, and its document stays in the
     index until the index is cleared and built again.
 
