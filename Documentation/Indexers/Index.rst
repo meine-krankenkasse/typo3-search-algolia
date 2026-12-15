@@ -212,9 +212,9 @@ Records are indexed through the indexing queue:
     a page indexing service without a page selection accepts translations
     as well, which a move does not decide. The translations of a moved
     record that is not a page are decided with it. So are its inline child
-    records and their translations, except for child records that are pages
-    or file metadata. This holds for the relations that store the children
-    through a foreign field.
+    records of every indexed table and their translations, except for child
+    records that are pages or file metadata. This holds for the relations
+    that store the children through a foreign field.
 
     The records of other indexed tables that are stored on a moved page
     are not decided again.
