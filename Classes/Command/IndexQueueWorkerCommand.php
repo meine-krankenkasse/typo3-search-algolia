@@ -211,7 +211,20 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             // Get the underlying record
             $record = $this->fetchRecord($item);
 
+            // The database failed, so nothing is known about the record
             if ($record === false) {
+                continue;
+            }
+
+            // The record is deleted, hidden or expired, so its document has to leave the index
+            if ($record === null) {
+                if ($this->removeDocumentOfMissingRecord($item)) {
+                    $this->queueItemRepository->remove($item);
+                    $this->persistenceManager->persistAll();
+                }
+
+                $progressBar->advance();
+
                 continue;
             }
 
@@ -337,6 +350,40 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
     }
 
     /**
+     * Removes the document of a record that does not exist any more from the index, which
+     * completes a removal the search engine did not take earlier.
+     *
+     * @param QueueItem $item The queue item of the missing record
+     *
+     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     */
+    private function removeDocumentOfMissingRecord(QueueItem $item): bool
+    {
+        if (!($this->recordHandler instanceof RecordHandlerInterface)) {
+            return false;
+        }
+
+        if (
+            $this->recordHandler->removeClosedRecords(
+                $item->getTableName(),
+                [$item->getRecordUid()],
+            )
+        ) {
+            return true;
+        }
+
+        $this->logger?->error(
+            'A queue item was kept, because the document of its missing record could not be removed',
+            [
+                'tableName' => $item->getTableName(),
+                'recordUid' => $item->getRecordUid(),
+            ],
+        );
+
+        return false;
+    }
+
+    /**
      * Retrieves the database record corresponding to a queue item.
      *
      * This method performs a database query to fetch the complete record that
@@ -348,19 +395,21 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * The method is designed to be fault-tolerant, returning false if any errors
      * occur during the database operation rather than allowing exceptions to
-     * propagate and potentially disrupt the entire indexing process.
+     * propagate and potentially disrupt the entire indexing process. A record that
+     * the query does not find is told apart from that, because only then its
+     * document may be removed from the index.
      *
      * @param QueueItem $item The queue item containing table name and record UID information
      *
-     * @return array<string, mixed>|false The record as an associative array or false if not found or on error
+     * @return array<string, mixed>|false|null The record as an associative array, NULL if the record does not exist or is hidden, FALSE if the query failed
      */
-    private function fetchRecord(QueueItem $item): array|bool
+    private function fetchRecord(QueueItem $item): array|false|null
     {
         try {
             $queryBuilder = $this->connectionPool
                 ->getQueryBuilderForTable($item->getTableName());
 
-            return $queryBuilder
+            $record = $queryBuilder
                 ->select('*')
                 ->from($item->getTableName())
                 ->where(
@@ -371,10 +420,12 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 )
                 ->executeQuery()
                 ->fetchAssociative();
+
+            return ($record === false) ? null : $record;
         } catch (Throwable) {
             // Intentionally catching all exceptions: TYPO3's QueryBuilder methods declare
             // @throws annotations for Doctrine exceptions, but the actual exceptions may vary.
-            // A missing or inaccessible record should not abort the entire indexing run.
+            // A failing query should not abort the entire indexing run.
             return false;
         }
     }

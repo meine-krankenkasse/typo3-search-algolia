@@ -32,7 +32,9 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
+use Throwable;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\ExpressionBuilder;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
@@ -145,10 +147,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
     }
 
     /**
-     * Stubs the ConnectionPool so fetchRecord() resolves any queue item to a
-     * (content-irrelevant) record array, regardless of table/uid.
+     * Stubs the ConnectionPool so fetchRecord() resolves any queue item to the given
+     * outcome, regardless of table/uid.
+     *
+     * @param array<string, int>|false|Throwable $fetched The record, FALSE for a record that does not exist, or the exception of a failing query
      */
-    private function stubFetchableRecord(): void
+    private function stubFetchableRecord(array|false|Throwable $fetched = ['uid' => 1]): void
     {
         $expressionBuilderMock = self::createStub(ExpressionBuilder::class);
         $expressionBuilderMock
@@ -158,14 +162,19 @@ final class IndexQueueWorkerCommandTest extends TestCase
         $resultMock = self::createStub(Result::class);
         $resultMock
             ->method('fetchAssociative')
-            ->willReturn(['uid' => 1]);
+            ->willReturn(($fetched instanceof Throwable) ? false : $fetched);
 
         $queryBuilderMock = self::createStub(QueryBuilder::class);
         $queryBuilderMock->method('select')->willReturnSelf();
         $queryBuilderMock->method('from')->willReturnSelf();
         $queryBuilderMock->method('where')->willReturnSelf();
         $queryBuilderMock->method('expr')->willReturn($expressionBuilderMock);
-        $queryBuilderMock->method('executeQuery')->willReturn($resultMock);
+
+        if ($fetched instanceof Throwable) {
+            $queryBuilderMock->method('executeQuery')->willThrowException($fetched);
+        } else {
+            $queryBuilderMock->method('executeQuery')->willReturn($resultMock);
+        }
 
         $this->connectionPoolMock
             ->method('getQueryBuilderForTable')
@@ -178,12 +187,15 @@ final class IndexQueueWorkerCommandTest extends TestCase
      * indexed via the given indexer, the setup every indexItems() test
      * needs before adding its own, distinct expectations.
      *
-     * @param IndexerInterface $indexer The indexer to return for the table of the queue item
+     * @param IndexerInterface                   $indexer The indexer to return for the table of the queue item
+     * @param array<string, int>|false|Throwable $fetched The outcome of reading the record, see stubFetchableRecord()
      *
      * @return QueueItem The arranged queue item, for tests that assert on its removal
      */
-    private function arrangeSingleQueueItem(IndexerInterface $indexer): QueueItem
-    {
+    private function arrangeSingleQueueItem(
+        IndexerInterface $indexer,
+        array|false|Throwable $fetched = ['uid' => 1],
+    ): QueueItem {
         $indexingServiceRepositoryMock       = $this->createMock(IndexingServiceRepository::class);
         $this->indexingServiceRepositoryMock = $indexingServiceRepositoryMock;
         $indexerFactoryMock                  = $this->createMock(IndexerFactory::class);
@@ -194,7 +206,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
             ->setRecordUid(8754)
             ->setServiceUid(2);
 
-        $this->stubFetchableRecord();
+        $this->stubFetchableRecord($fetched);
 
         $this->queueItemRepositoryMock
             ->method('findAllLimited')
@@ -237,10 +249,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
      * Arranges the worker with an access policy and a record handler, and the queue item
      * of arrangeSingleQueueItem().
      *
-     * @param IndexerInterface                 $indexer The indexer of the queue item
-     * @param AccessRestrictionPolicyInterface $policy  The access policy
-     * @param RecordHandlerInterface           $handler The record handler that removes closed records
-     * @param LoggerInterface|null             $logger  The logger to set on the command, none when omitted
+     * @param IndexerInterface                   $indexer The indexer of the queue item
+     * @param AccessRestrictionPolicyInterface   $policy  The access policy
+     * @param RecordHandlerInterface             $handler The record handler that removes closed records
+     * @param LoggerInterface|null               $logger  The logger to set on the command, none when omitted
+     * @param array<string, int>|false|Throwable $fetched The outcome of reading the record, see stubFetchableRecord()
      *
      * @return QueueItem The queue item
      */
@@ -249,8 +262,9 @@ final class IndexQueueWorkerCommandTest extends TestCase
         AccessRestrictionPolicyInterface $policy,
         RecordHandlerInterface $handler,
         ?LoggerInterface $logger = null,
+        array|false|Throwable $fetched = ['uid' => 1],
     ): QueueItem {
-        $queueItem = $this->arrangeSingleQueueItem($indexer);
+        $queueItem = $this->arrangeSingleQueueItem($indexer, $fetched);
 
         $command = new IndexQueueWorkerCommand(
             $this->persistenceManagerMock,
@@ -329,6 +343,100 @@ final class IndexQueueWorkerCommandTest extends TestCase
             ->method('error');
 
         $this->runWithAccess($indexer, $policy, $handler, $logger);
+    }
+
+    /**
+     * Tests that the document of a record that does not exist any more is removed from the
+     * index, and its queue item goes, so that a removal the search engine did not take
+     * earlier is done now.
+     */
+    #[Test]
+    public function aMissingRecordIsRemovedFromTheIndexAndTheQueue(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::once())
+            ->method('removeClosedRecords')
+            ->with('sys_file_metadata', [8754])
+            ->willReturn(true);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+
+        $queueItemRepositoryMock->expects(self::once())
+            ->method('remove')
+            ->with(self::callback(static fn (QueueItem $item): bool => $item->getRecordUid() === 8754));
+
+        $this->runWithAccess(
+            $indexer,
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+        );
+    }
+
+    /**
+     * Tests that the queue item of a missing record stays, and the failure is logged, when
+     * the search engine did not take the removal, so that the next run tries again.
+     */
+    #[Test]
+    public function aFailedRemovalOfAMissingRecordKeepsTheQueueItem(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $handler = self::createStub(RecordHandlerInterface::class);
+        $handler->method('removeClosedRecords')->willReturn(false);
+
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error');
+
+        $this->runWithAccess(
+            $indexer,
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+        );
+    }
+
+    /**
+     * Tests that a record that cannot be read because the database failed is not taken for
+     * a missing one, so that no document of an existing record is removed.
+     */
+    #[Test]
+    public function aFailingReadOfTheRecordRemovesNothing(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::never())->method('removeClosedRecords');
+
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $this->runWithAccess(
+            $indexer,
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            null,
+            new RuntimeException('The database is not reachable'),
+        );
     }
 
     /**
