@@ -953,9 +953,9 @@ final class RecordUpdateEventListenerTest extends TestCase
     }
 
     /**
-     * Tests that the effort of deciding the subpages of a page does not grow with the
-     * number of subpages. The page records are not read one by one, the subpages are
-     * decided in one call, and so are their content elements.
+     * Tests that no page record of a subpage is read, that the subpages are decided in
+     * one call and that their content elements are looked up and decided in one call each,
+     * whatever the number of subpages.
      */
     #[Test]
     public function invokeDecidesAWideSubtreeWithoutOneLookupPerSubpage(): void

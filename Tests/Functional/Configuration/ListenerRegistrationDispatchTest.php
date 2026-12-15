@@ -76,6 +76,10 @@ final class ListenerRegistrationDispatchTest extends AbstractFunctionalTestCase
         'scheduler',
     ];
 
+    /**
+     * Imports the page tree that the listeners of the page events read, because they
+     * fail with a missing page without it.
+     */
     #[Override]
     protected function setUp(): void
     {
@@ -159,7 +163,7 @@ final class ListenerRegistrationDispatchTest extends AbstractFunctionalTestCase
      *
      * @param string $eventClass The event class
      *
-     * @return object
+     * @return object The event of the given class
      */
     private function createEvent(string $eventClass): object
     {
