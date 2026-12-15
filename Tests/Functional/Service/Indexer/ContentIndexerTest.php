@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Indexer;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Builder\DocumentBuilder;
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
@@ -22,7 +23,14 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTest
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use TYPO3\CMS\Core\Site\SiteFinder;
+
+use function array_map;
+use function count;
+use function preg_quote;
+use function range;
+use function sort;
 
 /**
  * Functional tests for ContentIndexer.
@@ -112,17 +120,134 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
         self::assertSame(0, $result);
     }
 
+    // -----------------------------------------------------------------------
+    // enqueueForRemoval
+    // -----------------------------------------------------------------------
+
+    /**
+     * Tests that enqueueForRemoval() queues records that do not exist any more, which
+     * enqueueOne() refuses, and does not queue a record twice.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesRecordsThatDoNotExist(): void
+    {
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(2, $indexer->enqueueForRemoval([999, 1000]));
+        self::assertSame(0, $indexer->enqueueForRemoval([999]), 'A queued record is not queued again');
+
+        $row = $this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999);
+
+        self::assertNotFalse($row);
+        self::assertSame('tt_content', $row['table_name']);
+        self::assertSame(2, (int) $row['service_uid']);
+    }
+
+    /**
+     * Tests that enqueueForRemoval() leaves a record alone that still exists and is visible,
+     * because the worker would index it again instead of removing its document.
+     */
+    #[Test]
+    public function enqueueForRemovalLeavesARecordAloneThatCanStillBeRead(): void
+    {
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(1, $indexer->enqueueForRemoval([1, 999]));
+
+        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
+        self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999));
+    }
+
+    /**
+     * Tests that enqueueForRemoval() keeps a readable record out of the queue when the
+     * list is longer than one block of the query, so that the blocks do not forget each other.
+     */
+    #[Test]
+    public function enqueueForRemovalLeavesAReadableRecordOutAcrossBlocks(): void
+    {
+        $unreadableUids = range(5000, 5000 + Constants::IN_LIST_BLOCK_SIZE);
+        $recordUids     = [1, ...$unreadableUids];
+
+        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($recordUids));
+
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(count($unreadableUids), $indexer->enqueueForRemoval($recordUids));
+        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
+    }
+
+    /**
+     * Tests that enqueueForRemoval() queues a record that is hidden or deleted, which the
+     * worker cannot read, so that it removes the document.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesHiddenAndDeletedRecords(): void
+    {
+        $this->insertContentElement(70, 2, 1, 0);
+        $this->insertContentElement(71, 2, 0, 1);
+
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(2, $indexer->enqueueForRemoval([70, 71]));
+    }
+
+    /**
+     * Tests that enqueueForRemoval() queues a record for the indexing service of the
+     * indexer, so that the same record of another service is queued on its own.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesTheRecordForTheIndexingServiceOfTheIndexer(): void
+    {
+        $otherService = $this->get(IndexingServiceRepository::class)->findByUid(3);
+
+        self::assertInstanceOf(IndexingService::class, $otherService);
+
+        $indexer      = $this->contentIndexer->withIndexingService($this->indexingService);
+        $otherIndexer = $this->contentIndexer->withIndexingService($otherService);
+
+        self::assertSame(1, $indexer->enqueueForRemoval([999]));
+        self::assertSame(1, $otherIndexer->enqueueForRemoval([999]));
+
+        $serviceUids = array_map(
+            static fn (array $row): int => (int) $row['service_uid'],
+            $this->getConnectionPool()
+                ->getConnectionForTable(self::QUEUE_TABLE)
+                ->select(['service_uid'], self::QUEUE_TABLE, ['record_uid' => 999])
+                ->fetchAllAssociative(),
+        );
+
+        sort($serviceUids);
+
+        self::assertSame([2, 3], $serviceUids);
+    }
+
+    /**
+     * Tests that enqueueForRemoval() needs the indexing service the queue item belongs to.
+     */
+    #[Test]
+    public function enqueueForRemovalNeedsAnIndexingService(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/' . preg_quote('Missing indexing service instance.', '/') . '/');
+
+        $this->contentIndexer->enqueueForRemoval([999]);
+    }
+
     /**
      * Adds a content element to a page.
      *
-     * @param int $uid The UID of the content element
-     * @param int $pid The UID of the page
+     * @param int $uid     The UID of the content element
+     * @param int $pid     The UID of the page
+     * @param int $hidden  Whether the content element is hidden
+     * @param int $deleted Whether the content element is deleted
      *
      * @return void
      */
     private function insertContentElement(
         int $uid,
         int $pid,
+        int $hidden = 0,
+        int $deleted = 0,
     ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
@@ -133,8 +258,8 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
                     'pid'     => $pid,
                     'header'  => 'Content ' . $uid,
                     'CType'   => 'text',
-                    'deleted' => 0,
-                    'hidden'  => 0,
+                    'deleted' => $deleted,
+                    'hidden'  => $hidden,
                     'colPos'  => 0,
                 ],
             );

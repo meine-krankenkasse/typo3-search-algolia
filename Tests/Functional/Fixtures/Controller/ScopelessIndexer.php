@@ -147,6 +147,19 @@ final readonly class ScopelessIndexer implements IndexerInterface
     /**
      * Delegates to the real indexer.
      *
+     * @param int[] $recordUids The record UIDs whose documents have to be removed
+     *
+     * @return int The real indexer's result
+     */
+    #[Override]
+    public function enqueueForRemoval(array $recordUids): int
+    {
+        return $this->realIndexer->enqueueForRemoval($recordUids);
+    }
+
+    /**
+     * Delegates to the real indexer.
+     *
      * @param int[] $recordUids The record UIDs to add to the queue
      *
      * @return int[] The real indexer's result

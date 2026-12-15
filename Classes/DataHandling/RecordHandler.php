@@ -829,11 +829,15 @@ readonly class RecordHandler implements RecordHandlerInterface
 
         // Remove record from index
         try {
-            $this->deleteRecordsFromSearchEngine(
+            $removed = $this->deleteRecordsFromSearchEngine(
                 $indexingService->getSearchEngine(),
                 $tableName,
                 $recordUids,
             );
+
+            if (!$removed) {
+                $this->queueRecordsForRemoval($indexerInstance, $tableName, $recordUids);
+            }
         } catch (Throwable $exception) {
             // The records are dequeued already, and the action of the editor goes on
             $this->logger?->error(
@@ -848,10 +852,40 @@ readonly class RecordHandler implements RecordHandlerInterface
     }
 
     /**
-     * Removes records that are closed to anonymous visitors from the index of every
-     * indexing service of their table, also of services of other page trees, which may
-     * write to the same index. The queue item of a service is removed once its
-     * documents are gone.
+     * Queues records whose documents the search engine did not take the removal of, so
+     * that the worker removes them later. A failure to queue is logged and does not abort
+     * the action of the editor.
+     *
+     * @param IndexerInterface $indexerInstance The indexer of the indexing service that holds the documents
+     * @param string           $tableName       The database table name of the records
+     * @param int[]            $recordUids      The unique identifiers of the records
+     *
+     * @return void
+     */
+    private function queueRecordsForRemoval(
+        IndexerInterface $indexerInstance,
+        string $tableName,
+        array $recordUids,
+    ): void {
+        try {
+            $indexerInstance->enqueueForRemoval($recordUids);
+        } catch (Throwable $exception) {
+            $this->logger?->error(
+                'Records could not be queued for a retry of the removal of their documents',
+                [
+                    'tableName' => $tableName,
+                    ...$this->describeRecordUids($recordUids),
+                    'exception' => $exception,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Removes records that are closed to anonymous visitors, or that do not exist any
+     * more, from the index of every indexing service of their table, also of services of
+     * other page trees, which may write to the same index. The queue item of a service is
+     * removed once its documents are gone.
      *
      * @param string $tableName  The database table name of the records
      * @param int[]  $recordUids The unique identifiers of the records

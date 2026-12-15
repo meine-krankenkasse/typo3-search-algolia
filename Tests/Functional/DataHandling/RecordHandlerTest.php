@@ -32,6 +32,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Stringable;
 use TYPO3\CMS\Core\Exception\Page\PageNotFoundException;
 
 use function array_intersect;
@@ -846,6 +847,135 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             [[$indexingServiceMock, $indexerMock]],
             'pages',
             [1, 2],
+        );
+    }
+
+    /**
+     * Tests that removeRecordsFromTargets() queues the records again when the search
+     * engine did not take the removal, so that the worker removes the documents later.
+     */
+    #[Test]
+    public function removeRecordsFromTargetsQueuesTheRecordsForARetryWhenTheSearchEngineFails(): void
+    {
+        $indexingServiceMock = self::createStub(IndexingService::class);
+
+        $searchEngineMock = self::createStub(SearchEngine::class);
+        $searchEngineMock->method('getIndexName')->willReturn('test_index');
+        $searchEngineMock->method('getEngine')->willReturn('algolia');
+        $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
+
+        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock
+            ->expects(self::once())
+            ->method('enqueueForRemoval')
+            ->with([1, 2]);
+
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
+        $searchEngineServiceMock
+            ->method('withIndexName')
+            ->willReturn($searchEngineServiceMock);
+        $searchEngineServiceMock
+            ->method('deleteManyFromIndex')
+            ->willThrowException(new RuntimeException('Algolia is not reachable'));
+
+        $this->searchEngineFactoryMock
+            ->method('makeInstanceBySearchEngineModel')
+            ->willReturn($searchEngineServiceMock);
+
+        $this->createSubject()->removeRecordsFromTargets(
+            [[$indexingServiceMock, $indexerMock]],
+            'pages',
+            [1, 2],
+        );
+    }
+
+    /**
+     * Tests that removeRecordsFromTargets() queues nothing for a retry when the search
+     * engine took the removal.
+     */
+    #[Test]
+    public function removeRecordsFromTargetsQueuesNoRetryWhenTheDocumentsWereRemoved(): void
+    {
+        $indexingServiceMock = self::createStub(IndexingService::class);
+
+        $searchEngineMock = self::createStub(SearchEngine::class);
+        $searchEngineMock->method('getIndexName')->willReturn('test_index');
+        $searchEngineMock->method('getEngine')->willReturn('algolia');
+        $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
+
+        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock
+            ->expects(self::never())
+            ->method('enqueueForRemoval');
+
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
+        $searchEngineServiceMock
+            ->method('withIndexName')
+            ->willReturn($searchEngineServiceMock);
+
+        $this->searchEngineFactoryMock
+            ->method('makeInstanceBySearchEngineModel')
+            ->willReturn($searchEngineServiceMock);
+
+        $this->createSubject()->removeRecordsFromTargets(
+            [[$indexingServiceMock, $indexerMock]],
+            'pages',
+            [1, 2],
+        );
+    }
+
+    /**
+     * Tests that removeRecordsFromTargets() logs a retry that could not be queued and does
+     * not abort the action of the editor.
+     */
+    #[Test]
+    public function removeRecordsFromTargetsLogsARetryThatCouldNotBeQueued(): void
+    {
+        $indexingServiceMock = self::createStub(IndexingService::class);
+
+        $searchEngineMock = self::createStub(SearchEngine::class);
+        $searchEngineMock->method('getIndexName')->willReturn('test_index');
+        $searchEngineMock->method('getEngine')->willReturn('algolia');
+        $indexingServiceMock->method('getSearchEngine')->willReturn($searchEngineMock);
+
+        $indexerMock = self::createStub(IndexerInterface::class);
+        $indexerMock
+            ->method('enqueueForRemoval')
+            ->willThrowException(new RuntimeException('The queue table is locked'));
+
+        $searchEngineServiceMock = self::createStub(SearchEngineInterface::class);
+        $searchEngineServiceMock
+            ->method('withIndexName')
+            ->willReturn($searchEngineServiceMock);
+        $searchEngineServiceMock
+            ->method('deleteManyFromIndex')
+            ->willThrowException(new RuntimeException('Algolia is not reachable'));
+
+        $this->searchEngineFactoryMock
+            ->method('makeInstanceBySearchEngineModel')
+            ->willReturn($searchEngineServiceMock);
+
+        $messages = [];
+
+        $logger = self::createStub(LoggerInterface::class);
+        $logger
+            ->method('error')
+            ->willReturnCallback(static function (string|Stringable $message) use (&$messages): void {
+                $messages[] = (string) $message;
+            });
+
+        $this->createSubject($logger)->removeRecordsFromTargets(
+            [[$indexingServiceMock, $indexerMock]],
+            'pages',
+            [1, 2],
+        );
+
+        self::assertSame(
+            [
+                'Documents of records could not be removed from the index',
+                'Records could not be queued for a retry of the removal of their documents',
+            ],
+            $messages,
         );
     }
 

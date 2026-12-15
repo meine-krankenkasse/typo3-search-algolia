@@ -121,6 +121,12 @@ final readonly class LimitCapturingIndexer implements IndexerInterface, InScopeR
     }
 
     #[Override]
+    public function enqueueForRemoval(array $recordUids): int
+    {
+        return $this->realIndexer->enqueueForRemoval($recordUids);
+    }
+
+    #[Override]
     public function enqueueEligible(array $recordUids): array
     {
         return $this->realIndexer->enqueueEligible($recordUids);
