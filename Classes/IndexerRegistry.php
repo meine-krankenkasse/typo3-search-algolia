@@ -11,6 +11,12 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
+
+use function array_values;
+use function in_array;
 use function is_array;
 
 /**
@@ -81,6 +87,29 @@ class IndexerRegistry
         }
 
         return [];
+    }
+
+    /**
+     * Returns the tables of the registered indexers that are not pages, content
+     * elements or file metadata. The records of these tables are stored on pages.
+     *
+     * @return string[] The names of the tables, each one once
+     */
+    public static function getAdditionalTableNames(): array
+    {
+        $tables = [];
+
+        foreach (self::getRegisteredIndexers() as $indexerConfiguration) {
+            $tableName = $indexerConfiguration['tableName'];
+
+            if (in_array($tableName, [PageIndexer::TABLE, ContentIndexer::TABLE, FileIndexer::TABLE], true)) {
+                continue;
+            }
+
+            $tables[$tableName] = $tableName;
+        }
+
+        return array_values($tables);
     }
 
     /**

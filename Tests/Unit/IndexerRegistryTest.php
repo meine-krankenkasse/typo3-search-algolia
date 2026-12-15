@@ -211,4 +211,34 @@ class IndexerRegistryTest extends TestCase
 
         self::assertSame([], IndexerRegistry::getRegisteredIndexers());
     }
+
+    /**
+     * Tests that getAdditionalTableNames() leaves out the tables that the extension
+     * ships its own handling for and names every other registered table once.
+     */
+    #[Test]
+    public function getAdditionalTableNamesReturnsTheTablesOfTheOtherIndexersOnce(): void
+    {
+        IndexerRegistry::register(PageIndexer::class, 'pages', 'Pages');
+        IndexerRegistry::register(ContentIndexer::class, 'tt_content', 'Content');
+        IndexerRegistry::register(ContentIndexer::class, 'sys_file_metadata', 'Files');
+        IndexerRegistry::register(ContentIndexer::class, 'tx_news_domain_model_news', 'News');
+        IndexerRegistry::register(ContentIndexer::class, 'tx_news_domain_model_news', 'News again');
+        IndexerRegistry::register(ContentIndexer::class, 'sys_file_reference', 'References');
+
+        self::assertSame(
+            ['tx_news_domain_model_news', 'sys_file_reference'],
+            IndexerRegistry::getAdditionalTableNames(),
+        );
+    }
+
+    /**
+     * Tests that getAdditionalTableNames() returns an empty list when no indexer is
+     * registered.
+     */
+    #[Test]
+    public function getAdditionalTableNamesReturnsAnEmptyListWhenNothingIsRegistered(): void
+    {
+        self::assertSame([], IndexerRegistry::getAdditionalTableNames());
+    }
 }

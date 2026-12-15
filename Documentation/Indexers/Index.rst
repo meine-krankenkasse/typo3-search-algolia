@@ -189,10 +189,11 @@ Records are indexed through the indexing queue:
     decided, because their own save leaves the document of the live
     record.
 
-    A page or content element that is moved to another site is also checked
-    against the indexing services of its former site, so its document is
-    removed from the index of that site, unless a service of either site
-    that writes to the same index still accepts the record.
+    A record that is moved to another site, a page, a content element or a
+    record of another indexed table, is also checked against the indexing
+    services of its former site, so its document is removed from the index of
+    that site, unless a service of either site that writes to the same index
+    still accepts the record.
 
     The subpages of a moved page and their content elements are decided
     the same way, also when the page stays in its site and only leaves the
@@ -210,10 +211,9 @@ Records are indexed through the indexing queue:
     page walk of an indexing service covers the default language only, and
     a page indexing service without a page selection accepts translations
     as well, which a move does not decide. The translations of a moved
-    content element are decided with the element. So are its inline child
-    records of the same table, which are content elements, and their
-    translations. This holds for the relations that store the children
-    through a foreign field.
+    record that is not a page are decided with it. So are its inline child
+    records of every indexed table and their translations. This holds for
+    the relations that store the children through a foreign field.
 
     The records of other indexed tables that are stored on a moved page
     are not decided again.

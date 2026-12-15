@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\EventListener\Record;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascadeInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
@@ -1253,7 +1254,10 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
      *
      * @param int[] $rejectingContentServices The UIDs of the content services that accept no element
      *
-     * @return array{removed: string[], contentQueued: int[], contentLists: array<int, int[]>, pagesDecided: int[]} Filled while the test runs
+     * The indexers of the tables other than pages and content elements accept every record and
+     * record the records they decide by table.
+     *
+     * @return array{removed: string[], contentQueued: int[], contentLists: array<int, int[]>, pagesDecided: int[], otherDecided: array<string, int[]>} Filled while the test runs
      */
     private function &bindTreeRecorders(array $rejectingContentServices = []): array
     {
@@ -1262,6 +1266,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             'contentQueued' => [],
             'contentLists'  => [],
             'pagesDecided'  => [],
+            'otherDecided'  => [],
         ];
 
         $factoryIndexer = self::createStub(IndexerInterface::class);
@@ -1306,6 +1311,26 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                                     $recorded['contentQueued']  = [...$recorded['contentQueued'], ...$uids];
 
                                     return count($uids);
+                                },
+                            );
+
+                        return $indexer;
+                    }
+
+                    if ($service->getType() !== 'pages') {
+                        $table = $service->getType();
+
+                        $indexer = self::createStub(IndexerInterface::class);
+                        $indexer->method('getTable')->willReturn($table);
+                        $indexer->method('dequeueOne')->willReturn($indexer);
+                        $indexer->method('dequeueMultiple')->willReturn($indexer);
+                        $indexer
+                            ->method('enqueueEligible')
+                            ->willReturnCallback(
+                                static function (array $uids) use (&$recorded, $table): array {
+                                    $recorded['otherDecided'][$table] = [...($recorded['otherDecided'][$table] ?? []), ...$uids];
+
+                                    return $uids;
                                 },
                             );
 
@@ -1774,6 +1799,217 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
         sort($queued);
 
         self::assertSame([1, 72, 82], $queued);
+    }
+
+    /**
+     * Registers sys_file_reference as an indexed table, with an indexing service in the
+     * first site, and lets its records have content elements as inline children.
+     *
+     * @return void
+     */
+    private function registerFileReferenceIndexer(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['EXTCONF'][Constants::EXTENSION_NAME]['indexer']['sys_file_reference'] = [
+            'className' => ContentIndexer::class,
+            'tableName' => 'sys_file_reference',
+            'title'     => 'File references',
+            'icon'      => null,
+        ];
+
+        $GLOBALS['TCA']['sys_file_reference']['columns']['tx_test_children'] = [
+            'config' => [
+                'type'          => 'inline',
+                'foreign_table' => 'tt_content',
+                'foreign_field' => 'tx_test_parent',
+            ],
+        ];
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_test_files'] = [
+            'config' => [
+                'type'          => 'inline',
+                'foreign_table' => 'sys_file_reference',
+                'foreign_field' => 'uid_foreign',
+            ],
+        ];
+
+        $this->insertFileReferenceIndexingService(6, 1, 1, '1');
+    }
+
+    /**
+     * Adds an indexing service for file references.
+     *
+     * @param int    $uid             The UID of the indexing service
+     * @param int    $pid             The page the service is stored on, which decides its site
+     * @param int    $searchEngineUid The UID of the search engine the service writes to
+     * @param string $pagesRecursive  The pages the service selects
+     *
+     * @return void
+     */
+    private function insertFileReferenceIndexingService(
+        int $uid,
+        int $pid,
+        int $searchEngineUid,
+        string $pagesRecursive,
+    ): void {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
+            ->insert(
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+                [
+                    'uid'             => $uid,
+                    'pid'             => $pid,
+                    'title'           => 'File Reference Indexer ' . $uid,
+                    'type'            => 'sys_file_reference',
+                    'search_engine'   => $searchEngineUid,
+                    'deleted'         => 0,
+                    'pages_recursive' => $pagesRecursive,
+                ],
+            );
+    }
+
+    /**
+     * Tests that a record of another indexed table that moved to another site is
+     * removed from the index of its former site and queued in its new site.
+     */
+    #[Test]
+    public function invokeRemovesTheDocumentOfARecordOfAnotherIndexedTableFromTheIndexOfTheFormerSite(): void
+    {
+        $this->insertFormerSite();
+        $this->registerFileReferenceIndexer();
+        $this->insertFileReferenceIndexingService(7, 10, 2, '10');
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('sys_file_reference')
+            ->insert('sys_file_reference', ['uid' => 51, 'pid' => 3, 'sys_language_uid' => 0]);
+
+        $queued = [];
+
+        // The service of the new site accepts the record, the one of the former site does not
+        $acceptingIndexer = self::createStub(IndexerInterface::class);
+        $acceptingIndexer->method('dequeueMultiple')->willReturn($acceptingIndexer);
+        $acceptingIndexer
+            ->method('enqueueEligible')
+            ->willReturnCallback(
+                static function (array $uids) use (&$queued): array {
+                    $queued = [...$queued, ...$uids];
+
+                    return $uids;
+                },
+            );
+
+        $rejectingIndexer = self::createStub(IndexerInterface::class);
+        $rejectingIndexer->method('dequeueMultiple')->willReturn($rejectingIndexer);
+        $rejectingIndexer->method('enqueueEligible')->willReturnCallback(static fn (): array => []);
+
+        $factoryIndexer = self::createStub(IndexerInterface::class);
+        $factoryIndexer
+            ->method('withIndexingService')
+            ->willReturnCallback(
+                static fn (IndexingService $service): IndexerInterface => ((int) $service->getUid() === 7)
+                    ? $rejectingIndexer
+                    : $acceptingIndexer,
+            );
+
+        $this->indexerFactoryMock
+            ->method('makeInstanceByType')
+            ->willReturn($factoryIndexer);
+
+        $indexNames   = [];
+        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine
+            ->method('withIndexName')
+            ->willReturnCallback(
+                static function (string $indexName) use (&$indexNames, $searchEngine): SearchEngineInterface {
+                    $indexNames[] = $indexName;
+
+                    return $searchEngine;
+                },
+            );
+        $searchEngine
+            ->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('sys_file_reference', [51]);
+
+        $this->searchEngineFactoryMock
+            ->method('makeInstanceBySearchEngineModel')
+            ->willReturn($searchEngine);
+
+        $event = new DataHandlerRecordMoveEvent('sys_file_reference', 51, 3);
+        $event->setPreviousPid(10);
+
+        ($this->subject)($event);
+
+        self::assertSame(['former_index'], $indexNames, 'Only the index of the former site is asked to remove the document');
+        self::assertSame([51], $queued, 'The record is decided by the service of the new site');
+    }
+
+    /**
+     * Tests that the content elements that are attached to a moved record of
+     * another indexed table are decided with it, because DataHandler moves them
+     * with the record and gives them no command of their own.
+     */
+    #[Test]
+    public function invokeDecidesTheContentElementsAttachedToAMovedRecordOfAnotherIndexedTable(): void
+    {
+        $this->addInlineChildRelation();
+        $this->registerFileReferenceIndexer();
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('sys_file_reference')
+            ->insert('sys_file_reference', ['uid' => 51, 'pid' => 3, 'sys_language_uid' => 0]);
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->insert(
+                'tt_content',
+                [
+                    'uid'            => 80,
+                    'pid'            => 3,
+                    'header'         => 'Attached',
+                    'CType'          => 'text',
+                    'tx_test_parent' => 51,
+                ],
+            );
+
+        $recorded = &$this->bindTreeRecorders();
+
+        $event = new DataHandlerRecordMoveEvent('sys_file_reference', 51, 3);
+        $event->setPreviousPid(2);
+
+        ($this->subject)($event);
+
+        self::assertSame([51], $recorded['otherDecided']['sys_file_reference'] ?? [], 'The record itself is decided');
+        self::assertSame([80], array_values(array_unique($recorded['contentQueued'])), 'The content element attached to it is decided');
+    }
+
+    /**
+     * Tests that the records of another indexed table that are attached to a
+     * moved content element are decided with it, and the ones of other elements
+     * are left alone.
+     */
+    #[Test]
+    public function invokeDecidesTheRecordsOfAnotherIndexedTableAttachedToAMovedContentElement(): void
+    {
+        $this->registerFileReferenceIndexer();
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('sys_file_reference');
+
+        // Reference 50 belongs to content element 1, reference 51 to content element 2
+        $connection->insert('sys_file_reference', ['uid' => 50, 'pid' => 3, 'uid_foreign' => 1]);
+        $connection->insert('sys_file_reference', ['uid' => 51, 'pid' => 2, 'uid_foreign' => 2]);
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['pid' => 3], ['uid' => 1]);
+
+        $recorded = &$this->bindTreeRecorders();
+
+        $event = new DataHandlerRecordMoveEvent('tt_content', 1, 3);
+        $event->setPreviousPid(2);
+
+        ($this->subject)($event);
+
+        self::assertSame([50], $recorded['otherDecided']['sys_file_reference'] ?? []);
     }
 
     /**
