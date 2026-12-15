@@ -149,7 +149,7 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
         );
 
         $removals     = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);
@@ -161,7 +161,7 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $searchEngineFactory = $this->createMock(SearchEngineFactory::class);
+        $searchEngineFactory = self::createStub(SearchEngineFactory::class);
         $searchEngineFactory
             ->method('makeInstanceBySearchEngineModel')
             ->willReturn($searchEngine);
