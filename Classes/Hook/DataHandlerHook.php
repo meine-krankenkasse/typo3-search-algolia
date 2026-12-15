@@ -575,9 +575,8 @@ class DataHandlerHook
      * Hooks into DataHandler during record movement to track source and target locations.
      *
      * This method is called by TYPO3's DataHandler during the process of moving a record.
-     * It's specifically designed to track the source and target locations of pages and
-     * content elements, which is essential for properly updating the search index when
-     * records change location.
+     * It tracks the source and target locations of the records of every table, which is
+     * essential for properly updating the search index when records change location.
      *
      * The method stores the source PID (original location) and target PID (new location)
      * in the $recordMovements property, which is later used by the processCmdmap_postProcess()
@@ -586,6 +585,7 @@ class DataHandlerHook
      * This tracking is particularly important for:
      * - Updating page records in the search index with their new location
      * - Updating content elements that have moved to a different page
+     * - Deciding the document of a moved record again on the site it came from
      * - Ensuring that parent-child relationships are maintained in the search index
      *
      * @param string       $table          The table currently processing data for (e.g., 'pages', 'tt_content')
