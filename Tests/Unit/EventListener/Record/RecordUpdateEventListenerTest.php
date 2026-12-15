@@ -203,6 +203,10 @@ final class RecordUpdateEventListenerTest extends TestCase
 
         yield 'a page with no field named' => ['pages', [], true];
 
+        yield 'a file with changed categories' => ['sys_file_metadata', ['categories' => 2], true];
+
+        yield 'a file with a changed title' => ['sys_file_metadata', ['title' => 'New title'], false];
+
         yield 'a content element with a changed header' => ['tt_content', ['header' => 'New header'], false];
 
         yield 'a content element with a changed type' => ['tt_content', ['CType' => 'image'], true];
