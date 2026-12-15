@@ -33,7 +33,7 @@ use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(TypoScriptService::class)]
-class TypoScriptServiceTest extends TestCase
+final class TypoScriptServiceTest extends TestCase
 {
     /**
      * Creates a TypoScriptService instance with a mocked ConfigurationManager

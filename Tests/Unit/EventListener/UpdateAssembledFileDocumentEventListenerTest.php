@@ -40,7 +40,7 @@ use TYPO3\CMS\Core\Resource\ResourceStorage;
 #[UsesClass(AfterDocumentAssembledEvent::class)]
 #[UsesClass(ContentExtractor::class)]
 #[UsesClass(Document::class)]
-class UpdateAssembledFileDocumentEventListenerTest extends TestCase
+final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
 {
     /**
      * Tests that the listener does nothing when the indexer
