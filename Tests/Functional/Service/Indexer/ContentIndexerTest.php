@@ -141,6 +141,36 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that enqueueForRemoval() leaves a record alone that still exists and is visible,
+     * because the worker would index it again instead of removing its document.
+     */
+    #[Test]
+    public function enqueueForRemovalLeavesARecordAloneThatCanStillBeRead(): void
+    {
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(1, $indexer->enqueueForRemoval([1, 999]));
+
+        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
+        self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999));
+    }
+
+    /**
+     * Tests that enqueueForRemoval() queues a record that is hidden or deleted, which the
+     * worker cannot read, so that it removes the document.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesHiddenAndDeletedRecords(): void
+    {
+        $this->insertContentElement(70, 2, 1, 0);
+        $this->insertContentElement(71, 2, 0, 1);
+
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(2, $indexer->enqueueForRemoval([70, 71]));
+    }
+
+    /**
      * Tests that enqueueForRemoval() queues a record for the indexing service of the
      * indexer, so that the same record of another service is queued on its own.
      */
@@ -185,14 +215,18 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     /**
      * Adds a content element to a page.
      *
-     * @param int $uid The UID of the content element
-     * @param int $pid The UID of the page
+     * @param int $uid     The UID of the content element
+     * @param int $pid     The UID of the page
+     * @param int $hidden  Whether the content element is hidden
+     * @param int $deleted Whether the content element is deleted
      *
      * @return void
      */
     private function insertContentElement(
         int $uid,
         int $pid,
+        int $hidden = 0,
+        int $deleted = 0,
     ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
@@ -203,8 +237,8 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
                     'pid'     => $pid,
                     'header'  => 'Content ' . $uid,
                     'CType'   => 'text',
-                    'deleted' => 0,
-                    'hidden'  => 0,
+                    'deleted' => $deleted,
+                    'hidden'  => $hidden,
                     'colPos'  => 0,
                 ],
             );
