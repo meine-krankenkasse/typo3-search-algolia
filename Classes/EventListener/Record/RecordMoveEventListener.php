@@ -14,8 +14,10 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Record;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascadeInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\DataHandlerRecordMoveEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\IndexerRegistry;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 
 /**
  * Event listener for handling record move operations in the search indexing system.
@@ -33,6 +35,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
  *   that site, so that its document is removed from the index of the former site
  * - For pages, hands the moved page to the access cascade, which decides its tree again
  *   when the move closes or opens it
+ * - For every record that is not a page, also decides the translations of the record and the
+ *   children of its inline relations, which DataHandler moves with it
  * - For content elements, also processes the page that previously contained the element
  *   to ensure that page's index entry is updated to reflect the removal of the content
  *
@@ -88,7 +92,9 @@ class RecordMoveEventListener
      *    as well, so that its document is removed from the index of the former site
      * 6. For pages, hands the moved page to the access cascade, which decides its tree again
      *    when the move closes or opens it, also when the former parent is not known
-     * 7. For content elements, also processes the page that previously contained the element
+     * 7. For every record that is not a page, also decides the translations of the record and the
+     *    children of its inline relations, each table once
+     * 8. For content elements, also processes the page that previously contained the element
      *    to ensure that page's index entry is updated to reflect the removal of the content
      *
      * @param DataHandlerRecordMoveEvent $event The record move event containing information about the moved record
@@ -157,24 +163,33 @@ class RecordMoveEventListener
 
         $this->decideAccessAfterMove($rootPageId, $previousPid);
 
-        if ($this->isContentElementUpdate()) {
-            // DataHandler moves the translations of the element, the children of its inline
-            // relations and their translations without a command of their own
+        if ($this->event->getTable() !== 'pages') {
+            // DataHandler moves the translations of the record, the children of its inline
+            // relations and their translations without a command of their own. Each table
+            // of these records is decided once.
             $dependentUids = $this->recordRepository
                 ->findDependentUids(
                     $this->event->getTable(),
                     $this->event->getRecordUid(),
-                    [$this->event->getTable()],
-                )[$this->event->getTable()] ?? [];
+                    [
+                        $this->event->getTable(),
+                        ContentIndexer::TABLE,
+                        ...IndexerRegistry::getAdditionalTableNames(),
+                    ],
+                );
 
-            $this->queueOrRemove(
-                $rootPageId,
-                $previousRootPageId,
-                $this->event->getTable(),
-                $dependentUids,
-                $isBelowHidingPage,
-            );
+            foreach ($dependentUids as $dependentTable => $recordUids) {
+                $this->queueOrRemove(
+                    $rootPageId,
+                    $previousRootPageId,
+                    $dependentTable,
+                    $recordUids,
+                    $isBelowHidingPage,
+                );
+            }
+        }
 
+        if ($this->isContentElementUpdate()) {
             // Update previous page, with the services of the site it belongs to
             $this->recordHandler
                 ->processPageOfContentElement(
