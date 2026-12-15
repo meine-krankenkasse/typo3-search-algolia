@@ -411,7 +411,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $this->pageRepositoryStub->method('hasHidingAncestor')
             ->willReturn(true);
 
-        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
         $policy->method('isEnabled')
             ->willReturn(true);
         $policy->method('findContainedContentUids')
@@ -451,7 +451,7 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $this->recordRepositoryStub->method('findPid')
             ->willReturn(5);
 
-        $policy = $this->createMock(AccessRestrictionPolicyInterface::class);
+        $policy = self::createStub(AccessRestrictionPolicyInterface::class);
         $policy->method('isEnabled')
             ->willReturn(true);
         $policy->method('findContainedContentUids')

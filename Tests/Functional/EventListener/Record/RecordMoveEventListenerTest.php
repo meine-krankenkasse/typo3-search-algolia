@@ -31,7 +31,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsInlineChildRelatio
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use TYPO3\CMS\Core\Cache\Backend\TransientMemoryBackend;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Cache\Frontend\VariableFrontend;
@@ -65,17 +65,17 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     /**
      * The indexer factory that hands out the indexer mock.
      */
-    private MockObject&IndexerFactory $indexerFactoryMock;
+    private Stub&IndexerFactory $indexerFactoryMock;
 
     /**
      * The search engine factory that hands out the search engine mock.
      */
-    private MockObject&SearchEngineFactory $searchEngineFactoryMock;
+    private Stub&SearchEngineFactory $searchEngineFactoryMock;
 
     /**
      * The indexer that the listener asks, configured per test.
      */
-    private MockObject&IndexerInterface $indexerMock;
+    private Stub&IndexerInterface $indexerMock;
 
     /**
      * The listener under test.
@@ -102,10 +102,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/tx_typo3searchalgolia_domain_model_searchengine.csv');
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/tx_typo3searchalgolia_domain_model_indexingservice.csv');
 
-        $connectionPool = $this->getConnectionPool();
-        $pageRepository = new PageRepository($connectionPool);
-
-        $this->indexerMock = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = self::createStub(IndexerInterface::class);
         $this->indexerMock
             ->method('getTable')
             ->willReturn('pages');
@@ -113,8 +110,19 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->method('withIndexingService')
             ->willReturn($this->indexerMock);
 
-        $this->indexerFactoryMock      = $this->createMock(IndexerFactory::class);
-        $this->searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
+        $this->indexerFactoryMock      = self::createStub(IndexerFactory::class);
+        $this->searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
+
+        $this->subject = $this->createSubject();
+    }
+
+    /**
+     * Creates the listener on top of the current factories.
+     */
+    private function createSubject(): RecordMoveEventListener
+    {
+        $connectionPool = $this->getConnectionPool();
+        $pageRepository = new PageRepository($connectionPool);
 
         $indexingServiceRepository = $this->get(IndexingServiceRepository::class);
 
@@ -130,7 +138,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         $this->recordHandler = $recordHandler;
 
-        $this->subject = new RecordMoveEventListener(
+        return new RecordMoveEventListener(
             $recordHandler,
             $pageRepository,
             new RecordRepository($connectionPool),
@@ -144,17 +152,26 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function invokeUpdatesRecordInQueueOnMove(): void
     {
+        $indexerMock       = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = $indexerMock;
+        $indexerMock
+            ->method('getTable')
+            ->willReturn('pages');
+        $indexerMock
+            ->method('withIndexingService')
+            ->willReturn($indexerMock);
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
-        $this->indexerMock
+        $indexerMock
             ->expects(self::atLeastOnce())
             ->method('dequeueMultiple')
             ->with([4])
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
-        $this->indexerMock
+        $indexerMock
             ->expects(self::atLeastOnce())
             ->method('enqueueEligible')
             ->with([4])
@@ -283,17 +300,17 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             );
 
         // The service of the new site accepts the page, the one of the former site does not
-        $acceptingIndexer = $this->createMock(IndexerInterface::class);
+        $acceptingIndexer = self::createStub(IndexerInterface::class);
         $acceptingIndexer->method('dequeueOne')->willReturn($acceptingIndexer);
         $acceptingIndexer->method('enqueueOne')->willReturn(1);
         $acceptingIndexer->method('enqueueEligible')->willReturnCallback(static fn (array $uids): array => $uids);
 
-        $rejectingIndexer = $this->createMock(IndexerInterface::class);
+        $rejectingIndexer = self::createStub(IndexerInterface::class);
         $rejectingIndexer->method('dequeueOne')->willReturn($rejectingIndexer);
         $rejectingIndexer->method('enqueueOne')->willReturn(0);
         $rejectingIndexer->method('enqueueEligible')->willReturnCallback(static fn (): array => []);
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -445,12 +462,12 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->with(10)
             ->willReturn(1);
 
-        $otherIndexer = $this->createMock(IndexerInterface::class);
+        $otherIndexer = self::createStub(IndexerInterface::class);
         $otherIndexer->method('dequeueOne')->willReturn($otherIndexer);
         $otherIndexer->method('enqueueOne')->willReturn(0);
         $otherIndexer->method('enqueueEligible')->willReturnCallback(static fn (): array => []);
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -501,7 +518,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->getConnectionForTable('pages')
             ->update('pages', ['pid' => 10], ['uid' => 2]);
 
-        $rejectingIndexer = $this->createMock(IndexerInterface::class);
+        $rejectingIndexer = self::createStub(IndexerInterface::class);
         $rejectingIndexer->method('dequeueOne')->willReturn($rejectingIndexer);
         $rejectingIndexer->method('dequeueMultiple')->willReturn($rejectingIndexer);
         $rejectingIndexer->method('enqueueOne')->willReturn(0);
@@ -509,7 +526,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         $decidedByNewSite = [];
 
-        $acceptingIndexer = $this->createMock(IndexerInterface::class);
+        $acceptingIndexer = self::createStub(IndexerInterface::class);
         $acceptingIndexer->method('dequeueOne')->willReturn($acceptingIndexer);
         $acceptingIndexer->method('dequeueMultiple')->willReturn($acceptingIndexer);
         $acceptingIndexer
@@ -531,7 +548,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -546,7 +563,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         $indexName    = '';
         $removed      = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(
@@ -592,14 +609,14 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     {
         $recorded = ['enqueued' => [], 'removed' => []];
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
                 function (IndexingService $service) use (&$recorded, $rejectingServices): IndexerInterface {
                     $serviceUid = (int) $service->getUid();
 
-                    $indexer = $this->createMock(IndexerInterface::class);
+                    $indexer = self::createStub(IndexerInterface::class);
                     $indexer->method('getTable')->willReturn('pages');
                     $indexer->method('dequeueOne')->willReturn($indexer);
                     $indexer->method('dequeueMultiple')->willReturn($indexer);
@@ -634,7 +651,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->willReturn($factoryIndexer);
 
         $indexName    = '';
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(
@@ -948,13 +965,13 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                 ],
             );
 
-        $rejectingPageIndexer = $this->createMock(IndexerInterface::class);
+        $rejectingPageIndexer = self::createStub(IndexerInterface::class);
         $rejectingPageIndexer->method('dequeueOne')->willReturn($rejectingPageIndexer);
         $rejectingPageIndexer->method('dequeueMultiple')->willReturn($rejectingPageIndexer);
         $rejectingPageIndexer->method('enqueueOne')->willReturn(0);
         $rejectingPageIndexer->method('enqueueEligible')->willReturnCallback(static fn (): array => []);
 
-        $acceptingPageIndexer = $this->createMock(IndexerInterface::class);
+        $acceptingPageIndexer = self::createStub(IndexerInterface::class);
         $acceptingPageIndexer->method('dequeueOne')->willReturn($acceptingPageIndexer);
         $acceptingPageIndexer->method('dequeueMultiple')->willReturn($acceptingPageIndexer);
         $acceptingPageIndexer->method('enqueueOne')->willReturn(1);
@@ -962,7 +979,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         // The content service of the new site accepts the elements, the one of the former site does not
         $requeued                = [];
-        $acceptingContentIndexer = $this->createMock(ContentIndexer::class);
+        $acceptingContentIndexer = self::createStub(ContentIndexer::class);
         $acceptingContentIndexer->method('getTable')->willReturn('tt_content');
         $acceptingContentIndexer->method('dequeueMultiple')->willReturn($acceptingContentIndexer);
         $acceptingContentIndexer
@@ -975,12 +992,12 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $rejectingContentIndexer = $this->createMock(ContentIndexer::class);
+        $rejectingContentIndexer = self::createStub(ContentIndexer::class);
         $rejectingContentIndexer->method('getTable')->willReturn('tt_content');
         $rejectingContentIndexer->method('dequeueMultiple')->willReturn($rejectingContentIndexer);
         $rejectingContentIndexer->method('enqueueEligible')->willReturn([]);
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -998,7 +1015,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
 
         $indexName    = '';
         $removed      = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(
@@ -1136,7 +1153,11 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function invokeDoesNothingWhenTargetEqualsPrevious(): void
     {
-        $this->indexerFactoryMock
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
+        $indexerFactoryMock
             ->expects(self::never())
             ->method('makeInstanceByType');
 
@@ -1153,16 +1174,25 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function invokeHandlesMoveWithNullPreviousPid(): void
     {
+        $indexerMock       = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = $indexerMock;
+        $indexerMock
+            ->method('getTable')
+            ->willReturn('pages');
+        $indexerMock
+            ->method('withIndexingService')
+            ->willReturn($indexerMock);
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
-        $this->indexerMock
+        $indexerMock
             ->method('dequeueOne')
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
         // The move is processed, so the record is queued again
-        $this->indexerMock
+        $indexerMock
             ->expects(self::atLeastOnce())
             ->method('enqueueEligible')
             ->with([4])
@@ -1234,7 +1264,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             'pagesDecided'  => [],
         ];
 
-        $factoryIndexer = $this->createMock(IndexerInterface::class);
+        $factoryIndexer = self::createStub(IndexerInterface::class);
         $factoryIndexer
             ->method('withIndexingService')
             ->willReturnCallback(
@@ -1242,7 +1272,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                     if ($service->getType() === 'tt_content') {
                         $rejects = in_array((int) $service->getUid(), $rejectingContentServices, true);
 
-                        $indexer = $this->createMock(ContentIndexer::class);
+                        $indexer = self::createStub(ContentIndexer::class);
                         $indexer->method('getTable')->willReturn('tt_content');
                         $indexer->method('dequeueOne')->willReturn($indexer);
                         $indexer->method('dequeueMultiple')->willReturn($indexer);
@@ -1282,7 +1312,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
                         return $indexer;
                     }
 
-                    $indexer = $this->createMock(PageIndexer::class);
+                    $indexer = self::createStub(PageIndexer::class);
                     $indexer->method('getTable')->willReturn('pages');
                     $indexer->method('isIncludeContentElements')->willReturn(true);
                     $indexer->method('dequeueOne')->willReturn($indexer);
@@ -1315,7 +1345,7 @@ final class RecordMoveEventListenerTest extends AbstractFunctionalTestCase
             ->willReturn($factoryIndexer);
 
         $indexName    = '';
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturnCallback(

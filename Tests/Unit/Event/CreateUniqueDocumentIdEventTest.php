@@ -36,7 +36,7 @@ class CreateUniqueDocumentIdEventTest extends TestCase
     #[Test]
     public function gettersReturnConstructorValues(): void
     {
-        $searchEngineMock = $this->createMock(SearchEngineInterface::class);
+        $searchEngineMock = self::createStub(SearchEngineInterface::class);
 
         $event = new CreateUniqueDocumentIdEvent($searchEngineMock, 'pages', 42);
 
@@ -54,7 +54,7 @@ class CreateUniqueDocumentIdEventTest extends TestCase
     public function documentIdIsEmptyByDefault(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'pages',
             1,
         );
@@ -72,7 +72,7 @@ class CreateUniqueDocumentIdEventTest extends TestCase
     public function setDocumentIdStoresValue(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'pages',
             1,
         );
@@ -91,7 +91,7 @@ class CreateUniqueDocumentIdEventTest extends TestCase
     public function setDocumentIdReturnsSelfForChaining(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'pages',
             1,
         );

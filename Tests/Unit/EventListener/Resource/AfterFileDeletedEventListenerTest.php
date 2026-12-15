@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Resource\Event\AfterFileDeletedEvent;
@@ -48,7 +49,7 @@ final class AfterFileDeletedEventListenerTest extends TestCase
      */
     private function createFileMock(): FileInterface
     {
-        return $this->createMock(FileInterface::class);
+        return self::createStub(FileInterface::class);
     }
 
     /**
@@ -100,21 +101,21 @@ final class AfterFileDeletedEventListenerTest extends TestCase
     #[Test]
     public function invokeDispatchesTheDeletedEventForTheRememberedMetadataRecord(): void
     {
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock
             ->method('isDeleted')
             ->willReturn(true);
 
-        /** @var MockObject&FileHandler $fileHandlerMock */
-        $fileHandlerMock = $this->createMock(FileHandler::class);
+        /** @var Stub&FileHandler $fileHandlerMock */
+        $fileHandlerMock = self::createStub(FileHandler::class);
         $fileHandlerMock
             ->method('getMetadataUid')
             ->willReturn(456);
 
         $dispatched = [];
 
-        /** @var MockObject&EventDispatcherInterface $eventDispatcherMock */
-        $eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        /** @var Stub&EventDispatcherInterface $eventDispatcherMock */
+        $eventDispatcherMock = self::createStub(EventDispatcherInterface::class);
         $eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(
@@ -169,16 +170,16 @@ final class AfterFileDeletedEventListenerTest extends TestCase
     {
         $fileMock = $this->createFileMock();
 
-        /** @var MockObject&FileHandler $fileHandlerMock */
-        $fileHandlerMock = $this->createMock(FileHandler::class);
+        /** @var Stub&FileHandler $fileHandlerMock */
+        $fileHandlerMock = self::createStub(FileHandler::class);
         $fileHandlerMock
             ->method('getMetadataUid')
             ->willReturnOnConsecutiveCalls(456, false);
 
         $dispatched = [];
 
-        /** @var MockObject&EventDispatcherInterface $eventDispatcherMock */
-        $eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        /** @var Stub&EventDispatcherInterface $eventDispatcherMock */
+        $eventDispatcherMock = self::createStub(EventDispatcherInterface::class);
         $eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(
@@ -210,8 +211,8 @@ final class AfterFileDeletedEventListenerTest extends TestCase
     {
         $fileMock = $this->createFileMock();
 
-        /** @var MockObject&FileHandler $fileHandlerMock */
-        $fileHandlerMock = $this->createMock(FileHandler::class);
+        /** @var Stub&FileHandler $fileHandlerMock */
+        $fileHandlerMock = self::createStub(FileHandler::class);
         $fileHandlerMock
             ->method('getMetadataUid')
             ->willReturn(false);
@@ -236,10 +237,10 @@ final class AfterFileDeletedEventListenerTest extends TestCase
     #[Test]
     public function aProcessedFileAnnouncesNothing(): void
     {
-        $processedFileMock = $this->createMock(ProcessedFile::class);
+        $processedFileMock = self::createStub(ProcessedFile::class);
 
-        /** @var MockObject&FileHandler $fileHandlerMock */
-        $fileHandlerMock = $this->createMock(FileHandler::class);
+        /** @var Stub&FileHandler $fileHandlerMock */
+        $fileHandlerMock = self::createStub(FileHandler::class);
         $fileHandlerMock
             ->method('getMetadataUid')
             ->willReturn(456);
@@ -265,16 +266,16 @@ final class AfterFileDeletedEventListenerTest extends TestCase
     {
         $fileMock = $this->createFileMock();
 
-        /** @var MockObject&FileHandler $fileHandlerMock */
-        $fileHandlerMock = $this->createMock(FileHandler::class);
+        /** @var Stub&FileHandler $fileHandlerMock */
+        $fileHandlerMock = self::createStub(FileHandler::class);
         $fileHandlerMock
             ->method('getMetadataUid')
             ->willReturn(456);
 
         $dispatched = [];
 
-        /** @var MockObject&EventDispatcherInterface $eventDispatcherMock */
-        $eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        /** @var Stub&EventDispatcherInterface $eventDispatcherMock */
+        $eventDispatcherMock = self::createStub(EventDispatcherInterface::class);
         $eventDispatcherMock
             ->method('dispatch')
             ->willReturnCallback(

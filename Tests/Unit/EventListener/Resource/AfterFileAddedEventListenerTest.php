@@ -46,7 +46,7 @@ final class AfterFileAddedEventListenerTest extends TestCase
     #[Test]
     public function invokeDispatchesUpdateEventWhenMetadataUidIsValid(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -66,7 +66,7 @@ final class AfterFileAddedEventListenerTest extends TestCase
                     && $event->isNew(),
             ));
 
-        $folderMock     = $this->createMock(Folder::class);
+        $folderMock     = self::createStub(Folder::class);
         $fileAddedEvent = new AfterFileAddedEvent($fileMock, $folderMock);
 
         $listener = new AfterFileAddedEventListener($eventDispatcherMock, $fileHandlerMock);
@@ -81,7 +81,7 @@ final class AfterFileAddedEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotDispatchEventWhenMetadataUidIsFalse(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -96,7 +96,7 @@ final class AfterFileAddedEventListenerTest extends TestCase
             ->expects(self::never())
             ->method('dispatch');
 
-        $folderMock     = $this->createMock(Folder::class);
+        $folderMock     = self::createStub(Folder::class);
         $fileAddedEvent = new AfterFileAddedEvent($fileMock, $folderMock);
 
         $listener = new AfterFileAddedEventListener($eventDispatcherMock, $fileHandlerMock);

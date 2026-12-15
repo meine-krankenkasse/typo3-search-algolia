@@ -103,7 +103,7 @@ final class AfterRecordPublishedEventListenerTest extends TestCase
 
         $events = [];
 
-        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher = self::createStub(EventDispatcherInterface::class);
         $eventDispatcher
             ->method('dispatch')
             ->willReturnCallback(
@@ -135,7 +135,7 @@ final class AfterRecordPublishedEventListenerTest extends TestCase
     {
         $this->loadWorkspacesExtension();
 
-        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository = self::createStub(PageRepositoryInterface::class);
         $pageRepository
             ->method('hasPageRecord')
             ->willReturn(false);
@@ -156,7 +156,7 @@ final class AfterRecordPublishedEventListenerTest extends TestCase
      */
     private function loadWorkspacesExtension(): void
     {
-        $packageManager = $this->createMock(PackageManager::class);
+        $packageManager = self::createStub(PackageManager::class);
         $packageManager
             ->method('isPackageActive')
             ->willReturn(true);

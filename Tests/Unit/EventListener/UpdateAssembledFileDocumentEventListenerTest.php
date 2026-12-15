@@ -53,8 +53,8 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
         $fileRepositoryMock->expects(self::never())
             ->method('findByUid');
 
-        $indexerMock         = $this->createMock(PageIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(PageIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['uid' => 42, 'file' => 1];
         $document            = new Document($indexerMock, $record);
 
@@ -65,7 +65,7 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             $record,
         );
 
-        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, $this->createMock(LoggerInterface::class));
+        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, self::createStub(LoggerInterface::class));
         $listener($event);
 
         self::assertEmpty($document->getFields());
@@ -78,11 +78,11 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeAddsFileFieldsToDocument(): void
     {
-        $storageMock = $this->createMock(ResourceStorage::class);
+        $storageMock = self::createStub(ResourceStorage::class);
         $storageMock->method('getDriverType')
             ->willReturn('Local');
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock->method('getExtension')->willReturn('pdf');
         $fileMock->method('getMimeType')->willReturn('application/pdf');
         $fileMock->method('getName')->willReturn('test-document.pdf');
@@ -97,11 +97,11 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             ->with(5)
             ->willReturn($fileMock);
 
-        $indexerMock = $this->createMock(FileIndexer::class);
+        $indexerMock = self::createStub(FileIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('sys_file_metadata');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $record   = ['uid' => 42, 'file' => 5];
         $document = new Document($indexerMock, $record);
@@ -113,7 +113,7 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             $record,
         );
 
-        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, $this->createMock(LoggerInterface::class));
+        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, self::createStub(LoggerInterface::class));
         $listener($event);
 
         self::assertSame('pdf', $document->getFields()['extension']);
@@ -135,8 +135,8 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             ->with(999)
             ->willThrowException(new Exception('File not found'));
 
-        $indexerMock         = $this->createMock(FileIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(FileIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $record   = ['uid' => 42, 'file' => 999];
         $document = new Document($indexerMock, $record);
@@ -148,7 +148,7 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             $record,
         );
 
-        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, $this->createMock(LoggerInterface::class));
+        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, self::createStub(LoggerInterface::class));
         $listener($event);
 
         self::assertEmpty($document->getFields());
@@ -161,11 +161,11 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeReturnsNullContentForNonPdfFile(): void
     {
-        $storageMock = $this->createMock(ResourceStorage::class);
+        $storageMock = self::createStub(ResourceStorage::class);
         $storageMock->method('getDriverType')
             ->willReturn('Local');
 
-        $fileMock = $this->createMock(File::class);
+        $fileMock = self::createStub(File::class);
         $fileMock->method('getExtension')->willReturn('docx');
         $fileMock->method('getMimeType')->willReturn('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         $fileMock->method('getName')->willReturn('document.docx');
@@ -178,11 +178,11 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             ->with(10)
             ->willReturn($fileMock);
 
-        $indexerMock = $this->createMock(FileIndexer::class);
+        $indexerMock = self::createStub(FileIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('sys_file_metadata');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $record   = ['uid' => 42, 'file' => 10];
         $document = new Document($indexerMock, $record);
@@ -194,7 +194,7 @@ class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             $record,
         );
 
-        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, $this->createMock(LoggerInterface::class));
+        $listener = new UpdateAssembledFileDocumentEventListener($fileRepositoryMock, self::createStub(LoggerInterface::class));
         $listener($event);
 
         // Content is null for non-PDF files, so the field should not exist (setField with null removes the field)

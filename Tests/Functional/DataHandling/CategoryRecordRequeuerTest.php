@@ -30,6 +30,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -64,7 +65,7 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
     /**
      * The event dispatcher handing out the CollectCategoryRecordsEvent.
      */
-    private MockObject&EventDispatcherInterface $eventDispatcherMock;
+    private Stub&EventDispatcherInterface $eventDispatcherMock;
 
     /**
      * The record handler wired with the mocked indexer factory.
@@ -116,12 +117,12 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
 
         // The mocked factory hands out a fresh prototype per call, its
         // withIndexingService() returns the indexer mock of the given service.
-        $indexerFactoryMock = $this->createMock(IndexerFactory::class);
+        $indexerFactoryMock = self::createStub(IndexerFactory::class);
         $indexerFactoryMock
             ->method('makeInstanceByType')
             ->willReturnCallback(
                 function (string $type) use ($indexersByServiceUid): IndexerInterface {
-                    $prototype = $this->createMock(IndexerInterface::class);
+                    $prototype = self::createStub(IndexerInterface::class);
                     $prototype
                         ->method('withIndexingService')
                         ->willReturnCallback(
@@ -133,13 +134,13 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        $this->eventDispatcherMock = self::createStub(EventDispatcherInterface::class);
 
         $connectionPool = $this->getConnectionPool();
         $pageRepository = new PageRepository($connectionPool);
 
         $this->recordHandler = new RecordHandler(
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $indexerFactoryMock,
             $pageRepository,
             $this->get(IndexingServiceRepository::class),
@@ -410,7 +411,11 @@ final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function requeuesRecordsAddedThroughTheCollectEvent(): void
     {
-        $this->eventDispatcherMock
+        $eventDispatcherMock       = $this->createMock(EventDispatcherInterface::class);
+        $this->eventDispatcherMock = $eventDispatcherMock;
+        $this->subject             = $this->createSubject(new PageRepository($this->getConnectionPool()));
+
+        $eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
             ->willReturnCallback(

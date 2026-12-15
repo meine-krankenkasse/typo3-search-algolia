@@ -155,7 +155,7 @@ final class FileEligibilityTraitTest extends TestCase
         $folders = [];
 
         foreach (array_reverse($roles, true) as $level => $role) {
-            $folder = $this->createMock(Folder::class);
+            $folder = self::createStub(Folder::class);
             $folder->method('getRole')->willReturn($role);
             $folder->method('getIdentifier')->willReturn('/level' . $level . '/');
             $folder->method('getParentFolder')->willReturn($parent ?? $folder);
@@ -251,7 +251,7 @@ final class FileEligibilityTraitTest extends TestCase
     #[Test]
     public function isEligibleReturnsFalseForNonFileInstance(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         self::assertFalse($this->subject->callIsEligible($fileMock, ['pdf']));
     }
@@ -389,7 +389,7 @@ final class FileEligibilityTraitTest extends TestCase
     #[Test]
     public function isExtensionAllowedReturnsTrueForMatchingExtension(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
         $fileMock
             ->method('getExtension')
             ->willReturn('pdf');
@@ -404,7 +404,7 @@ final class FileEligibilityTraitTest extends TestCase
     #[Test]
     public function isExtensionAllowedReturnsFalseForNonMatchingExtension(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
         $fileMock
             ->method('getExtension')
             ->willReturn('exe');
@@ -419,7 +419,7 @@ final class FileEligibilityTraitTest extends TestCase
     #[Test]
     public function isExtensionAllowedReturnsFalseForEmptyExtensionList(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
         $fileMock
             ->method('getExtension')
             ->willReturn('pdf');

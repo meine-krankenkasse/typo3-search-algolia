@@ -50,8 +50,8 @@ class UpdateAssembledContentElementDocumentEventListenerTest extends TestCase
         $siteFinderMock->expects(self::never())
             ->method('getSiteByPageId');
 
-        $indexerMock         = $this->createMock(PageIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(PageIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['pid' => 10, 'uid' => 42];
         $document            = new Document($indexerMock, $record);
 
@@ -80,7 +80,7 @@ class UpdateAssembledContentElementDocumentEventListenerTest extends TestCase
             ->with(10, [], '#c42')
             ->willReturn(new Uri('https://www.example.com/page#c42'));
 
-        $siteMock = $this->createMock(Site::class);
+        $siteMock = self::createStub(Site::class);
         $siteMock->method('getBase')
             ->willReturn(new Uri('https://www.example.com'));
         $siteMock->method('getRouter')
@@ -91,8 +91,8 @@ class UpdateAssembledContentElementDocumentEventListenerTest extends TestCase
             ->with(10)
             ->willReturn($siteMock);
 
-        $indexerMock         = $this->createMock(ContentIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(ContentIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['pid' => 10, 'uid' => 42];
         $document            = new Document($indexerMock, $record);
 
@@ -117,12 +117,12 @@ class UpdateAssembledContentElementDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeUsesNullSiteWhenSiteNotFound(): void
     {
-        $siteFinderMock = $this->createMock(SiteFinder::class);
+        $siteFinderMock = self::createStub(SiteFinder::class);
         $siteFinderMock->method('getSiteByPageId')
             ->willThrowException(new SiteNotFoundException('Not found'));
 
-        $indexerMock         = $this->createMock(ContentIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(ContentIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['pid' => 10, 'uid' => 42];
         $document            = new Document($indexerMock, $record);
 

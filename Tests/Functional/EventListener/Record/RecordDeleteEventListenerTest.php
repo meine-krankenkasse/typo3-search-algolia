@@ -33,7 +33,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsInlineChildRelatio
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 /**
  * Functional tests for RecordDeleteEventListener.
@@ -54,17 +54,17 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     /**
      * The indexer factory that hands out the indexer mock.
      */
-    private MockObject&IndexerFactory $indexerFactoryMock;
+    private Stub&IndexerFactory $indexerFactoryMock;
 
     /**
      * The search engine factory that hands out the search engine mock.
      */
-    private MockObject&SearchEngineFactory $searchEngineFactoryMock;
+    private Stub&SearchEngineFactory $searchEngineFactoryMock;
 
     /**
      * The indexer that the listener asks, configured per test.
      */
-    private MockObject&IndexerInterface $indexerMock;
+    private Stub&IndexerInterface $indexerMock;
 
     /**
      * The listener under test.
@@ -81,11 +81,8 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/tx_typo3searchalgolia_domain_model_searchengine.csv');
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/tx_typo3searchalgolia_domain_model_indexingservice.csv');
 
-        $connectionPool = $this->getConnectionPool();
-        $pageRepository = new PageRepository($connectionPool);
-
         // Create indexer mock that can be returned by the factory
-        $this->indexerMock = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = self::createStub(IndexerInterface::class);
         $this->indexerMock
             ->method('getTable')
             ->willReturn('pages');
@@ -93,8 +90,19 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
             ->method('withIndexingService')
             ->willReturn($this->indexerMock);
 
-        $this->indexerFactoryMock      = $this->createMock(IndexerFactory::class);
-        $this->searchEngineFactoryMock = $this->createMock(SearchEngineFactory::class);
+        $this->indexerFactoryMock      = self::createStub(IndexerFactory::class);
+        $this->searchEngineFactoryMock = self::createStub(SearchEngineFactory::class);
+
+        $this->subject = $this->createSubject();
+    }
+
+    /**
+     * Creates the listener on top of the current factories.
+     */
+    private function createSubject(): RecordDeleteEventListener
+    {
+        $connectionPool = $this->getConnectionPool();
+        $pageRepository = new PageRepository($connectionPool);
 
         // IndexingServiceRepository via DI uses Extbase persistence
         $indexingServiceRepository = $this->get(IndexingServiceRepository::class);
@@ -107,7 +115,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
             new ContentRepository($connectionPool),
         );
 
-        $this->subject = new RecordDeleteEventListener(
+        return new RecordDeleteEventListener(
             $recordHandler,
             new RecordRepository($connectionPool),
             $pageRepository,
@@ -121,14 +129,23 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function invokeRemovesNothingBeforeTheRecordIsDeleted(): void
     {
+        $indexerMock       = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = $indexerMock;
+        $indexerMock
+            ->method('getTable')
+            ->willReturn('pages');
+        $indexerMock
+            ->method('withIndexingService')
+            ->willReturn($indexerMock);
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
-        $this->indexerMock
+        $indexerMock
             ->expects(self::never())
             ->method('dequeueOne');
-        $this->indexerMock
+        $indexerMock
             ->expects(self::never())
             ->method('dequeueMultiple');
 
@@ -143,14 +160,23 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function onRefusedDiscardsTheCollectedContext(): void
     {
+        $indexerMock       = $this->createMock(IndexerInterface::class);
+        $this->indexerMock = $indexerMock;
+        $indexerMock
+            ->method('getTable')
+            ->willReturn('pages');
+        $indexerMock
+            ->method('withIndexingService')
+            ->willReturn($indexerMock);
+
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
-            ->willReturn($this->indexerMock);
+            ->willReturn($indexerMock);
 
-        $this->indexerMock
+        $indexerMock
             ->expects(self::never())
             ->method('dequeueOne');
-        $this->indexerMock
+        $indexerMock
             ->expects(self::never())
             ->method('dequeueMultiple');
 
@@ -292,7 +318,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
         $queued   = [];
         $dequeued = [];
 
-        $pageIndexerMock = $this->createMock(PageIndexer::class);
+        $pageIndexerMock = self::createStub(PageIndexer::class);
         $pageIndexerMock
             ->method('getTable')
             ->willReturn('pages');
@@ -381,7 +407,11 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function onDeletedDoesNothingForARecordThatWasNotAnnounced(): void
     {
-        $this->indexerFactoryMock
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
+        $indexerFactoryMock
             ->expects(self::never())
             ->method('makeInstanceByType');
 
@@ -396,7 +426,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function onDeletedRemovesTheContentElementsThatWereCollectedBeforeTheDeletion(): void
     {
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock
             ->method('getTable')
             ->willReturn('tt_content');
@@ -451,7 +481,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
         $dequeuedContent        = [];
         $dequeuedContentBatches = 0;
 
-        $pageIndexerMock = $this->createMock(PageIndexer::class);
+        $pageIndexerMock = self::createStub(PageIndexer::class);
         $pageIndexerMock
             ->method('getTable')
             ->willReturn('pages');
@@ -481,7 +511,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
                 },
             );
 
-        $contentIndexerMock = $this->createMock(ContentIndexer::class);
+        $contentIndexerMock = self::createStub(ContentIndexer::class);
         $contentIndexerMock
             ->method('getTable')
             ->willReturn('tt_content');
@@ -589,7 +619,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
         foreach ($tables as $table) {
             $dequeued[$table] = [];
 
-            $indexer = $this->createMock(IndexerInterface::class);
+            $indexer = self::createStub(IndexerInterface::class);
             $indexer
                 ->method('getTable')
                 ->willReturn($table);
@@ -1260,12 +1290,12 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
             );
 
         $byService = [];
-        $factory   = $this->createMock(IndexerInterface::class);
+        $factory   = self::createStub(IndexerInterface::class);
         $factory
             ->method('withIndexingService')
             ->willReturnCallback(
                 function (IndexingService $service) use (&$byService): IndexerInterface {
-                    $indexer = $this->createMock(IndexerInterface::class);
+                    $indexer = self::createStub(IndexerInterface::class);
                     $indexer->method('getTable')->willReturn('pages');
                     $indexer->method('dequeueOne')->willReturn($indexer);
                     $indexer
@@ -1304,7 +1334,11 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     #[Test]
     public function invokeCollectsNothingForANonExistentRecord(): void
     {
-        $this->indexerFactoryMock
+        $indexerFactoryMock       = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock = $indexerFactoryMock;
+        $this->subject            = $this->createSubject();
+
+        $indexerFactoryMock
             ->expects(self::never())
             ->method('makeInstanceByType');
 
@@ -1321,7 +1355,7 @@ final class RecordDeleteEventListenerTest extends AbstractFunctionalTestCase
     private function &bindRecordingSearchEngine(): array
     {
         $removed      = [];
-        $searchEngine = $this->createMock(SearchEngineInterface::class);
+        $searchEngine = self::createStub(SearchEngineInterface::class);
         $searchEngine
             ->method('withIndexName')
             ->willReturn($searchEngine);

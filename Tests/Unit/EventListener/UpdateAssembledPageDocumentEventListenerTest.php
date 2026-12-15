@@ -60,11 +60,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->expects(self::never())
             ->method('getSiteByPageId');
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
+        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
-        $indexerMock         = $this->createMock(ContentIndexer::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexerMock         = self::createStub(ContentIndexer::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['uid' => 42, 'pid' => 10];
         $document            = new Document($indexerMock, $record);
 
@@ -97,7 +97,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with(42)
             ->willReturn(new Uri('https://www.example.com/test-page'));
 
-        $siteMock = $this->createMock(Site::class);
+        $siteMock = self::createStub(Site::class);
         $siteMock->method('getBase')
             ->willReturn(new Uri('https://www.example.com'));
         $siteMock->method('getRouter')
@@ -108,14 +108,14 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with(42)
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
+        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
-        $indexerMock = $this->createMock(PageIndexer::class);
+        $indexerMock = self::createStub(PageIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('isIncludeContentElements')
             ->willReturn(false);
 
@@ -149,18 +149,18 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeUsesNullSiteWhenSiteNotFound(): void
     {
-        $siteFinderMock = $this->createMock(SiteFinder::class);
+        $siteFinderMock = self::createStub(SiteFinder::class);
         $siteFinderMock->method('getSiteByPageId')
             ->willThrowException(new SiteNotFoundException('Not found'));
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
+        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
-        $indexerMock = $this->createMock(PageIndexer::class);
+        $indexerMock = self::createStub(PageIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('isIncludeContentElements')
             ->willReturn(false);
 
@@ -196,17 +196,17 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeAddsContentElementsWhenIncludeContentEnabled(): void
     {
-        $routerMock = $this->createMock(RouterInterface::class);
+        $routerMock = self::createStub(RouterInterface::class);
         $routerMock->method('generateUri')
             ->willReturn(new Uri('https://www.example.com/page'));
 
-        $siteMock = $this->createMock(Site::class);
+        $siteMock = self::createStub(Site::class);
         $siteMock->method('getBase')
             ->willReturn(new Uri('https://www.example.com'));
         $siteMock->method('getRouter')
             ->willReturn($routerMock);
 
-        $siteFinderMock = $this->createMock(SiteFinder::class);
+        $siteFinderMock = self::createStub(SiteFinder::class);
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
@@ -230,11 +230,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with('tt_content')
             ->willReturn(['bodytext' => 'bodytext']);
 
-        $indexerMock = $this->createMock(PageIndexer::class);
+        $indexerMock = self::createStub(PageIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('isIncludeContentElements')
             ->willReturn(true);
         $indexingServiceMock->method('getContentElementTypes')
@@ -359,17 +359,17 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeExcludesConfiguredColPos(): void
     {
-        $routerMock = $this->createMock(RouterInterface::class);
+        $routerMock = self::createStub(RouterInterface::class);
         $routerMock->method('generateUri')
             ->willReturn(new Uri('https://www.example.com/page'));
 
-        $siteMock = $this->createMock(Site::class);
+        $siteMock = self::createStub(Site::class);
         $siteMock->method('getBase')
             ->willReturn(new Uri('https://www.example.com'));
         $siteMock->method('getRouter')
             ->willReturn($routerMock);
 
-        $siteFinderMock = $this->createMock(SiteFinder::class);
+        $siteFinderMock = self::createStub(SiteFinder::class);
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
@@ -395,11 +395,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with('pages')
             ->willReturn([0, 9999]);
 
-        $indexerMock = $this->createMock(PageIndexer::class);
+        $indexerMock = self::createStub(PageIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('isIncludeContentElements')
             ->willReturn(true);
         $indexingServiceMock->method('getContentElementTypes')
@@ -434,17 +434,17 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotAddContentWhenFieldMappingEmpty(): void
     {
-        $routerMock = $this->createMock(RouterInterface::class);
+        $routerMock = self::createStub(RouterInterface::class);
         $routerMock->method('generateUri')
             ->willReturn(new Uri('https://www.example.com/page'));
 
-        $siteMock = $this->createMock(Site::class);
+        $siteMock = self::createStub(Site::class);
         $siteMock->method('getBase')
             ->willReturn(new Uri('https://www.example.com'));
         $siteMock->method('getRouter')
             ->willReturn($routerMock);
 
-        $siteFinderMock = $this->createMock(SiteFinder::class);
+        $siteFinderMock = self::createStub(SiteFinder::class);
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
@@ -458,11 +458,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with('tt_content')
             ->willReturn([]);
 
-        $indexerMock = $this->createMock(PageIndexer::class);
+        $indexerMock = self::createStub(PageIndexer::class);
         $indexerMock->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $indexingServiceMock->method('isIncludeContentElements')
             ->willReturn(true);
 

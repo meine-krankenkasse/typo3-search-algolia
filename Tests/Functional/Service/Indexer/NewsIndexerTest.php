@@ -119,11 +119,11 @@ final class NewsIndexerTest extends AbstractFunctionalTestCase
 
         $this->newsIndexer = new NewsIndexer(
             $connectionPool,
-            $this->createMock(SiteFinder::class),
+            self::createStub(SiteFinder::class),
             new PageRepository($connectionPool),
-            $this->createMock(SearchEngineFactory::class),
+            self::createStub(SearchEngineFactory::class),
             $this->get(QueueItemRepository::class),
-            $this->createMock(DocumentBuilder::class),
+            self::createStub(DocumentBuilder::class),
         );
 
         // Get real IndexingService (uid=3, type=tx_news_domain_model_news, pages_recursive=1)

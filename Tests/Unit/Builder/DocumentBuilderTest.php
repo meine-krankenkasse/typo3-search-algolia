@@ -25,7 +25,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
@@ -47,14 +47,14 @@ use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 class DocumentBuilderTest extends TestCase
 {
     /**
-     * @var MockObject&EventDispatcherInterface
+     * @var Stub&EventDispatcherInterface
      */
-    private MockObject $eventDispatcherMock;
+    private Stub $eventDispatcherMock;
 
     /**
-     * @var MockObject&ConfigurationManagerInterface
+     * @var Stub&ConfigurationManagerInterface
      */
-    private MockObject $configurationManagerMock;
+    private Stub $configurationManagerMock;
 
     private DocumentBuilder $builder;
 
@@ -63,8 +63,8 @@ class DocumentBuilderTest extends TestCase
     {
         parent::setUp();
 
-        $this->eventDispatcherMock      = $this->createMock(EventDispatcherInterface::class);
-        $this->configurationManagerMock = $this->createMock(ConfigurationManagerInterface::class);
+        $this->eventDispatcherMock      = self::createStub(EventDispatcherInterface::class);
+        $this->configurationManagerMock = self::createStub(ConfigurationManagerInterface::class);
 
         $typoScriptService = new TypoScriptService(
             $this->configurationManagerMock,
@@ -84,7 +84,7 @@ class DocumentBuilderTest extends TestCase
     #[Test]
     public function setIndexerReturnsSelf(): void
     {
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
 
         self::assertSame($this->builder, $this->builder->setIndexer($indexerMock));
     }
@@ -106,7 +106,7 @@ class DocumentBuilderTest extends TestCase
     #[Test]
     public function setIndexingServiceReturnsSelf(): void
     {
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         self::assertSame($this->builder, $this->builder->setIndexingService($indexingServiceMock));
     }
@@ -145,19 +145,28 @@ class DocumentBuilderTest extends TestCase
     {
         $this->configureTypoScriptForEmptyFieldMapping();
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
-        $this->eventDispatcherMock
+        $eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
             ->with(self::isInstanceOf(AfterDocumentAssembledEvent::class));
 
-        $this->builder
+        $builder = new DocumentBuilder(
+            $eventDispatcherMock,
+            new TypoScriptService(
+                $this->configurationManagerMock,
+                self::createStub(PageRepositoryInterface::class),
+            ),
+        );
+
+        $builder
             ->setIndexer($indexerMock)
             ->setRecord(['uid' => 1, 'pid' => 10])
             ->setIndexingService($indexingServiceMock)
@@ -174,12 +183,12 @@ class DocumentBuilderTest extends TestCase
     {
         $this->configureTypoScriptForEmptyFieldMapping();
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -207,12 +216,12 @@ class DocumentBuilderTest extends TestCase
 
         $this->configureTypoScriptForEmptyFieldMapping();
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -239,12 +248,12 @@ class DocumentBuilderTest extends TestCase
 
         $this->configureTypoScriptForEmptyFieldMapping();
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -272,12 +281,12 @@ class DocumentBuilderTest extends TestCase
             'subtitle' => 'subtitle',
         ]);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -309,12 +318,12 @@ class DocumentBuilderTest extends TestCase
             'subtitle' => 'subtitle',
         ]);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -346,12 +355,12 @@ class DocumentBuilderTest extends TestCase
             'config' => 'config',
         ]);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -382,12 +391,12 @@ class DocumentBuilderTest extends TestCase
             'title' => 'title',
         ]);
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)
@@ -416,12 +425,12 @@ class DocumentBuilderTest extends TestCase
     {
         $this->configureTypoScriptForEmptyFieldMapping();
 
-        $indexerMock = $this->createMock(IndexerInterface::class);
+        $indexerMock = self::createStub(IndexerInterface::class);
         $indexerMock
             ->method('getTable')
             ->willReturn('pages');
 
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
 
         $this->builder
             ->setIndexer($indexerMock)

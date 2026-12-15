@@ -29,7 +29,6 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -57,32 +56,32 @@ use function preg_quote;
 #[UsesClass(IndexingService::class)]
 final class IndexQueueWorkerCommandTest extends TestCase
 {
-    private MockObject&PersistenceManagerInterface $persistenceManagerMock;
+    private Stub&PersistenceManagerInterface $persistenceManagerMock;
 
-    private MockObject&Registry $registryMock;
+    private Stub&Registry $registryMock;
 
     private Stub&ConnectionPool $connectionPoolMock;
 
-    private MockObject&QueueItemRepository $queueItemRepositoryMock;
+    private Stub&QueueItemRepository $queueItemRepositoryMock;
 
-    private MockObject&IndexingServiceRepository $indexingServiceRepositoryMock;
+    private Stub&IndexingServiceRepository $indexingServiceRepositoryMock;
 
-    private MockObject&QueueStatusServiceInterface $queueStatusServiceMock;
+    private Stub&QueueStatusServiceInterface $queueStatusServiceMock;
 
-    private MockObject&IndexerFactory $indexerFactoryMock;
+    private Stub&IndexerFactory $indexerFactoryMock;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->persistenceManagerMock        = $this->createMock(PersistenceManagerInterface::class);
-        $this->registryMock                  = $this->createMock(Registry::class);
+        $this->persistenceManagerMock        = self::createStub(PersistenceManagerInterface::class);
+        $this->registryMock                  = self::createStub(Registry::class);
         $this->connectionPoolMock            = self::createStub(ConnectionPool::class);
-        $this->queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
-        $this->indexingServiceRepositoryMock = $this->createMock(IndexingServiceRepository::class);
-        $this->queueStatusServiceMock        = $this->createMock(QueueStatusServiceInterface::class);
-        $this->indexerFactoryMock            = $this->createMock(IndexerFactory::class);
+        $this->queueItemRepositoryMock       = self::createStub(QueueItemRepository::class);
+        $this->indexingServiceRepositoryMock = self::createStub(IndexingServiceRepository::class);
+        $this->queueStatusServiceMock        = self::createStub(QueueStatusServiceInterface::class);
+        $this->indexerFactoryMock            = self::createStub(IndexerFactory::class);
     }
 
     private function createCommand(): IndexQueueWorkerCommand
@@ -185,6 +184,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
      */
     private function arrangeSingleQueueItem(IndexerInterface $indexer): QueueItem
     {
+        $indexingServiceRepositoryMock       = $this->createMock(IndexingServiceRepository::class);
+        $this->indexingServiceRepositoryMock = $indexingServiceRepositoryMock;
+        $indexerFactoryMock                  = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock            = $indexerFactoryMock;
+
         $queueItem = (new QueueItem())
             ->setTableName('sys_file_metadata')
             ->setRecordUid(8754)
@@ -196,12 +200,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
             ->method('findAllLimited')
             ->willReturn($this->createQueueItemsResult([$queueItem]));
 
-        $this->indexingServiceRepositoryMock
+        $indexingServiceRepositoryMock
             ->method('findByUid')
             ->with(2)
             ->willReturn(new IndexingService());
 
-        $this->indexerFactoryMock
+        $indexerFactoryMock
             ->method('makeInstanceByType')
             ->with('sys_file_metadata')
             ->willReturn($indexer);
@@ -304,6 +308,9 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function aFailedRemovalKeepsTheQueueItem(): void
     {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexer = $this->createMock(IndexerInterface::class);
         $indexer->expects(self::never())->method('indexRecord');
 
@@ -315,7 +322,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
         $handler = self::createStub(RecordHandlerInterface::class);
         $handler->method('removeClosedRecords')->willReturn(false);
 
-        $this->queueItemRepositoryMock->expects(self::never())->method('remove');
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
@@ -331,6 +338,9 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function anUndecidableAccessKeepsTheQueueItemAndIndexesNothing(): void
     {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexer = $this->createMock(IndexerInterface::class);
         $indexer->expects(self::never())->method('indexRecord');
 
@@ -342,7 +352,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
         $handler = $this->createMock(RecordHandlerInterface::class);
         $handler->expects(self::never())->method('removeClosedRecords');
 
-        $this->queueItemRepositoryMock->expects(self::never())->method('remove');
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
@@ -378,7 +388,10 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function getProgressReturnsZeroWhenNoProgressStored(): void
     {
-        $this->registryMock
+        $registryMock       = $this->createMock(Registry::class);
+        $this->registryMock = $registryMock;
+
+        $registryMock
             ->method('get')
             ->with(
                 Constants::EXTENSION_NAME,
@@ -398,7 +411,10 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function getProgressReturnsScaledPercentage(): void
     {
-        $this->registryMock
+        $registryMock       = $this->createMock(Registry::class);
+        $this->registryMock = $registryMock;
+
+        $registryMock
             ->method('get')
             ->with(
                 Constants::EXTENSION_NAME,
@@ -418,7 +434,10 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function getProgressReturnsHundredWhenComplete(): void
     {
-        $this->registryMock
+        $registryMock       = $this->createMock(Registry::class);
+        $this->registryMock = $registryMock;
+
+        $registryMock
             ->method('get')
             ->with(
                 Constants::EXTENSION_NAME,
@@ -452,6 +471,13 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function indexItemsPersistsProgressToTheRegistry(): void
     {
+        $registryMock                        = $this->createMock(Registry::class);
+        $this->registryMock                  = $registryMock;
+        $indexingServiceRepositoryMock       = $this->createMock(IndexingServiceRepository::class);
+        $this->indexingServiceRepositoryMock = $indexingServiceRepositoryMock;
+        $indexerFactoryMock                  = $this->createMock(IndexerFactory::class);
+        $this->indexerFactoryMock            = $indexerFactoryMock;
+
         $item = (new QueueItem())
             ->setTableName('pages')
             ->setRecordUid(1)
@@ -465,7 +491,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $indexingService = new IndexingService();
 
-        $this->indexingServiceRepositoryMock
+        $indexingServiceRepositoryMock
             ->method('findByUid')
             ->with(1)
             ->willReturn($indexingService);
@@ -475,12 +501,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
             ->method('indexRecord')
             ->willReturn(true);
 
-        $this->indexerFactoryMock
+        $indexerFactoryMock
             ->method('makeInstanceByType')
             ->with('pages')
             ->willReturn($indexerMock);
 
-        $this->registryMock
+        $registryMock
             ->expects(self::once())
             ->method('set')
             ->with(
@@ -503,6 +529,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function indexItemsRemovesQueueItemAfterSuccessfulIndexing(): void
     {
+        $persistenceManagerMock        = $this->createMock(PersistenceManagerInterface::class);
+        $this->persistenceManagerMock  = $persistenceManagerMock;
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexerMock = $this->createMock(IndexerInterface::class);
         $indexerMock
             ->expects(self::once())
@@ -511,12 +542,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $queueItem = $this->arrangeSingleQueueItem($indexerMock);
 
-        $this->queueItemRepositoryMock
+        $queueItemRepositoryMock
             ->expects(self::once())
             ->method('remove')
             ->with($queueItem);
 
-        $this->persistenceManagerMock
+        $persistenceManagerMock
             ->expects(self::once())
             ->method('persistAll');
 
@@ -531,6 +562,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function indexItemsRemovesAndLogsQueueItemWhenRecordExceedsSizeLimit(): void
     {
+        $persistenceManagerMock        = $this->createMock(PersistenceManagerInterface::class);
+        $this->persistenceManagerMock  = $persistenceManagerMock;
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexerStub = self::createStub(IndexerInterface::class);
         $indexerStub
             ->method('indexRecord')
@@ -538,12 +574,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $queueItem = $this->arrangeSingleQueueItem($indexerStub);
 
-        $this->queueItemRepositoryMock
+        $queueItemRepositoryMock
             ->expects(self::once())
             ->method('remove')
             ->with($queueItem);
 
-        $this->persistenceManagerMock
+        $persistenceManagerMock
             ->expects(self::once())
             ->method('persistAll');
 
@@ -571,6 +607,11 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function indexItemsRemovesQueueItemWhenRecordExceedsSizeLimitWithoutLoggerSet(): void
     {
+        $persistenceManagerMock        = $this->createMock(PersistenceManagerInterface::class);
+        $this->persistenceManagerMock  = $persistenceManagerMock;
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexerStub = self::createStub(IndexerInterface::class);
         $indexerStub
             ->method('indexRecord')
@@ -578,12 +619,12 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $queueItem = $this->arrangeSingleQueueItem($indexerStub);
 
-        $this->queueItemRepositoryMock
+        $queueItemRepositoryMock
             ->expects(self::once())
             ->method('remove')
             ->with($queueItem);
 
-        $this->persistenceManagerMock
+        $persistenceManagerMock
             ->expects(self::once())
             ->method('persistAll');
 
@@ -598,6 +639,9 @@ final class IndexQueueWorkerCommandTest extends TestCase
     #[Test]
     public function indexItemsRethrowsBadRequestExceptionForOtherReasons(): void
     {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
         $indexerStub = self::createStub(IndexerInterface::class);
         $indexerStub
             ->method('indexRecord')
@@ -605,7 +649,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $this->arrangeSingleQueueItem($indexerStub);
 
-        $this->queueItemRepositoryMock
+        $queueItemRepositoryMock
             ->expects(self::never())
             ->method('remove');
 

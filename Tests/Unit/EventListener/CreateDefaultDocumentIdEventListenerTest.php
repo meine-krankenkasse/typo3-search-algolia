@@ -42,7 +42,7 @@ class CreateDefaultDocumentIdEventListenerTest extends TestCase
     public function invokesSetsDocumentIdInExpectedFormat(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'pages',
             42,
         );
@@ -62,7 +62,7 @@ class CreateDefaultDocumentIdEventListenerTest extends TestCase
     public function invokesWithContentTable(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'tt_content',
             123,
         );
@@ -83,7 +83,7 @@ class CreateDefaultDocumentIdEventListenerTest extends TestCase
     public function invokesWithFileMetadataTable(): void
     {
         $event = new CreateUniqueDocumentIdEvent(
-            $this->createMock(SearchEngineInterface::class),
+            self::createStub(SearchEngineInterface::class),
             'sys_file_metadata',
             7,
         );

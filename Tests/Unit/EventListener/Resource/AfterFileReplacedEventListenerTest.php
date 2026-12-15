@@ -47,7 +47,7 @@ final class AfterFileReplacedEventListenerTest extends TestCase
     #[Test]
     public function invokeDispatchesUpdateEventWhenMetadataUidIsValid(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);
@@ -80,7 +80,7 @@ final class AfterFileReplacedEventListenerTest extends TestCase
     #[Test]
     public function invokeDoesNotDispatchEventWhenMetadataUidIsFalse(): void
     {
-        $fileMock = $this->createMock(FileInterface::class);
+        $fileMock = self::createStub(FileInterface::class);
 
         /** @var MockObject&FileHandler $fileHandlerMock */
         $fileHandlerMock = $this->createMock(FileHandler::class);

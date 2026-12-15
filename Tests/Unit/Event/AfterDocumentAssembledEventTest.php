@@ -38,9 +38,9 @@ class AfterDocumentAssembledEventTest extends TestCase
     #[Test]
     public function gettersReturnConstructorValues(): void
     {
-        $documentMock        = $this->createMock(Document::class);
-        $indexerMock         = $this->createMock(IndexerInterface::class);
-        $indexingServiceMock = $this->createMock(IndexingService::class);
+        $documentMock        = self::createStub(Document::class);
+        $indexerMock         = self::createStub(IndexerInterface::class);
+        $indexingServiceMock = self::createStub(IndexingService::class);
         $record              = ['uid' => 1, 'title' => 'Test'];
 
         $event = new AfterDocumentAssembledEvent(
