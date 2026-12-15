@@ -27,7 +27,6 @@ use function array_keys;
 use function array_merge;
 use function array_unique;
 use function array_values;
-use function in_array;
 
 /**
  * Event listener for handling record deletion operations in the search indexing system.
@@ -139,7 +138,7 @@ class RecordDeleteEventListener
                 ->findDependentUids(
                     $table,
                     $recordUid,
-                    [$table, ContentIndexer::TABLE, ...$this->getAdditionalTables()],
+                    [$table, ContentIndexer::TABLE, ...IndexerRegistry::getAdditionalTableNames()],
                 );
         } else {
             $languageUid    = (int) ($pageRecord['sys_language_uid'] ?? 0);
@@ -355,29 +354,6 @@ class RecordDeleteEventListener
     }
 
     /**
-     * Returns the tables of the registered indexers that are not pages, content
-     * elements or file metadata. The records of these tables are stored on pages.
-     *
-     * @return string[] The names of the tables
-     */
-    private function getAdditionalTables(): array
-    {
-        $tables = [];
-
-        foreach (IndexerRegistry::getRegisteredIndexers() as $indexerConfiguration) {
-            $tableName = $indexerConfiguration['tableName'];
-
-            if (in_array($tableName, ['pages', ContentIndexer::TABLE, 'sys_file_metadata'], true)) {
-                continue;
-            }
-
-            $tables[$tableName] = $tableName;
-        }
-
-        return array_values($tables);
-    }
-
-    /**
      * Finds the records that DataHandler deletes together with a page tree and that
      * are not content elements, grouped by table.
      *
@@ -394,7 +370,7 @@ class RecordDeleteEventListener
             'pages' => $this->recordRepository->findTranslationUids('pages', $pageIds),
         ];
 
-        foreach ($this->getAdditionalTables() as $tableName) {
+        foreach (IndexerRegistry::getAdditionalTableNames() as $tableName) {
             $records[$tableName] = $this->recordRepository->findUidsByPids($tableName, $pageIds);
         }
 
@@ -416,7 +392,7 @@ class RecordDeleteEventListener
     ): array {
         $records = [];
 
-        foreach ($this->getAdditionalTables() as $tableName) {
+        foreach (IndexerRegistry::getAdditionalTableNames() as $tableName) {
             $records[$tableName] = $this->recordRepository
                 ->findUidsByPidAndLanguage(
                     $tableName,
