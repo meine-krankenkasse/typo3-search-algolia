@@ -180,8 +180,12 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 4. Updates the last execution time in the queue status service
      * 5. Displays a success message upon completion
      *
-     * The method handles error cases gracefully, particularly for records that
-     * exceed size limits in the search engine.
+     * A record that the search engine rejects as too big is logged and removed
+     * from the queue without being indexed. A record that is closed to anonymous
+     * visitors or that is deleted, hidden or expired has its document removed
+     * and is not indexed. An item whose handling failed for an environment
+     * reason, such as a failed database query or a failed removal request,
+     * stays in the queue and is handled again by the next run.
      *
      * @param int $documentsToIndex The maximum number of documents to process in this batch
      *
@@ -248,7 +252,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 }
 
                 // The record still exceeds the search engine's size limit
-                // (for file records, even after content truncation; other
+                // (for file records even after content truncation, other
                 // record types have no truncation step and may simply be
                 // inherently oversized). Log it, then fall through to the
                 // same removal as a successful run, instead of leaving it

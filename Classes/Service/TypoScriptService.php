@@ -96,7 +96,7 @@ final readonly class TypoScriptService implements TypoScriptServiceInterface
      * configuration manager found no request, so there is no global request
      * to preserve.
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> The TypoScript configuration of the first website
      */
     private function getTypoScriptWithoutRequest(): array
     {
