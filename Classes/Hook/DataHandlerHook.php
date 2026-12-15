@@ -68,7 +68,7 @@ class DataHandlerHook
      * Tracks record movements during DataHandler operations.
      *
      * This property stores information about record movements, mapping target PIDs
-     * to source PIDs for specific tables. It's used to keep track of where records
+     * to source PIDs by table. It's used to keep track of where records
      * were moved from, which is essential for properly updating the search index
      * when records change location.
      *
@@ -611,10 +611,8 @@ class DataHandlerHook
     ): void {
         $this->movedRecords[$table][$uid] = true;
 
-        if (($table === 'pages') || ($table === 'tt_content')) {
-            // Track the movement of record <TARGET PID> = <SOURCE PID>
-            $this->recordMovements[$table][$destPid] = (int) $moveRec['pid'];
-        }
+        // Track the movement of record <TARGET PID> = <SOURCE PID>
+        $this->recordMovements[$table][$destPid] = (int) $moveRec['pid'];
     }
 
     /**

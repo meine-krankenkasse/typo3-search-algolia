@@ -521,6 +521,31 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * A record of any other table is announced with the parent it came from as
+     * well, so that the services of its former site are asked about the document.
+     */
+    #[Test]
+    public function aMovedRecordOfAnotherTableIsAnnouncedWithItsFormerParent(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('sys_file_reference')
+            ->insert('sys_file_reference', ['uid' => 51, 'pid' => 2, 'sys_language_uid' => 0]);
+
+        $spy = $this->registerEventSpy(DataHandlerRecordMoveEvent::class);
+
+        $this->runDataHandler([], ['sys_file_reference' => [51 => ['move' => 3]]]);
+
+        self::assertCount(1, $spy->events);
+
+        $event = $spy->events[0];
+
+        self::assertInstanceOf(DataHandlerRecordMoveEvent::class, $event);
+        self::assertSame('sys_file_reference', $event->getTable());
+        self::assertSame(3, $event->getTargetPid());
+        self::assertSame(2, $event->getPreviousPid(), 'The parent the record came from');
+    }
+
+    /**
      * A move of a record that cannot be read afterwards is not announced, so no
      * target that DataHandler never stored reaches the listeners.
      */
