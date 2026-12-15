@@ -546,6 +546,33 @@ final class DataHandlerHookTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Records of one table that are moved to the same target in one command, from
+     * different parents, are announced each with the parent it came from.
+     */
+    #[Test]
+    public function recordsMovedToTheSameTargetAreAnnouncedWithTheirOwnFormerParents(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('sys_file_reference');
+
+        $connection->insert('sys_file_reference', ['uid' => 51, 'pid' => 2, 'sys_language_uid' => 0]);
+        $connection->insert('sys_file_reference', ['uid' => 52, 'pid' => 6, 'sys_language_uid' => 0]);
+
+        $spy = $this->registerEventSpy(DataHandlerRecordMoveEvent::class);
+
+        $this->runDataHandler([], ['sys_file_reference' => [51 => ['move' => 3], 52 => ['move' => 3]]]);
+
+        $previousPids = [];
+
+        foreach ($spy->events as $event) {
+            self::assertInstanceOf(DataHandlerRecordMoveEvent::class, $event);
+
+            $previousPids[$event->getRecordUid()] = $event->getPreviousPid();
+        }
+
+        self::assertSame([51 => 2, 52 => 6], $previousPids);
+    }
+
+    /**
      * A move of a record that cannot be read afterwards is not announced, so no
      * target that DataHandler never stored reaches the listeners.
      */
