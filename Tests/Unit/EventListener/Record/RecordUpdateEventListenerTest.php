@@ -187,9 +187,9 @@ final class RecordUpdateEventListenerTest extends TestCase
 
     /**
      * Provides the saves of an existing record with the fields they name and whether the save
-     * can change the verdict of an indexer. The rows pair every field that decides the verdict
-     * with the fields that decide nothing, such as a title or a sorting, and with a save that
-     * names no field.
+     * can change the verdict of an indexer. The rows cover the fields that decide the verdict
+     * of a page, a file metadata record and a content element, the fields that decide nothing,
+     * such as a title, a sorting or a header, and a save that names no field.
      *
      * @return Generator<string, array{string, array<string, int|string>, bool}>
      */
