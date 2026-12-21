@@ -323,8 +323,24 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([], $this->subject->resolve(self::PAGE, [self::EXCLUDED]));
     }
 
+    /**
+     * Returns the UID of the parent a listener skips and the UIDs that are still taken.
+     *
+     * @return iterable<string, array{int, list<int>}>
+     */
+    public static function skippedParentProvider(): iterable
+    {
+        yield 'first parent of the page' => [10, [10, 20, 21]];
+
+        yield 'later parent of the page' => [20, [10, 11, 12, 20]];
+    }
+
+    /**
+     * @param list<int> $expectedUids
+     */
     #[Test]
-    public function resolveKeepsTheChildrenOfAParentThatAListenerSkips(): void
+    #[DataProvider('skippedParentProvider')]
+    public function resolveDoesNotFollowAParentThatAListenerSkips(int $skippedUid, array $expectedUids): void
     {
         $this->insertElements([
             10 => ['CType' => 'test_accordion'],
@@ -335,8 +351,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         ]);
 
         $subject = $this->createSubject(
-            static function (BeforeInlineChildrenFollowedEvent $event): void {
-                if ($event->getElement()['uid'] === 10) {
+            static function (BeforeInlineChildrenFollowedEvent $event) use ($skippedUid): void {
+                if ($event->getElement()['uid'] === $skippedUid) {
                     $event->skipChildren();
                 }
             }
@@ -344,7 +360,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 
         $uids = array_column($subject->resolve(self::PAGE, [self::EXCLUDED]), 'uid');
 
-        self::assertSame([10, 20, 21], $uids);
+        self::assertSame($expectedUids, $uids);
     }
 
     #[Test]

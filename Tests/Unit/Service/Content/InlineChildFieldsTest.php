@@ -131,6 +131,22 @@ final class InlineChildFieldsTest extends TestCase
     }
 
     #[Test]
+    public function ofTypeKeepsTheRelationWhenTheTypeOverridesAnotherSetting(): void
+    {
+        $this->setTca(
+            ['children' => $this->inlineColumn('parent_uid')],
+            [
+                'accordion' => [
+                    'showitem'         => 'children',
+                    'columnsOverrides' => ['children' => ['config' => ['maxitems' => 5]]],
+                ],
+            ],
+        );
+
+        self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
+    }
+
+    #[Test]
     public function ofTypeSkipsAColumnWithAForeignTableField(): void
     {
         $this->setTca(
