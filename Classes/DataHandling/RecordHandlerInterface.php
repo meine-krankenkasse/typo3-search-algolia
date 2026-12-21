@@ -120,7 +120,7 @@ interface RecordHandlerInterface
 
     /**
      * Removes several records of one table from the indexing queue and from the
-     * search index of every indexing service of the page tree of the given root page.
+     * search index of every available indexing service of the page tree of the given root page.
      *
      * The indexing services are resolved once for all records.
      *

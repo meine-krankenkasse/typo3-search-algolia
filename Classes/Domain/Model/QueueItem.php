@@ -223,13 +223,9 @@ class QueueItem extends AbstractEntity
     /**
      * Sets the processing priority of the queue item.
      *
-     * This setter method allows specifying the priority value that determines
-     * the order in which queue items are processed. Higher values indicate
-     * higher priority and will cause this item to be processed earlier in the
-     * queue. This is useful for ensuring that important content is indexed
-     * before less important content.
+     * The queue is not ordered by this value.
      *
-     * @param int $priority The priority value (higher values = higher priority)
+     * @param int $priority The priority value
      *
      * @return QueueItem The current instance for method chaining
      */
