@@ -1,3 +1,19 @@
+# 1.9.0
+
+## FEATURE
+
+- WEB-1697: The content of a page record includes the inline child content elements of the elements the page renders, also from columns excluded with `excludeColPos`, as long as anonymous visitors may see them. `PageContentElementResolverInterface` returns these elements.
+
+## FIX
+
+- WEB-1697: Leave unpublished workspace drafts out of the content of page records.
+
+Queue the pages again after the update, so that the records in the index are built anew.
+
+## Contributors
+
+- Rico Sonntag
+
 # 1.8.1
 
 ## FIX

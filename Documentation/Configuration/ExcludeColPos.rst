@@ -31,7 +31,9 @@ from the index.
     :default: not set
 
     The ``colPos`` values whose content elements are left out of the
-    ``content`` attribute of page records. Whitespace around the entries is
+    ``content`` attribute of page records, except for
+    :ref:`inline children <configuration-exclude-colpos-inline-children>`.
+    Whitespace around the entries is
     ignored. An entry that is not a plain whole number is ignored as well,
     for example letters, decimals, numbers with leading zeros or a plus
     sign. A typo can therefore never be read as ``colPos`` 0. Because such
@@ -48,6 +50,8 @@ How the option behaves
 *   Only the listed columns are excluded. A column that is not listed, for
     example a storage column added later or the child columns of a disabled
     container element, stays indexed.
+*   Workspace drafts are never part of the ``content`` attribute, whatever
+    their column and whether or not the option is set.
 *   If the option is not set, nothing is excluded and every ``colPos`` is
     indexed. Do not assign an empty value in your own TypoScript, leave the
     option out instead.
@@ -58,6 +62,32 @@ How the option behaves
     affected. It keeps indexing all content elements regardless of
     ``colPos``. If you also run an indexing service of that type, content in
     the excluded columns stays searchable through it.
+
+..  _configuration-exclude-colpos-inline-children:
+
+Inline child elements
+=====================
+
+Some content element types hold their entries as content elements of their
+own, connected by an inline (IRRE) field, for example the entries of an
+accordion. Such children are often stored in a column that the page templates
+do not render on its own. An inline child of a content element that is taken
+for the page is therefore indexed whatever its column, so listing that column
+does not remove text the page shows.
+
+*   The parent is taken if it is visible and either stands in a column that is
+    not listed or is such an inline child itself.
+*   The child in a listed column has to be on the same page, visible and open
+    to anonymous visitors. A child restricted to a frontend user group is not
+    indexed.
+*   The children of a parent that is hidden, deleted or outside its
+    publication window are left out if they stand in a listed column.
+*   :confval:`indexing-service-content-element-types` applies to the type of
+    each element on its own, so the type of a child has to be selected.
+*   The inline fields are read from the TCA of the parent type. They need
+    ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with
+    ``foreign_table_field`` or ``foreign_match_fields`` and MM relations are not
+    followed.
 
 ..  _configuration-exclude-colpos-where:
 

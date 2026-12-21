@@ -39,7 +39,10 @@ different page trees into different indexes.
     its restriction on to its subpages. Such records are indexed like
     public records. Keep restricted pages with their subpages, and
     restricted content elements and news records, out of the pages
-    selected in the indexing services.
+    selected in the indexing services. The one exception are
+    :ref:`inline children <configuration-exclude-colpos-inline-children>`
+    in excluded columns, which are only indexed if anonymous visitors may
+    see them.
 
 ..  warning::
     The hidden state of a page is not applied to news records on it. A

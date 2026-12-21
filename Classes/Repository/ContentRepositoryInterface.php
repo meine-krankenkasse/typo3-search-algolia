@@ -33,6 +33,7 @@ interface ContentRepositoryInterface
 
     /**
      * Retrieves all content elements from a specific page with optional filtering.
+     * Only live records are returned, no workspace drafts.
      *
      * @param int      $pageId              The UID of the page containing the content elements
      * @param string[] $columns             Array of column names to retrieve from each record
