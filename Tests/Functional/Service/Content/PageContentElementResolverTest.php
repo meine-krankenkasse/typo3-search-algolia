@@ -195,6 +195,16 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 
         yield 'field offered through a palette' => [[10 => ['CType' => 'test_cards'], 11 => $columnChild], [10, 11]];
 
+        yield 'two parent types with different foreign fields' => [
+            [
+                10 => $accordion,
+                11 => $child,
+                20 => ['CType' => 'test_cards'],
+                21 => ['colPos' => self::EXCLUDED, 'tx_test_column_parent' => 20],
+            ],
+            [10, 11, 20, 21],
+        ];
+
         yield 'foreign field shared with a second type' => [
             [10 => ['CType' => 'test_columns'], 11 => $columnChild],
             [10, 11],
