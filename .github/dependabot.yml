@@ -10,3 +10,10 @@ updates:
       schedule:
           interval: "daily"
       versioning-strategy: increase-if-necessary
+      ignore:
+          # The next majors of both packages need a newer PHP than the extension
+          # supports. Remove the rule once PHP 8.3 is dropped.
+          - dependency-name: "phpunit/phpunit"
+            update-types: ["version-update:semver-major"]
+          - dependency-name: "symfony/var-exporter"
+            update-types: ["version-update:semver-major"]
