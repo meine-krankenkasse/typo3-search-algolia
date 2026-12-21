@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Unit\Service\Content;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\InlineChildFields;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +30,9 @@ use function array_merge;
 #[CoversClass(InlineChildFields::class)]
 final class InlineChildFieldsTest extends TestCase
 {
+    /**
+     * The reader under test.
+     */
     private InlineChildFields $subject;
 
     /**
@@ -67,9 +71,9 @@ final class InlineChildFieldsTest extends TestCase
     /**
      * Sets the TCA of the content element table.
      *
-     * @param array<string, array<string, mixed>> $columns
-     * @param array<string, array<string, mixed>> $types
-     * @param array<string, array<string, mixed>> $palettes
+     * @param array<string, array<string, mixed>> $columns  The columns by name
+     * @param array<string, array<string, mixed>> $types    The content element types by CType
+     * @param array<string, array<string, mixed>> $palettes The palettes by name
      */
     private function setTca(array $columns, array $types, array $palettes = []): void
     {
@@ -107,6 +111,53 @@ final class InlineChildFieldsTest extends TestCase
         );
 
         self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
+    }
+
+    /**
+     * Returns columns that are no usable relation to a parent content element.
+     *
+     * @return iterable<string, array{array{config: array<string, string>}}>
+     */
+    public static function unusableColumnProvider(): iterable
+    {
+        $relation = ['type' => 'inline', 'foreign_table' => 'tt_content', 'foreign_field' => 'other_uid'];
+
+        yield 'no inline field' => [['config' => ['type' => 'input']]];
+        yield 'other table' => [['config' => ['foreign_table' => 'tx_test_item'] + $relation]];
+        yield 'table field' => [['config' => ['foreign_table_field' => 'parent_table'] + $relation]];
+        yield 'match fields' => [['config' => ['foreign_match_fields' => 'role'] + $relation]];
+        yield 'empty foreign field' => [['config' => ['foreign_field' => ''] + $relation]];
+    }
+
+    /**
+     * A column that is left out does not end the reading of the columns after it.
+     *
+     * @param array{config: array<string, string>} $unusable The column in front of the valid one
+     */
+    #[Test]
+    #[DataProvider('unusableColumnProvider')]
+    public function ofTypeReadsOnAfterAColumnItLeavesOut(array $unusable): void
+    {
+        $this->setTca(
+            ['items' => $unusable, 'children' => $this->inlineColumn('parent_uid')],
+            ['accordion' => ['showitem' => 'items, children']],
+        );
+
+        self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
+    }
+
+    /**
+     * A foreign field that two columns of a type share is named once.
+     */
+    #[Test]
+    public function ofTypeNamesASharedForeignFieldOnce(): void
+    {
+        $this->setTca(
+            ['left' => $this->inlineColumn('parent_uid'), 'right' => $this->inlineColumn('parent_uid')],
+            ['columns' => ['showitem' => 'left, right']],
+        );
+
+        self::assertSame(['parent_uid'], $this->subject->ofType('columns'));
     }
 
     /**

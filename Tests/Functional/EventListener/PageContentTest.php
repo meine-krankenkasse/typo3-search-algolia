@@ -94,14 +94,7 @@ final class PageContentTest extends AbstractFunctionalTestCase
 
         yield 'excluded child of a taken parent with the field' => [[10 => $accordion, 11 => $child], '', $both];
 
-        $unavailable = [
-            'hidden'                => ['hidden' => 1],
-            'deleted'               => ['deleted' => 1],
-            'past its end time'     => ['endtime' => self::LONG_AGO],
-            'before its start time' => ['starttime' => self::FAR_FUTURE],
-        ];
-
-        foreach ($unavailable as $label => $state) {
+        foreach (self::UNAVAILABLE as $label => $state) {
             yield 'excluded child, parent ' . $label => [[10 => $accordion + $state, 11 => $child], '', null];
 
             yield 'excluded child ' . $label . ', parent taken' => [
@@ -172,10 +165,18 @@ final class PageContentTest extends AbstractFunctionalTestCase
             null,
         ];
 
+        $partialChild = ['colPos' => self::EXCLUDED, 'tx_test_partial_parent' => 10];
+
+        yield 'foreign field named by the type only, open parent' => [
+            [10 => ['CType' => 'test_partial'], 11 => $partialChild],
+            '',
+            $both,
+        ];
+
         yield 'foreign field named by the type only, parent with a user group' => [
             [
                 10 => ['CType' => 'test_partial', 'fe_group' => '1'],
-                11 => ['colPos' => self::EXCLUDED, 'tx_test_partial_parent' => 10],
+                11 => $partialChild,
             ],
             '',
             null,
@@ -215,6 +216,12 @@ final class PageContentTest extends AbstractFunctionalTestCase
             [10 => $accordion, 11 => $child],
             'test_plain',
             'Element 11',
+        ];
+
+        yield 'two CTypes selected, a third one left out' => [
+            [10 => $accordion, 11 => $child, 20 => ['CType' => 'test_cards']],
+            'test_accordion,test_plain',
+            $both,
         ];
 
         yield 'string column as foreign field' => [
@@ -260,9 +267,12 @@ final class PageContentTest extends AbstractFunctionalTestCase
 
     /**
      * The content of the page record holds the text of those elements taken for the
-     * page whose type is selected.
+     * page whose type is selected and that an anonymous visitor can see. A mapped
+     * field that the table does not have adds nothing.
      *
-     * @param array<int, array<string, int|string>> $rows
+     * @param array<int, array<string, int|string>> $rows          The column values of the elements by UID
+     * @param string                                $selectedTypes The selected content element types, all if empty
+     * @param string|null                           $expected      The content of the page record
      */
     #[Test]
     #[DataProvider('pageProvider')]
@@ -272,7 +282,7 @@ final class PageContentTest extends AbstractFunctionalTestCase
 
         $typoScriptService = self::createStub(TypoScriptServiceInterface::class);
         $typoScriptService->method('getFieldMappingByType')
-            ->willReturn(['header' => 'title', 'bodytext' => 'content']);
+            ->willReturn(['header' => 'title', 'tx_test_no_column' => 'other', 'bodytext' => 'content']);
         $typoScriptService->method('getExcludedColPos')
             ->willReturn([self::EXCLUDED]);
 
@@ -299,6 +309,7 @@ final class PageContentTest extends AbstractFunctionalTestCase
                 $this->get(ExtensionConfiguration::class),
             ),
         );
+
         $listener(new AfterDocumentAssembledEvent($document, $indexer, $indexingService, $record));
 
         self::assertSame($expected, $document->getFields()['content'] ?? null);
