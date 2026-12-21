@@ -192,6 +192,22 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that enqueueForRemoval() queues a record whose end time has passed, which the
+     * worker cannot read any more.
+     */
+    #[Test]
+    public function enqueueForRemovalQueuesAnExpiredRecord(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->insert('tt_content', ['uid' => 73, 'pid' => 2, 'header' => 'Expired', 'endtime' => 1000]);
+
+        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+
+        self::assertSame(1, $indexer->enqueueForRemoval([73]));
+    }
+
+    /**
      * Tests that enqueueForRemoval() queues a record for the indexing service of the
      * indexer, so that the same record of another service is queued on its own.
      */

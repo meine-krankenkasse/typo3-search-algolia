@@ -997,6 +997,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
             ->expects(self::once())
             ->method('dequeueMultiple')
             ->with([4, 5]);
+        // The worker could not resolve the search engine either, so a queue item would stay
+        $brokenIndexer
+            ->expects(self::never())
+            ->method('enqueueForRemoval');
 
         $workingEngine = self::createStub(SearchEngine::class);
         $workingEngine->method('getIndexName')->willReturn('test_index');

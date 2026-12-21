@@ -387,6 +387,25 @@ final class IndexQueueWorkerCommandTest extends TestCase
     }
 
     /**
+     * Tests that the queue item of a missing record stays when the worker has no record
+     * handler that could remove its document.
+     */
+    #[Test]
+    public function aMissingRecordStaysQueuedWithoutARecordHandler(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())->method('indexRecord');
+
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $this->arrangeSingleQueueItem($indexer, false);
+        $this->runCommand();
+    }
+
+    /**
      * Tests that the queue item of a missing record stays, and the failure is logged, when
      * the search engine did not take the removal, so that the next run tries again.
      */

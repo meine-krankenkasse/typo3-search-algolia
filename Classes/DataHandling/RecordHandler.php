@@ -792,6 +792,8 @@ readonly class RecordHandler implements RecordHandlerInterface
      *
      * A search engine that fails is logged as an error and does not abort the
      * action of the editor. The records are dequeued before the engine is asked.
+     * Where the engine does not take a removal, the records that the worker cannot
+     * read are queued again, so that the worker repeats it.
      *
      * @param IndexingService  $indexingService The indexing service configuration to use
      * @param IndexerInterface $indexerInstance The indexer instance for the records' type

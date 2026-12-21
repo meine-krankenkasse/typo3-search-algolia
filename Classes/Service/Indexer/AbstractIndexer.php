@@ -18,6 +18,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
@@ -34,7 +35,6 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_chunk;
-use function array_diff;
 use function array_filter;
 use function array_flip;
 use function array_map;
@@ -43,7 +43,6 @@ use function array_slice;
 use function array_unique;
 use function array_values;
 use function count;
-use function intval;
 use function time;
 
 /**
@@ -359,9 +358,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * Adds records to the indexing queue whose documents have to leave the index.
      *
      * Only records that the queue worker cannot read are queued, which are the deleted,
-     * hidden and expired ones, and the worker removes their documents. A record that can be
-     * read is left out, because the worker would index it again. A record that is already
-     * in the queue stays as it is.
+     * hidden, not started yet, expired and missing ones, and the worker removes their
+     * documents. A record that can be read is left out, because the worker would index
+     * it again. A record that is already in the queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed
      *
@@ -388,48 +387,12 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 'changed'     => time(),
                 'priority'    => $this->getPriority(),
             ],
-            $this->findUnreadableRecordUids($recordUids),
+            (new RecordRepository($this->connectionPool))
+                ->findUnreadableUids($this->getTable(), $recordUids),
         );
 
         return $this->queueItemRepository
             ->bulkInsert($queueItemRecords);
-    }
-
-    /**
-     * Returns those of the given records that the queue worker cannot read, which are the
-     * records that are deleted, hidden or expired or that do not exist. The query uses the
-     * restrictions of the worker.
-     *
-     * @param int[] $recordUids The UIDs of the records
-     *
-     * @return int[] The UIDs of the records that cannot be read
-     *
-     * @throws Exception If a database error occurs
-     */
-    private function findUnreadableRecordUids(array $recordUids): array
-    {
-        $readableUids = [];
-
-        foreach (array_chunk($recordUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
-            $queryBuilder = $this->connectionPool
-                ->getQueryBuilderForTable($this->getTable());
-
-            $rows = $queryBuilder
-                ->select('uid')
-                ->from($this->getTable())
-                ->where(
-                    $queryBuilder->expr()->in(
-                        'uid',
-                        $block,
-                    ),
-                )
-                ->executeQuery()
-                ->fetchFirstColumn();
-
-            array_push($readableUids, ...array_map(intval(...), $rows));
-        }
-
-        return array_values(array_diff($recordUids, $readableUids));
     }
 
     /**

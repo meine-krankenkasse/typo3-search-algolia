@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Repository;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use Override;
 use TYPO3\CMS\Core\Database\Connection;
@@ -23,6 +24,7 @@ use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_chunk;
+use function array_diff;
 use function array_map;
 use function array_push;
 use function array_shift;
@@ -64,6 +66,44 @@ readonly class RecordRepository implements RecordRepositoryInterface
     public function __construct(
         private ConnectionPool $connectionPool,
     ) {
+    }
+
+    /**
+     * Returns those of the given records that the queue worker cannot read, which are the
+     * records that are deleted, hidden, not started yet or expired or that do not exist. The
+     * query uses the restrictions of the worker.
+     *
+     * @param string $tableName  The database table name of the records
+     * @param int[]  $recordUids The UIDs of the records
+     *
+     * @return int[] The UIDs of the records that cannot be read
+     *
+     * @throws Exception If a database error occurs
+     */
+    public function findUnreadableUids(string $tableName, array $recordUids): array
+    {
+        $readableUids = [];
+
+        foreach (array_chunk($recordUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+            $queryBuilder = $this->connectionPool
+                ->getQueryBuilderForTable($tableName);
+
+            $rows = $queryBuilder
+                ->select('uid')
+                ->from($tableName)
+                ->where(
+                    $queryBuilder->expr()->in(
+                        'uid',
+                        $block,
+                    ),
+                )
+                ->executeQuery()
+                ->fetchFirstColumn();
+
+            array_push($readableUids, ...array_map(intval(...), $rows));
+        }
+
+        return array_values(array_diff($recordUids, $readableUids));
     }
 
     /**

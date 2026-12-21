@@ -49,6 +49,33 @@ final class RecordRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that findUnreadableUids() returns the records that are deleted, hidden, not
+     * started yet, expired or missing, and none of those that can be read.
+     */
+    #[Test]
+    public function findUnreadableUidsReturnsTheRecordsThatCannotBeRead(): void
+    {
+        $columns = [
+            70 => ['deleted' => 1],
+            71 => ['hidden' => 1],
+            72 => ['starttime' => 4102444800],
+            73 => ['endtime' => 1000],
+            74 => ['endtime' => 4102444800],
+        ];
+
+        foreach ($columns as $uid => $values) {
+            $this->getConnectionPool()
+                ->getConnectionForTable('tt_content')
+                ->insert('tt_content', ['uid' => $uid, 'pid' => 2, 'header' => 'Content ' . $uid, ...$values]);
+        }
+
+        self::assertSame(
+            [70, 71, 72, 73, 999],
+            $this->subject->findUnreadableUids('tt_content', [1, 70, 71, 72, 73, 74, 999]),
+        );
+    }
+
+    /**
      * Tests that findPid() returns the page ID (pid) for an existing
      * page record in the database.
      */
