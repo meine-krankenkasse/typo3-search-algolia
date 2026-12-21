@@ -22,7 +22,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Task\ExecuteSchedulableCommandTask;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Scheduler\Task\ExecuteSchedulableCommandAdditionalFieldProvider;
 
-defined('TYPO3') || exit('Access denied.');
+if (!defined('TYPO3')) {
+    exit('Access denied.');
+}
 
 call_user_func(static function (): void {
     // Add TypoScript automatically (to use it in backend modules)

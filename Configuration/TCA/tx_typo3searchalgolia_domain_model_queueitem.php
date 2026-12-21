@@ -9,7 +9,9 @@
 
 declare(strict_types=1);
 
-defined('TYPO3') || exit('Access denied.');
+if (!defined('TYPO3')) {
+    exit('Access denied.');
+}
 
 return [
     'ctrl' => [
