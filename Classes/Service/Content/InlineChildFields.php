@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Content;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_key_exists;
+use function array_push;
 use function array_replace_recursive;
 use function array_unique;
 use function array_values;
@@ -27,7 +28,7 @@ use function is_string;
  * @license Netresearch https://www.netresearch.de
  * @link    https://www.netresearch.de
  */
-class InlineChildFields
+final class InlineChildFields
 {
     /**
      * The fields by content element type, kept for the lifetime of the process.
@@ -54,7 +55,7 @@ class InlineChildFields
      *
      * @param string $contentType The CType of the parent
      *
-     * @return list<string>
+     * @return list<string> The names of the foreign fields
      */
     private function readFromTca(string $contentType): array
     {
@@ -77,6 +78,8 @@ class InlineChildFields
                 continue;
             }
 
+            // With one of these two settings a relation is bound to more than the UID in the
+            // foreign field, so that UID alone does not name the parent
             if (array_key_exists('foreign_table_field', $config)) {
                 continue;
             }
@@ -104,7 +107,7 @@ class InlineChildFields
      *
      * @param string $showitem The showitem list of a type
      *
-     * @return list<string>
+     * @return list<string> The names of the columns
      */
     private function columnsOfShowitem(string $showitem): array
     {
@@ -115,8 +118,12 @@ class InlineChildFields
 
             if ($parts[0] === '--palette--') {
                 $paletteShowitem = $GLOBALS['TCA']['tt_content']['palettes'][$parts[2] ?? '']['showitem'] ?? '';
-                $columns         = [...$columns, ...$this->columnsOfShowitem($paletteShowitem)];
-            } elseif (($parts[0] !== '--div--') && ($parts[0] !== '--linebreak--')) {
+
+                array_push($columns, ...$this->columnsOfShowitem($paletteShowitem));
+            } elseif (
+                ($parts[0] !== '--div--')
+                && ($parts[0] !== '--linebreak--')
+            ) {
                 $columns[] = $parts[0];
             }
         }
