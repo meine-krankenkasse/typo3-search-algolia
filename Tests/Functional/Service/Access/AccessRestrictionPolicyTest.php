@@ -427,20 +427,42 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that a chain that is too long to judge closes only the elements that belong to a
-     * parent by the table they name.
+     * Tests that a chain that is too long to judge closes its elements, and that a chain
+     * whose last element at the depth limit names a table without a relation stays open.
      */
     #[Test]
-    public function findClosedRecordUidsClosesNoElementOfAnotherTableAtTheEndOfALongChain(): void
+    public function findClosedRecordUidsReadsTheParentTableAtTheDepthLimit(): void
     {
         $this->addTypedRelations();
 
-        // The elements 100 and 101 are each other's parent, 102 names a table without them
+        // The elements 100 and 101 are each other's parent, so their chain never ends
         $this->insertTypedContent(100, 101, 'tt_content');
         $this->insertTypedContent(101, 100, 'tt_content');
-        $this->insertTypedContent(102, 100, 'tx_demo_plain');
 
-        self::assertSame([100, 101], $this->subject->findClosedRecordUids('tt_content', [100, 101, 102], []));
+        // The policy reads the element 220 as the last one it follows from 200
+        foreach (range(200, 219) as $uid) {
+            $this->insertTypedContent($uid, $uid + 1, 'tt_content');
+        }
+
+        $this->insertTypedContent(220, 200, 'tx_demo_plain');
+
+        self::assertSame([100, 101], $this->subject->findClosedRecordUids('tt_content', [100, 101, 200], []));
+    }
+
+    /**
+     * Tests that a relation without a field for the parent table still closes its elements
+     * when another relation shares its foreign field and names the table.
+     */
+    #[Test]
+    public function findClosedRecordUidsKeepsRelationsApartThatShareTheirForeignField(): void
+    {
+        $this->addTypedRelations();
+
+        $GLOBALS['TCA']['tx_demo_news']['columns']['tx_demo_typed']['config']['foreign_field'] = 'tx_demo_news_ref';
+
+        $this->insertContent(64, '', 0, 0, 2);
+
+        self::assertSame([64], $this->subject->findClosedRecordUids('tt_content', [64], []));
     }
 
     /**
