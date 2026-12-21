@@ -5,8 +5,19 @@
 
 version: 2
 updates:
-  - package-ecosystem: "composer"
-    directory: "/"
-    schedule:
-      interval: "daily"
-    versioning-strategy: increase-if-necessary
+    - package-ecosystem: "composer"
+      directory: "/"
+      schedule:
+          interval: "daily"
+      versioning-strategy: increase-if-necessary
+      ignore:
+          # The next majors of both packages need a newer PHP than the oldest version
+          # the extension supports, and PHPUnit 13 also fails the tests on its
+          # deprecations. The rule names versions, because an update type needs a
+          # current version and there is no committed composer.lock to take it from.
+          # It holds back security updates to these majors too. Remove an entry
+          # once its package installs and passes on every supported PHP version.
+          - dependency-name: "phpunit/phpunit"
+            versions: [">=13"]
+          - dependency-name: "symfony/var-exporter"
+            versions: [">=8"]
