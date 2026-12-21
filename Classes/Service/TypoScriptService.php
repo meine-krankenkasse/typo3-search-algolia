@@ -144,6 +144,7 @@ final readonly class TypoScriptService implements TypoScriptServiceInterface
 
     /**
      * Returns the colPos values whose content elements are excluded from indexing.
+     * The page indexer still takes inline children from these columns.
      *
      * The values are read from the comma-separated TypoScript option
      * "module.tx_typo3searchalgolia.indexer.<indexerType>.excludeColPos". Entries are
