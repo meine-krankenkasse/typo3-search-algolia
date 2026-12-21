@@ -84,7 +84,7 @@ Limits
 ------
 
 *   The extension does not know the containers of other extensions. For an element inside a hidden or restricted container that is itself taken and open, the inline children are added unless a listener of ``BeforeInlineChildrenFollowedEvent`` skips them.
-*   A translated parent is judged by its own visibility only, not by that of the record it translates.
+*   A translated element, parent or child, is judged by its own visibility and user group only, not by those of the record it translates.
 *   A hidden or deleted inline parent, or one outside its publication window, ends the chain. Neither its user group nor one of an element above it is looked at.
 
 ..  _indexers-page-fields:

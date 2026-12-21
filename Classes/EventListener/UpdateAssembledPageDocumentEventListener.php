@@ -247,26 +247,12 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
     }
 
     /**
-     * Aggregates and processes the content from all content elements on a page.
-     *
-     * This helper method retrieves all content elements on the specified page,
-     * extracts their content, and combines it into a single text string for
-     * full-text indexing. The process involves:
-     *
-     * 1. Retrieving content elements from the database using the ContentRepository
-     * 2. Filtering elements by content element type (indexing service) and leaving out the
-     *    colPos values excluded via TypoScript
-     * 3. Extracting content from specific fields of each content element based on TypoScript configuration
-     * 4. Cleaning and normalizing the content using ContentExtractor
-     * 5. Combining all content into a single string with proper spacing between elements
-     *
-     * This aggregated content is essential for comprehensive full-text search,
-     * allowing users to find pages based on the text of the content elements taken
-     * for them, not just the page's own metadata.
+     * Builds the content text of a page from the elements the resolver takes for it,
+     * limited to the content element types of the indexing service if it selects any.
      *
      * @param int $pageId The ID of the page to extract content from
      *
-     * @return string|null The combined and processed content from all content elements, or null if empty
+     * @return string|null The sanitized text of these elements, or null if empty
      *
      * @throws Exception If a database error occurs during content retrieval
      */
