@@ -77,11 +77,14 @@ does not remove text the page shows.
 
 *   The parent is taken if it is visible and either stands in a column that is
     not listed or is such an inline child itself.
-*   The child in a listed column has to be on the same page, visible and open
-    to anonymous visitors. A child restricted to a frontend user group is not
-    indexed.
-*   The children of a parent that is hidden, deleted or outside its
-    publication window are left out if they stand in a listed column.
+*   The child in a listed column has to be on the same page and visible.
+*   Child and parent have to be open to anonymous visitors. A child restricted
+    to a frontend user group is not added, and the children of a restricted
+    parent are not added either. The text of such a parent itself is indexed
+    as before.
+*   The children of a parent that is restricted, hidden, deleted or outside its
+    publication window are left out if they stand in a listed column, unless
+    another taken element holds them.
 *   :confval:`indexing-service-content-element-types` applies to the type of
     each element on its own, so the type of a child has to be selected.
 *   The inline fields are read from the TCA of the parent type. They need

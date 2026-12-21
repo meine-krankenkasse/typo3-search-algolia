@@ -22,8 +22,9 @@ relevant search results.
 - Support for excluding specific content from search
 
 The text of a page record includes the inline child elements of the content elements the page shows, such as the
-entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`, provided anonymous
-visitors may see them. Workspace drafts are never part of it. See the
+entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`. Such a child is added
+if anonymous visitors may see both the child and its parent and if the content element type of the child is selected in
+the indexing service. Workspace drafts are never part of the text. See the
 [manual](Documentation/Configuration/ExcludeColPos.rst) for the rules.
 
 ## Requirements
