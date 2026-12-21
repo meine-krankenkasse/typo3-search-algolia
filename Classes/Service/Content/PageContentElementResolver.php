@@ -136,8 +136,9 @@ final readonly class PageContentElementResolver implements PageContentElementRes
 
     /**
      * Returns the rows that are open to anonymous visitors together with a chain
-     * of inline parents up to an element without one. One open chain is enough.
-     * A ring of inline relations has no such element and is not open by itself.
+     * of visible inline parents up to an element without one. One open chain is
+     * enough. A parent that is not visible ends a chain, its user group and those
+     * above it are not looked at. A ring of inline relations has no such element and is not open by itself.
      *
      * @param list<array<string, int|float|string|null>> $rows     The content elements of the page
      * @param array<int, list<int>>                      $children The open children by the key of the parent

@@ -80,12 +80,12 @@ element that is taken for the page is therefore indexed whatever its column.
     not listed or is such an inline child itself.
 *   The child in a listed column has to be visible and on the same page, and
     the inline field of the parent type has to hold the UID of the parent.
-*   A child in a listed column, its parent and the inline parents above that
-    one have to be open to anonymous visitors, which means that they are not
-    restricted to a frontend user group. "Hide at login" counts as open. Where
-    an element has several inline parents, one chain of open parents up to an
-    element without an inline parent is enough. A ring of inline relations has
-    no such element. The access setting of an element in a column that is not
+*   A child in a listed column, its parent and the visible inline parents above
+    that one have to be open to anonymous visitors, which means that they are
+    not restricted to a frontend user group. "Hide at login" counts as open.
+    Where an element has several inline parents, one chain of open parents up
+    to an element without a visible inline parent is enough. A ring of inline
+    relations has no such element. The access setting of an element in a column that is not
     listed does not decide whether its own text is indexed.
 *   The children of a parent that is restricted, hidden, deleted or outside its
     publication window are left out if they stand in a listed column, unless
@@ -151,6 +151,9 @@ Limits
     unless a listener of ``BeforeInlineChildrenFollowedEvent`` skips them.
 *   A translated parent is judged by its own visibility only, not by that of
     the record it translates.
+*   A hidden or deleted inline parent, or one outside its publication window,
+    ends the chain. Neither its user group nor one of an element above it is
+    looked at.
 
 ..  _configuration-exclude-colpos-where:
 

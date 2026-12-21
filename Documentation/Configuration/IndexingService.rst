@@ -43,10 +43,11 @@ different page trees into different indexes.
     attribute of page records. There, an
     :ref:`inline child <configuration-exclude-colpos-inline-children>` in an
     excluded column is only added through a parent if the child, that parent
-    and the inline parents above it are not restricted against anonymous
-    visitors by their own user group field. The extension does not evaluate
-    restrictions of the page or of a container element around them there
-    either.
+    and the visible inline parents above it are not restricted against
+    anonymous visitors by their own user group field. Where there are several
+    inline parents, one open chain is enough. A hidden, deleted or timed parent
+    ends a chain. The extension does not evaluate restrictions of the page or
+    of a container element around them there either.
 
 ..  warning::
     The hidden state of a page is not applied to news records on it. A

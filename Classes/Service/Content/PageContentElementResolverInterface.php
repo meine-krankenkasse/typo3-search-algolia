@@ -25,8 +25,10 @@ interface PageContentElementResolverInterface
     /**
      * Returns the visible live content elements of a page outside the excluded
      * columns and, in any column, their inline children, where the child, its
-     * parent and a chain of inline parents above it are open to anonymous visitors.
-     * Without excluded columns all visible live elements are returned. A listener of BeforeInlineChildrenFollowedEvent can stop the
+     * parent and a chain of visible inline parents above it are open to anonymous
+     * visitors. One open chain is enough, and a parent that is not visible ends a
+     * chain. Without excluded columns all visible live elements are returned.
+     * A listener of BeforeInlineChildrenFollowedEvent can stop the
      * inline relations of a parent from being followed. This does not affect
      * children in columns that are not excluded or held by another followed parent.
      *
