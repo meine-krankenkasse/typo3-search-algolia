@@ -33,6 +33,9 @@ final class ContentRepositoryTest extends AbstractFunctionalTestCase
 {
     private ContentRepository $subject;
 
+    /**
+     * Imports the content elements and creates the repository under test.
+     */
     #[Override]
     protected function setUp(): void
     {

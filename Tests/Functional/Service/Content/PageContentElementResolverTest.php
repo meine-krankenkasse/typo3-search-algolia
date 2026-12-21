@@ -50,6 +50,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
      */
     private PageContentElementResolverInterface $subject;
 
+    /**
+     * Adds the content element types and fetches the resolver from the container.
+     */
     #[Override]
     protected function setUp(): void
     {

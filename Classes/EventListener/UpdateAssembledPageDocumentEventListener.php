@@ -39,7 +39,8 @@ use function in_array;
  * - Site domain (for identifying which site the page belongs to)
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
- * - Page content (optionally, by aggregating content from the content elements taken for the page)
+ * - Page content (optionally, by aggregating content from the content elements
+ *   taken for the page)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the

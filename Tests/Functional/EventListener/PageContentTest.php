@@ -54,6 +54,9 @@ final class PageContentTest extends AbstractFunctionalTestCase
 {
     use AddsContentElementTypesTrait;
 
+    /**
+     * Adds the content element types with inline children.
+     */
     #[Override]
     protected function setUp(): void
     {

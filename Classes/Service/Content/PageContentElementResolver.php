@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Content;
 
+use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use Override;
@@ -46,6 +47,16 @@ final readonly class PageContentElementResolver implements PageContentElementRes
     ) {
     }
 
+    /**
+     * Returns the elements taken for a page, as the interface describes them.
+     *
+     * @param int   $pageId        The UID of the page
+     * @param int[] $excludeColPos The colPos values whose elements are only taken as inline children
+     *
+     * @return list<array<string, int|float|string|null>> The full rows of all content element types
+     *
+     * @throws Exception If a database error occurs during the query
+     */
     #[Override]
     public function resolve(int $pageId, array $excludeColPos): array
     {
@@ -138,7 +149,8 @@ final readonly class PageContentElementResolver implements PageContentElementRes
      * Returns the rows that are open to anonymous visitors together with a chain
      * of visible inline parents up to an element without one. One open chain is
      * enough. A parent that is not visible ends a chain, its user group and those
-     * above it are not looked at. A ring of inline relations has no such element and is not open by itself.
+     * above it are not looked at. A ring of inline relations has no such element
+     * and is not open by itself.
      *
      * @param list<array<string, int|float|string|null>> $rows     The content elements of the page
      * @param array<int, list<int>>                      $children The open children by the key of the parent
