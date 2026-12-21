@@ -20,8 +20,8 @@ use function array_values;
 use function is_string;
 
 /**
- * Reads from the TCA which columns of a content element type hold inline
- * child content elements.
+ * Reads from the TCA, for the content element type of a parent, which columns of
+ * an inline child content element hold the UID of that parent.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de

@@ -23,9 +23,9 @@ use Doctrine\DBAL\Exception;
 interface PageContentElementResolverInterface
 {
     /**
-     * Returns the live content elements of a page that are rendered: those outside
-     * the excluded columns and, in any column, their inline children, where child and
-     * parent are open to anonymous visitors. Without excluded columns all elements
+     * Returns the visible live content elements of a page outside the excluded
+     * columns and, in any column, their inline children, where child and parent are
+     * open to anonymous visitors. Without excluded columns all visible live elements
      * are returned.
      *
      * @param int   $pageId        The UID of the page

@@ -71,17 +71,16 @@ Inline child elements
 Some content element types hold their entries as content elements of their
 own, connected by an inline (IRRE) field, for example the entries of an
 accordion. Such children are often stored in a column that the page templates
-do not render on its own. An inline child of a content element that is taken
-for the page is therefore indexed whatever its column, so listing that column
-does not remove text the page shows.
+do not render on its own. Within the rules below, an inline child of a content
+element that is taken for the page is therefore indexed whatever its column.
 
 *   The parent is taken if it is visible and either stands in a column that is
     not listed or is such an inline child itself.
 *   The child in a listed column has to be on the same page and visible.
-*   Child and parent have to be open to anonymous visitors. A child restricted
-    to a frontend user group is not added, and the children of a restricted
-    parent are not added either. The text of such a parent itself is indexed
-    as before.
+*   A child in a listed column and its parent have to be open to anonymous
+    visitors. Such a child is not added if it is restricted to a frontend user
+    group or if its parent is. The text of a restricted parent itself is
+    indexed as before.
 *   The children of a parent that is restricted, hidden, deleted or outside its
     publication window are left out if they stand in a listed column, unless
     another taken element holds them.
