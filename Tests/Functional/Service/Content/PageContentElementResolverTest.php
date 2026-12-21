@@ -225,6 +225,16 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11, 20],
         ];
 
+        yield 'excluded child, open chain over several excluded elements' => [
+            [
+                10 => $openChild,
+                11 => $child,
+                20 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 30],
+                30 => $accordion,
+            ],
+            [10, 11, 20, 30],
+        ];
+
         yield 'excluded child, one of two elements above the parent is open' => [
             [
                 10 => $openChild + ['tx_test_column_parent' => 30],
