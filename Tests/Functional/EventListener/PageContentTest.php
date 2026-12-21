@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\EventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocumentEventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
@@ -42,6 +44,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 #[CoversClass(UpdateAssembledPageDocumentEventListener::class)]
 #[UsesClass(AbstractIndexer::class)]
 #[UsesClass(AfterDocumentAssembledEvent::class)]
+#[UsesClass(BeforeInlineChildrenFollowedEvent::class)]
 #[UsesClass(ContentExtractor::class)]
 #[UsesClass(ContentRepository::class)]
 #[UsesClass(Document::class)]
@@ -245,6 +248,7 @@ final class PageContentTest extends AbstractFunctionalTestCase
             new PageContentElementResolver(
                 new ContentRepository($this->getConnectionPool()),
                 new InlineChildFields(),
+                $this->get(EventDispatcherInterface::class),
             ),
             $typoScriptService,
         );

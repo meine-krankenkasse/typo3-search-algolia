@@ -91,6 +91,47 @@ element that is taken for the page is therefore indexed whatever its column.
     ``foreign_table_field`` or ``foreign_match_fields`` and MM relations are not
     followed.
 
+..  _configuration-exclude-colpos-inline-children-event:
+
+Keeping inline children out
+---------------------------
+
+A site can hide a content element by means the rules above do not know, for
+example through a field of its own. Before the inline children of an element
+are added, the event
+``MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent``
+is dispatched. A listener reads the element with ``getElement()``, all visible
+live elements of the page with ``getPageElements()`` and the excluded columns
+with ``getExcludedColPos()``, and calls ``skipChildren()`` to keep the children
+out. The text of the element itself is not affected, and neither are children
+that stand in a column that is not listed. A child that another parent holds is
+still added through that parent. The event is not dispatched while
+``excludeColPos`` is not set.
+
+..  code-block:: php
+    :caption: EXT:my_site_package/Classes/EventListener/KeepInlineChildrenOut.php
+
+    use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
+
+    final class KeepInlineChildrenOut
+    {
+        public function __invoke(BeforeInlineChildrenFollowedEvent $event): void
+        {
+            if ((int) ($event->getElement()['tx_mysitepackage_members_only'] ?? 0) === 1) {
+                $event->skipChildren();
+            }
+        }
+    }
+
+..  code-block:: yaml
+    :caption: EXT:my_site_package/Configuration/Services.yaml
+
+    services:
+        Vendor\MySitePackage\EventListener\KeepInlineChildrenOut:
+            tags:
+                -   name: event.listener
+                    identifier: 'my-site-package/keep-inline-children-out'
+
 ..  _configuration-exclude-colpos-where:
 
 Where to set the option

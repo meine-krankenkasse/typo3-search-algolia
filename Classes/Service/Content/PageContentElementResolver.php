@@ -11,8 +11,10 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Content;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use Override;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 use function array_intersect_key;
 use function array_pop;
@@ -35,10 +37,12 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
      *
      * @param ContentRepositoryInterface $contentRepository The source of the content elements of a page
      * @param InlineChildFields          $inlineChildFields The inline child fields of the content element types
+     * @param EventDispatcherInterface   $eventDispatcher   The dispatcher that lets a site keep children out
      */
     public function __construct(
         private ContentRepositoryInterface $contentRepository,
         private InlineChildFields $inlineChildFields,
+        private EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -73,7 +77,20 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
                 continue;
             }
 
-            foreach ($this->inlineChildFields->ofType((string) $parent['CType']) as $field) {
+            $fields = $this->inlineChildFields->ofType((string) $parent['CType']);
+
+            if ($fields === []) {
+                continue;
+            }
+
+            $event = new BeforeInlineChildrenFollowedEvent($parent, $rows, $excludeColPos);
+            $this->eventDispatcher->dispatch($event);
+
+            if (!$event->followsChildren()) {
+                continue;
+            }
+
+            foreach ($fields as $field) {
                 $childrenByField[$field] ??= $this->indexOpenRowsByParent($rows, $field);
 
                 foreach ($childrenByField[$field][(int) $parent['uid']] ?? [] as $index) {

@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Content;
 
+use Closure;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\InlineChildFields;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolver;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
@@ -21,6 +24,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 use function array_column;
 use function array_is_list;
@@ -34,6 +38,8 @@ use function sort;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(PageContentElementResolver::class)]
+#[UsesClass(BeforeInlineChildrenFollowedEvent::class)]
+#[UsesClass(ContentRepository::class)]
 #[UsesClass(InlineChildFields::class)]
 final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 {
@@ -315,5 +321,121 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     public function resolveReturnsNothingForAPageWithoutElements(): void
     {
         self::assertSame([], $this->subject->resolve(self::PAGE, [self::EXCLUDED]));
+    }
+
+    #[Test]
+    public function resolveKeepsTheChildrenOfAParentThatAListenerSkips(): void
+    {
+        $this->insertElements([
+            10 => ['CType' => 'test_accordion'],
+            11 => ['CType' => 'test_accordion', 'colPos' => self::EXCLUDED, 'tx_test_parent' => 10],
+            12 => ['colPos' => self::EXCLUDED, 'tx_test_parent' => 11],
+            20 => ['CType' => 'test_accordion'],
+            21 => ['colPos' => self::EXCLUDED, 'tx_test_parent' => 20],
+        ]);
+
+        $subject = $this->createSubject(
+            static function (BeforeInlineChildrenFollowedEvent $event): void {
+                if ($event->getElement()['uid'] === 10) {
+                    $event->skipChildren();
+                }
+            }
+        );
+
+        $uids = array_column($subject->resolve(self::PAGE, [self::EXCLUDED]), 'uid');
+
+        self::assertSame([10, 20, 21], $uids);
+    }
+
+    #[Test]
+    public function resolveHandsTheParentThePageRowsAndTheExcludedColumnsToListeners(): void
+    {
+        $this->insertElements([
+            10 => ['CType' => 'test_accordion', 'bodytext' => 'Question'],
+            11 => ['colPos' => self::EXCLUDED, 'tx_test_parent' => 10, 'fe_group' => '1'],
+        ]);
+
+        $events  = [];
+        $subject = $this->createSubject(
+            static function (BeforeInlineChildrenFollowedEvent $event) use (&$events): void {
+                $events[] = $event;
+            }
+        );
+
+        $subject->resolve(self::PAGE, [self::EXCLUDED]);
+
+        self::assertCount(1, $events);
+        self::assertSame(10, $events[0]->getElement()['uid']);
+        self::assertSame('Question', $events[0]->getElement()['bodytext']);
+        self::assertSame([10, 11], array_column($events[0]->getPageElements(), 'uid'));
+        self::assertSame([self::EXCLUDED], $events[0]->getExcludedColPos());
+    }
+
+    /**
+     * Returns content element rows and excluded columns for which no parent is
+     * about to be followed.
+     *
+     * @return iterable<string, array{array<int, array<string, int|string>>, list<int>}>
+     */
+    public static function noFollowedParentProvider(): iterable
+    {
+        $child = ['colPos' => self::EXCLUDED, 'tx_test_parent' => 10];
+
+        yield 'parent with a user group' => [
+            [10 => ['CType' => 'test_accordion', 'fe_group' => '1'], 11 => $child],
+            [self::EXCLUDED],
+        ];
+
+        yield 'parent type without inline fields' => [[10 => [], 11 => $child], [self::EXCLUDED]];
+
+        yield 'no excluded columns' => [[10 => ['CType' => 'test_accordion'], 11 => $child], []];
+    }
+
+    /**
+     * @param array<int, array<string, int|string>> $rows
+     * @param list<int>                             $excludeColPos
+     */
+    #[Test]
+    #[DataProvider('noFollowedParentProvider')]
+    public function resolveDispatchesNoEventWithoutAParentToFollow(array $rows, array $excludeColPos): void
+    {
+        $this->insertElements($rows);
+
+        $events  = [];
+        $subject = $this->createSubject(
+            static function (BeforeInlineChildrenFollowedEvent $event) use (&$events): void {
+                $events[] = $event;
+            }
+        );
+
+        $subject->resolve(self::PAGE, $excludeColPos);
+
+        self::assertSame([], $events);
+    }
+
+    /**
+     * Returns a resolver whose events go to the given listener.
+     *
+     * @param Closure(BeforeInlineChildrenFollowedEvent): void $listener
+     *
+     * @return PageContentElementResolver
+     */
+    private function createSubject(Closure $listener): PageContentElementResolver
+    {
+        $dispatcher = self::createStub(EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')
+            ->willReturnCallback(
+                static function (BeforeInlineChildrenFollowedEvent $event) use ($listener): object {
+                    $listener($event);
+
+                    return $event;
+                }
+            );
+
+        return new PageContentElementResolver(
+            new ContentRepository($this->getConnectionPool()),
+            new InlineChildFields(),
+            $dispatcher,
+        );
     }
 }
