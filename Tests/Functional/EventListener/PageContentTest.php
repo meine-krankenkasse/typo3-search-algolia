@@ -232,13 +232,14 @@ final class PageContentTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * The content of the page record holds the text of the elements taken for the page.
+     * The content of the page record holds the text of those elements taken for the
+     * page whose type is selected.
      *
      * @param array<int, array<string, int|string>> $rows
      */
     #[Test]
     #[DataProvider('pageProvider')]
-    public function invokeIndexesTheTextThePageRenders(array $rows, string $selectedTypes, ?string $expected): void
+    public function invokeIndexesTheTextOfTheTakenElements(array $rows, string $selectedTypes, ?string $expected): void
     {
         $this->insertElements($rows);
 

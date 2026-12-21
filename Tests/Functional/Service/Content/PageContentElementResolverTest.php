@@ -323,7 +323,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
      */
     #[Test]
     #[DataProvider('elementProvider')]
-    public function resolveTakesTheElementsThePageRenders(array $rows, array $expectedUids): void
+    public function resolveTakesTheExpectedElements(array $rows, array $expectedUids): void
     {
         $this->insertElements($rows);
 
