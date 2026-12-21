@@ -87,6 +87,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
      *                                                                         anonymous visitors, none if omitted
      * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records
+     *                                                                         and of records that cannot be read
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -185,7 +186,10 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * visitors or that is deleted, hidden or expired has its document removed
      * and is not indexed. An item whose handling failed for an environment
      * reason, such as a failed database query or a failed removal request,
-     * stays in the queue and is handled again by the next run.
+     * stays in the queue and is handled again by the next run. A queue item whose record
+     * cannot be read completes a removal that the search engine did not take earlier: the
+     * document of the deleted, hidden, expired or missing record is removed, and the item
+     * goes once that succeeded.
      *
      * @param int $documentsToIndex The maximum number of documents to process in this batch
      *
