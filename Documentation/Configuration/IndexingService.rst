@@ -40,10 +40,12 @@ different page trees into different indexes.
     public records. Keep restricted pages with their subpages, and
     restricted content elements and news records, out of the pages
     selected in the indexing services. The one exception is the ``content``
-    attribute of page records, where
-    :ref:`inline children <configuration-exclude-colpos-inline-children>`
-    in excluded columns are only added if anonymous visitors may see them
-    and their parent.
+    attribute of page records. There, an
+    :ref:`inline child <configuration-exclude-colpos-inline-children>` in an
+    excluded column is only added through a parent if neither of the two is
+    restricted against anonymous visitors by its own user group field. The
+    extension does not evaluate restrictions of the page or of a container
+    element around them there either.
 
 ..  warning::
     The hidden state of a page is not applied to news records on it. A

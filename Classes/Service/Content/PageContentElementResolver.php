@@ -37,7 +37,7 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
      *
      * @param ContentRepositoryInterface $contentRepository The source of the content elements of a page
      * @param InlineChildFields          $inlineChildFields The inline child fields of the content element types
-     * @param EventDispatcherInterface   $eventDispatcher   The dispatcher that lets a site keep children out
+     * @param EventDispatcherInterface   $eventDispatcher   The dispatcher that lets a site stop a parent from being followed
      */
     public function __construct(
         private ContentRepositoryInterface $contentRepository,

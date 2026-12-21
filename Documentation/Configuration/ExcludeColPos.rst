@@ -93,23 +93,25 @@ element that is taken for the page is therefore indexed whatever its column.
 
 ..  _configuration-exclude-colpos-inline-children-event:
 
-Keeping inline children out
----------------------------
+Not following an element
+------------------------
 
 A site can hide a content element by means the rules above do not know, for
-example through a field of its own. Before the inline children of an element
-are added, the event
+example through a field of its own. Before the inline relations of an element
+are followed, the event
 ``MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent``
 is dispatched. A listener reads the element with ``getElement()``, all visible
 live elements of the page with ``getPageElements()`` and the excluded columns
-with ``getExcludedColPos()``, and calls ``skipChildren()`` to keep the children
-out. The text of the element itself is not affected, and neither are children
-that stand in a column that is not listed. A child that another parent holds is
-still added through that parent. The event is not dispatched while
-``excludeColPos`` is not set.
+with ``getExcludedColPos()``, and calls ``skipChildren()`` so that the inline
+relations of this element are not followed. This does not affect the text of the
+element itself, children in a column that is not listed or children that another
+followed element holds. The event is not dispatched while ``excludeColPos`` is
+not set.
 
 ..  code-block:: php
     :caption: EXT:my_site_package/Classes/EventListener/KeepInlineChildrenOut.php
+
+    namespace Vendor\MySitePackage\EventListener;
 
     use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
 
@@ -131,6 +133,7 @@ still added through that parent. The event is not dispatched while
             tags:
                 -   name: event.listener
                     identifier: 'my-site-package/keep-inline-children-out'
+                    event: MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent
 
 ..  _configuration-exclude-colpos-where:
 

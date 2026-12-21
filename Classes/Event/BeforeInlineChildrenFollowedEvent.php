@@ -12,9 +12,11 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
 
 /**
- * Dispatched before the inline children of a content element are added to the
- * content of a page. A listener can keep them out, for example when something
- * the element TCA does not describe hides the element from visitors.
+ * Dispatched before the resolver follows the inline relations of a content
+ * element. A listener can stop it from doing so for this element, for example
+ * when a setting the resolver does not evaluate hides the element from visitors.
+ * Children in columns that are not excluded, and children that another followed
+ * element holds, are not affected.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de
@@ -23,7 +25,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
 final class BeforeInlineChildrenFollowedEvent
 {
     /**
-     * Whether the children of the element are added.
+     * Whether the inline relations of the element are followed.
      */
     private bool $followsChildren = true;
 
@@ -72,7 +74,9 @@ final class BeforeInlineChildrenFollowedEvent
     }
 
     /**
-     * Keeps the inline children of the element out. The element itself is not affected.
+     * Stops the resolver from following the inline relations of the element. The
+     * element itself, children in columns that are not excluded and children that
+     * another followed element holds are not affected.
      */
     public function skipChildren(): void
     {
@@ -80,7 +84,7 @@ final class BeforeInlineChildrenFollowedEvent
     }
 
     /**
-     * Returns whether the inline children of the element are added.
+     * Returns whether the inline relations of the element are followed.
      *
      * @return bool
      */
