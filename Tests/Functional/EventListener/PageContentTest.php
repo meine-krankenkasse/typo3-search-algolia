@@ -84,6 +84,12 @@ final class PageContentTest extends AbstractFunctionalTestCase
 
         yield 'open, no parent' => [[10 => []], '', 'Element 10'];
 
+        yield 'text after a mapped field without a column' => [
+            [10 => ['bodytext' => 'Text 10']],
+            '',
+            'Element 10 Text 10',
+        ];
+
         yield 'excluded, no parent' => [[10 => ['colPos' => self::EXCLUDED]], '', null];
 
         yield 'open, parent field set, parent hidden' => [

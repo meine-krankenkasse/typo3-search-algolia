@@ -105,7 +105,8 @@ trait AddsContentElementTypesTrait
             $GLOBALS['TCA']['tt_content']['types'][$type] = ['showitem' => $showitem];
         }
 
-        // The column is an inline relation, the type only names the column of the children
+        // The column is an inline relation, but only the type names the column of the children.
+        // The override of the header is no relation and comes first, so the reading has to go on.
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_partial_children'] = [
             'config' => ['type' => 'inline', 'foreign_table' => 'tt_content'],
         ];
