@@ -61,6 +61,7 @@ trait AddsContentElementTypesTrait
         $this->addColumn('tx_test_column_parent', 'INT DEFAULT 0 NOT NULL');
         $this->addColumn('tx_test_text_parent', "VARCHAR(255) DEFAULT '' NOT NULL");
 
+        // The foreign field of tx_test_ghost_children names no database column
         foreach (
             [
                 'tx_test_column_children' => 'tx_test_column_parent',

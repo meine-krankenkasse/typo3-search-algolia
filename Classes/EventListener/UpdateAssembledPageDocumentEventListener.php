@@ -39,7 +39,7 @@ use function in_array;
  * - Site domain (for identifying which site the page belongs to)
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
- * - Page content (optionally, by aggregating content from the content elements the page renders)
+ * - Page content (optionally, by aggregating content from the content elements taken for the page)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the
@@ -74,7 +74,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * This constructor injects the services needed for enhancing page documents:
      * - The SiteFinder service for retrieving site information and generating URLs
-     * - The content element resolver for the elements a page renders
+     * - The content element resolver for the elements taken for a page
      * - The TypoScriptService for retrieving configuration values
      *
      * These services work together to provide the necessary information for
@@ -82,7 +82,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * making search results more useful and comprehensive.
      *
      * @param SiteFinder                          $siteFinder             The TYPO3 site finder service
-     * @param PageContentElementResolverInterface $contentElementResolver The resolver of the elements a page renders
+     * @param PageContentElementResolverInterface $contentElementResolver The resolver of the elements taken for a page
      * @param TypoScriptServiceInterface          $typoScriptService      The service for accessing TypoScript configuration
      */
     public function __construct(
@@ -107,7 +107,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *    - Last changed timestamp (for sorting and filtering by modification date)
      *    - Page URL (for linking to the page in search results)
      * 6. If the indexing service is configured to include content elements,
-     *    adds the aggregated content from the content elements the page renders
+     *    adds the aggregated content from the content elements taken for the page
      *
      * These enhancements make page search results more useful by providing both
      * the necessary metadata for display and filtering, as well as the actual
@@ -245,9 +245,9 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
     }
 
     /**
-     * Aggregates and processes the content of the elements a page renders.
+     * Aggregates and processes the content of the elements taken for a page.
      *
-     * This helper method asks the resolver for the elements the page renders,
+     * This helper method asks the resolver for the elements taken for the page,
      * extracts their content, and combines it into a single text string for
      * full-text indexing. The process involves:
      *
@@ -259,8 +259,8 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * 5. Combining all content into a single string with proper spacing between elements
      *
      * This aggregated content is essential for comprehensive full-text search,
-     * allowing users to find pages based on the text within any content element
-     * on the page, not just the page's own metadata.
+     * allowing users to find pages based on the text within their content elements,
+     * not just the page's own metadata.
      *
      * @param int $pageId The ID of the page to extract content from
      *

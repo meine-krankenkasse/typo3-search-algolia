@@ -163,7 +163,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 
         yield 'excluded child with a user group' => [[10 => $accordion, 11 => $child + ['fe_group' => '1']], [10]];
 
-        yield 'excluded child shown at any login' => [[10 => $accordion, 11 => $child + ['fe_group' => '-2']], [10]];
+        yield 'excluded child with show at any login' => [[10 => $accordion, 11 => $child + ['fe_group' => '-2']], [10]];
 
         yield 'excluded child hidden at any login' => [
             [10 => $accordion, 11 => $child + ['fe_group' => '-1']],
@@ -192,6 +192,62 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
                 20 => $accordion + ['fe_group' => '1'],
             ],
             [20],
+        ];
+
+        $openChild = $accordion + ['tx_test_parent' => 20];
+
+        yield 'excluded child, open parent below an element with a user group' => [
+            [10 => $openChild, 11 => $child, 20 => $accordion + ['fe_group' => '1']],
+            [10, 20],
+        ];
+
+        yield 'excluded child, open parent below an excluded element with a user group' => [
+            [
+                10 => $openChild,
+                11 => $child,
+                20 => $accordion + ['colPos' => self::EXCLUDED, 'fe_group' => '1'],
+            ],
+            [10],
+        ];
+
+        yield 'excluded child, user group at the top of a longer chain' => [
+            [
+                10 => $openChild,
+                11 => $child,
+                20 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 30],
+                30 => $accordion + ['fe_group' => '1'],
+            ],
+            [10, 30],
+        ];
+
+        yield 'excluded child, open parent below an open element' => [
+            [10 => $openChild, 11 => $child, 20 => $accordion],
+            [10, 11, 20],
+        ];
+
+        yield 'excluded child, open chain over several excluded elements' => [
+            [
+                10 => $openChild,
+                11 => $child,
+                20 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 30],
+                30 => $accordion,
+            ],
+            [10, 11, 20, 30],
+        ];
+
+        yield 'excluded child, one of two elements above the parent is open' => [
+            [
+                10 => $openChild + ['tx_test_column_parent' => 30],
+                11 => $child,
+                20 => $accordion + ['fe_group' => '1'],
+                30 => ['CType' => 'test_cards'],
+            ],
+            [10, 11, 20, 30],
+        ];
+
+        yield 'excluded child, parent below a hidden element' => [
+            [10 => $openChild, 11 => $child, 20 => $accordion + ['hidden' => 1]],
+            [10, 11],
         ];
 
         yield 'excluded child, parent hidden at any login' => [
@@ -241,9 +297,10 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11],
         ];
 
+        // A ring of inline relations has no top element, so no chain above its elements is open
         yield "taken parent that is its own child's child" => [
             [10 => $accordion + ['tx_test_parent' => 11], 11 => $accordion + $child],
-            [10, 11],
+            [10],
         ];
 
         yield "excluded rows that are each other's parent" => [
@@ -256,6 +313,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * The rows of the page decide which elements are taken for it.
+     *
      * @param array<int, array<string, int|string>> $rows
      * @param list<int>                             $expectedUids
      */
@@ -268,6 +327,18 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame($expectedUids, $this->resolveUids());
     }
 
+    /**
+     * The public alias of the container hands the resolver to code that fetches it.
+     */
+    #[Test]
+    public function theContainerOffersTheResolverAsAPublicService(): void
+    {
+        self::assertTrue($this->getContainer()->has(PageContentElementResolverInterface::class));
+    }
+
+    /**
+     * Without excluded columns every visible live element is returned, whatever its user group.
+     */
     #[Test]
     public function resolveReturnsEveryLiveRowWithoutExcludedColumns(): void
     {
@@ -281,6 +352,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 11], $this->resolveUids([]));
     }
 
+    /**
+     * A child keeps its place in the query result and is not moved behind its parent.
+     */
     #[Test]
     public function resolveKeepsTheOrderOfTheQuery(): void
     {
@@ -294,6 +368,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 20], array_column($rows, 'uid'));
     }
 
+    /**
+     * Callers get every column of a row.
+     */
     #[Test]
     public function resolveReturnsTheFullRows(): void
     {
@@ -304,6 +381,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame('Question', $rows[0]['bodytext']);
     }
 
+    /**
+     * Without a user group column in the TCA no child is restricted.
+     */
     #[Test]
     public function resolveDoesNotFilterChildrenWithoutAUserGroupColumnInTca(): void
     {
@@ -317,6 +397,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 11], $this->resolveUids());
     }
 
+    /**
+     * A page without content elements yields an empty list.
+     */
     #[Test]
     public function resolveReturnsNothingForAPageWithoutElements(): void
     {
@@ -336,6 +419,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * A listener keeps the children of one parent out, those of other parents stay.
+     *
      * @param list<int> $expectedUids
      */
     #[Test]
@@ -363,6 +448,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame($expectedUids, $uids);
     }
 
+    /**
+     * A listener gets what it needs to judge the parent, restricted rows included.
+     */
     #[Test]
     public function resolveHandsTheParentThePageRowsAndTheExcludedColumnsToListeners(): void
     {
@@ -408,6 +496,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * No event is dispatched for a parent without an open chain, for a type without
+     * inline fields or without excluded columns.
+     *
      * @param array<int, array<string, int|string>> $rows
      * @param list<int>                             $excludeColPos
      */

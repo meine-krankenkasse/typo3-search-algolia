@@ -23,14 +23,14 @@ use function in_array;
 use function is_numeric;
 
 /**
- * Resolves the content elements a page renders, following inline relations
+ * Resolves the content elements taken for a page, following inline relations
  * from the elements of the included columns to their children.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de
  * @link    https://www.netresearch.de
  */
-readonly class PageContentElementResolver implements PageContentElementResolverInterface
+final readonly class PageContentElementResolver implements PageContentElementResolverInterface
 {
     /**
      * Initializes the resolver.
@@ -56,53 +56,128 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
             return $rows;
         }
 
-        $taken   = [];
-        $pending = [];
+        $children  = $this->indexOpenChildren($rows);
+        $openChain = $this->findOpenChains($rows, $children);
+        $taken     = [];
+        $pending   = [];
 
         foreach ($rows as $index => $row) {
             if (!in_array((int) $row['colPos'], $excludeColPos, true)) {
                 $taken[$index] = true;
-                $pending[]     = $row;
+                $pending[]     = $index;
             }
         }
 
-        $childrenByField = [];
-
         // Only taken rows are followed, so rows that are merely each other's parent stay out
         while ($pending !== []) {
-            $parent = array_pop($pending);
+            $index = array_pop($pending);
 
-            // A visitor who may not see the parent does not see its children either
-            if (!$this->isOpenToAnonymousVisitors($parent)) {
+            // A parent without an open chain of inline parents keeps its children back
+            if (!isset($openChain[$index])) {
                 continue;
             }
 
-            $fields = $this->inlineChildFields->ofType((string) $parent['CType']);
-
-            if ($fields === []) {
+            // A type without inline fields has nothing to follow
+            if (!isset($children[$index])) {
                 continue;
             }
 
-            $event = new BeforeInlineChildrenFollowedEvent($parent, $rows, $excludeColPos);
+            $event = new BeforeInlineChildrenFollowedEvent($rows[$index], $rows, $excludeColPos);
             $this->eventDispatcher->dispatch($event);
 
             if (!$event->followsChildren()) {
                 continue;
             }
 
-            foreach ($fields as $field) {
-                $childrenByField[$field] ??= $this->indexOpenRowsByParent($rows, $field);
-
-                foreach ($childrenByField[$field][(int) $parent['uid']] ?? [] as $index) {
-                    if (!isset($taken[$index])) {
-                        $taken[$index] = true;
-                        $pending[]     = $rows[$index];
-                    }
+            foreach ($children[$index] as $child) {
+                if (!isset($taken[$child])) {
+                    $taken[$child] = true;
+                    $pending[]     = $child;
                 }
             }
         }
 
         return array_values(array_intersect_key($rows, $taken));
+    }
+
+    /**
+     * Lists for each row of a type with inline fields its children that are open
+     * to anonymous visitors.
+     *
+     * @param list<array<string, int|float|string|null>> $rows The content elements of the page
+     *
+     * @return array<int, list<int>> The keys of the children by the key of the parent
+     */
+    private function indexOpenChildren(array $rows): array
+    {
+        $rowsByField = [];
+        $children    = [];
+
+        foreach ($rows as $index => $row) {
+            $fields = $this->inlineChildFields->ofType((string) $row['CType']);
+
+            if ($fields === []) {
+                continue;
+            }
+
+            $children[$index] = [];
+
+            foreach ($fields as $field) {
+                $rowsByField[$field] ??= $this->indexOpenRowsByParent($rows, $field);
+
+                foreach ($rowsByField[$field][(int) $row['uid']] ?? [] as $child) {
+                    $children[$index][] = $child;
+                }
+            }
+        }
+
+        return $children;
+    }
+
+    /**
+     * Returns the rows that are open to anonymous visitors together with a chain
+     * of visible inline parents up to an element without one. One open chain is
+     * enough. A parent that is not visible ends a chain, its user group and those
+     * above it are not looked at. A ring of inline relations has no such element and is not open by itself.
+     *
+     * @param list<array<string, int|float|string|null>> $rows     The content elements of the page
+     * @param array<int, list<int>>                      $children The open children by the key of the parent
+     *
+     * @return array<int, true> The keys of these rows
+     */
+    private function findOpenChains(array $rows, array $children): array
+    {
+        $isChild = [];
+
+        foreach ($children as $childrenOfParent) {
+            foreach ($childrenOfParent as $child) {
+                $isChild[$child] = true;
+            }
+        }
+
+        $open    = [];
+        $pending = [];
+
+        foreach ($rows as $index => $row) {
+            if (
+                !isset($isChild[$index])
+                && $this->isOpenToAnonymousVisitors($row)
+            ) {
+                $open[$index] = true;
+                $pending[]    = $index;
+            }
+        }
+
+        while ($pending !== []) {
+            foreach ($children[array_pop($pending)] ?? [] as $child) {
+                if (!isset($open[$child])) {
+                    $open[$child] = true;
+                    $pending[]    = $child;
+                }
+            }
+        }
+
+        return $open;
     }
 
     /**
@@ -140,6 +215,7 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
      */
     private function isOpenToAnonymousVisitors(array $row): bool
     {
+        // The group -1 is "hide at login", so anonymous visitors see such a row
         $column = $GLOBALS['TCA']['tt_content']['ctrl']['enablecolumns']['fe_group'] ?? '';
 
         return in_array((string) ($row[$column] ?? ''), ['', '0', '-1'], true);
