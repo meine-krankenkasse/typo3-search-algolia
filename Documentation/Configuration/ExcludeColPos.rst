@@ -74,9 +74,12 @@ accordion. Such children are often stored in a column that the page templates
 do not render on its own. Within the rules below, an inline child of a content
 element that is taken for the page is therefore indexed whatever its column.
 
+*   A visible element is one of the live version of the page that is not
+    hidden, not deleted and inside its publication window.
 *   The parent is taken if it is visible and either stands in a column that is
     not listed or is such an inline child itself.
-*   The child in a listed column has to be on the same page and visible.
+*   The child in a listed column has to be visible and on the same page, and
+    the inline field of the parent type has to hold the UID of the parent.
 *   A child in a listed column, its parent and the inline parents above that
     one have to be open to anonymous visitors, which means that they are not
     restricted to a frontend user group. "Hide at login" counts as open. Where
@@ -86,7 +89,7 @@ element that is taken for the page is therefore indexed whatever its column.
     listed does not decide whether its own text is indexed.
 *   The children of a parent that is restricted, hidden, deleted or outside its
     publication window are left out if they stand in a listed column, unless
-    another taken element holds them.
+    another followed element holds them.
 *   :confval:`indexing-service-content-element-types` applies to the type of
     each element on its own, so the type of a child has to be selected.
 *   The inline fields are read from the TCA of the parent type. They need
@@ -137,6 +140,17 @@ not set.
                 -   name: event.listener
                     identifier: 'my-site-package/keep-inline-children-out'
                     event: MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent
+
+..  _configuration-exclude-colpos-inline-children-limits:
+
+Limits
+------
+
+*   The extension does not know the containers of other extensions. The inline
+    children of an element inside a hidden or restricted container are added,
+    unless a listener of ``BeforeInlineChildrenFollowedEvent`` skips them.
+*   A translated parent is judged by its own visibility only, not by that of
+    the record it translates.
 
 ..  _configuration-exclude-colpos-where:
 
