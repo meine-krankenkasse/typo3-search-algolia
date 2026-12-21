@@ -94,7 +94,7 @@ readonly class RecordRepository implements RecordRepositoryInterface
                 ->where(
                     $queryBuilder->expr()->in(
                         'uid',
-                        $block,
+                        $queryBuilder->createNamedParameter($block, ArrayParameterType::INTEGER),
                     ),
                 )
                 ->executeQuery()
