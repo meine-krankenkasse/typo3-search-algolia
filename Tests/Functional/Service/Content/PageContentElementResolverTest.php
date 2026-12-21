@@ -96,6 +96,22 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 
         yield 'excluded child of a taken parent' => [[10 => $accordion, 11 => $child], [10, 11]];
 
+        yield 'parent with two children' => [[10 => $accordion, 11 => $child, 12 => $child], [10, 11, 12]];
+
+        yield 'open parent beside a parent with a user group' => [
+            [10 => $accordion, 11 => $child, 20 => $accordion + ['fe_group' => '1']],
+            [10, 11, 20],
+        ];
+
+        yield 'type with two inline fields, one child each' => [
+            [
+                10 => ['CType' => 'test_both'],
+                11 => $child,
+                12 => ['colPos' => self::EXCLUDED, 'tx_test_column_parent' => 10],
+            ],
+            [10, 11, 12],
+        ];
+
         $unavailable = [
             'hidden'                => ['hidden' => 1],
             'deleted'               => ['deleted' => 1],

@@ -101,6 +101,18 @@ final class InlineChildFieldsTest extends TestCase
     }
 
     #[Test]
+    public function ofTypeKeepsTheColumnsNamedBeforeAPalette(): void
+    {
+        $this->setTca(
+            ['children' => $this->inlineColumn('parent_uid')],
+            ['accordion' => ['showitem' => 'children, --palette--;;tail']],
+            ['tail' => ['showitem' => 'header']],
+        );
+
+        self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
+    }
+
+    #[Test]
     public function ofTypeMergesTheColumnsOverridesOfTheType(): void
     {
         $this->setTca(

@@ -85,6 +85,7 @@ trait AddsContentElementTypesTrait
             'test_cards'     => '--palette--;;colSet2Columns',
             'test_columns'   => 'tx_test_column_children',
             'test_text'      => 'tx_test_text_children',
+            'test_both'      => 'tx_test_children, tx_test_column_children',
         ];
 
         foreach ($types as $type => $showitem) {
