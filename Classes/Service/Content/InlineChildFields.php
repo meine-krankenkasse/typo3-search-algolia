@@ -78,8 +78,8 @@ final class InlineChildFields
                 continue;
             }
 
-            // With one of these two settings a relation is bound to more than the UID in the
-            // foreign field, so that UID alone does not name the parent
+            // A relation with a table field or match fields is bound to more than the UID in
+            // the foreign field, so that UID alone does not name the parent
             if (array_key_exists('foreign_table_field', $config)) {
                 continue;
             }

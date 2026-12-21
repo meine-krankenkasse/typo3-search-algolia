@@ -31,6 +31,9 @@ final class InlineChildFieldsTest extends TestCase
 {
     private InlineChildFields $subject;
 
+    /**
+     * Creates the reader under test.
+     */
     #[Override]
     protected function setUp(): void
     {

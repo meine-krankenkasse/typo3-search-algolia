@@ -50,6 +50,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
      */
     private PageContentElementResolverInterface $subject;
 
+    /**
+     * Adds the content element types and fetches the resolver from the container.
+     */
     #[Override]
     protected function setUp(): void
     {
@@ -297,10 +300,19 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11],
         ];
 
-        // A ring of inline relations has no top element, so no chain above its elements is open
+        // A ring of inline relations has no top element, so it is not open by itself
         yield "taken parent that is its own child's child" => [
             [10 => $accordion + ['tx_test_parent' => 11], 11 => $accordion + $child],
             [10],
+        ];
+
+        yield 'ring below an open top element' => [
+            [
+                10 => $accordion + ['tx_test_parent' => 11, 'tx_test_column_parent' => 30],
+                11 => $accordion + $child,
+                30 => ['CType' => 'test_cards'],
+            ],
+            [10, 11, 30],
         ];
 
         yield "excluded rows that are each other's parent" => [
@@ -320,7 +332,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
      */
     #[Test]
     #[DataProvider('elementProvider')]
-    public function resolveTakesTheElementsThePageRenders(array $rows, array $expectedUids): void
+    public function resolveTakesTheExpectedElements(array $rows, array $expectedUids): void
     {
         $this->insertElements($rows);
 

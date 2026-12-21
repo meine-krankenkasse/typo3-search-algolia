@@ -59,7 +59,7 @@ return static function (RectorConfig $rectorConfig): void {
         RemoveUnreachableStatementRector::class,
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
-        // A greeting rule of typo3-rector that prints a message and ends the run with exit code 1
+        // A greeting rule of typo3-rector that makes the run fail
         Christmas2026::class,
     ]);
 };

@@ -28,9 +28,9 @@ interface PageContentElementResolverInterface
      * parent and a chain of visible inline parents above it are open to anonymous
      * visitors. One open chain is enough, and a parent that is not visible ends a
      * chain. Without excluded columns all visible live elements are returned.
-     * A listener of BeforeInlineChildrenFollowedEvent can stop the
-     * inline relations of a parent from being followed. This does not affect
-     * children in columns that are not excluded or held by another followed parent.
+     * A listener of BeforeInlineChildrenFollowedEvent can stop the inline relations
+     * of a parent from being followed. This does not affect children in columns
+     * that are not excluded or held by another followed parent.
      *
      * @param int   $pageId        The UID of the page
      * @param int[] $excludeColPos The colPos values whose elements are only taken as inline children
