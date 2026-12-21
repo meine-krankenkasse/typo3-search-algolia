@@ -73,10 +73,12 @@ final readonly class PageContentElementResolver implements PageContentElementRes
             $index = array_pop($pending);
 
             // A visitor who may not see the parent or what holds it does not see its children either
-            if (
-                !isset($openChain[$index])
-                || !isset($children[$index])
-            ) {
+            if (!isset($openChain[$index])) {
+                continue;
+            }
+
+            // A type without inline fields has nothing to follow
+            if (!isset($children[$index])) {
                 continue;
             }
 
