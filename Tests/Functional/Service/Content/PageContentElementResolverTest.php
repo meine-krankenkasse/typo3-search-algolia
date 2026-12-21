@@ -306,6 +306,15 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10],
         ];
 
+        yield 'ring below an open top element' => [
+            [
+                10 => $accordion + ['tx_test_parent' => 11, 'tx_test_column_parent' => 30],
+                11 => $accordion + $child,
+                30 => ['CType' => 'test_cards'],
+            ],
+            [10, 11, 30],
+        ];
+
         yield "excluded rows that are each other's parent" => [
             [
                 10 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 11],
