@@ -394,7 +394,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param QueueItem              $item           The queue item of the record
      * @param string                 $failureMessage The message that is logged when the removal failed
      *
-     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     * @return bool TRUE if no removal failed for an available indexing service, FALSE if the
+     *              queue item has to stay
      */
     private function removeDocumentOfItem(
         RecordHandlerInterface $recordHandler,
