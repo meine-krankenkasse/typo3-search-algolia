@@ -25,9 +25,11 @@ The text of a page record includes the inline child elements of the content elem
 entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`. Such a child is added
 if anonymous visitors may see the child, its parent and the visible inline parents above it by their user group and if
 the content element type of the child is selected in the indexing service. Where there are several inline parents, one
-open chain is enough, and a hidden, deleted or timed parent ends a chain. A site package can use an event to stop the inline relations of an element from being followed.
-This does not affect children in columns that are not excluded or held by another followed element. The inline children of an
-element inside a hidden or restricted container of another extension are added unless a listener skips them, and a
+open chain is enough, and a parent that is hidden, deleted or outside its publication window
+ends a chain. A site package can use an event to stop the inline relations of an element from being followed.
+This does not affect children in columns that are not excluded or held by another followed element. For an element that is itself taken and open
+inside a hidden or restricted container of another extension, the inline children are added, those reached through a
+child in a listed column included, unless a listener skips them, and a
 translated parent is judged by its own visibility only. Workspace drafts are never part of the text. See the
 [manual](Documentation/Configuration/ExcludeColPos.rst) for the rules.
 

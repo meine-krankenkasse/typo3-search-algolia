@@ -146,9 +146,11 @@ not set.
 Limits
 ------
 
-*   The extension does not know the containers of other extensions. The inline
-    children of an element inside a hidden or restricted container are added,
-    unless a listener of ``BeforeInlineChildrenFollowedEvent`` skips them.
+*   The extension does not know the containers of other extensions. For an
+    element inside a hidden or restricted container that is itself taken and
+    open, the inline children are added, those reached through a child in a
+    listed column included, unless a listener of
+    ``BeforeInlineChildrenFollowedEvent`` skips them.
 *   A translated parent is judged by its own visibility only, not by that of
     the record it translates.
 *   A hidden or deleted inline parent, or one outside its publication window,
