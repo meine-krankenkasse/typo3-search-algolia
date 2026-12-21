@@ -87,10 +87,5 @@ item once more before it indexes the record.
     after access restrictions were set without the backend, for example by
     an import.
 
-The option does not cover files. An indexing service that is hidden is not
-reached when documents are removed. A removal the search
-engine did not accept is logged, and no retry is scheduled for it. Documents
-that were left behind stay until the record is saved again or the index is
-rebuilt. The worker checks a record that still has a queue item again on each
-run and removes its document then.
+The option does not cover files. An indexing service that is hidden is not reached when documents are removed. A removal the search engine did not accept is logged. A record that is deleted, hidden or expired is then queued again, and the queue worker repeats the removal until the search engine takes it. For a record that can still be read no retry is scheduled, so its document stays until the record is saved again or the index is rebuilt. The worker checks a record that still has a queue item again when it reaches the item and removes its document then.
 

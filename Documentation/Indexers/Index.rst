@@ -161,10 +161,7 @@ Records are indexed through the indexing queue:
     the request of the editor a few failed removal calls for each table and
     indexing service of the deletion, and not one for every block. The
     removal of a document that failed or was not sent is not retried by
-    the same deletion. A record that is deleted or hidden is queued again for
-    that indexing service instead, and the queue worker repeats the removal on
-    each run until the search engine takes it. Such a queue item shows in the
-    Queue module while the removal is open. A record that still exists, for
+    the same deletion. A record that is deleted, hidden or expired is queued again for that indexing service instead, and the queue worker repeats the removal until the search engine takes it. The worker takes the newest queue items first, so it reaches such an item in a run that newer items do not fill. The item shows in the Queue module while the removal is open. A record that still exists, for
     example one that moved to another site, is not queued, because the worker
     would index it again, and its document is removed by the next move or by
     the next save of a field that counts, which rejects the record. A removal for an indexing service whose search
