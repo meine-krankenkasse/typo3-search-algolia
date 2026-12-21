@@ -109,10 +109,6 @@ readonly class ContentRepository implements ContentRepositoryInterface
      * - Filtering by content element types (CType)
      * - Excluding content elements by colPos
      *
-     * The method is primarily used by indexers to retrieve content elements
-     * that need to be indexed, or by event listeners that need to process
-     * content elements for inclusion in page documents.
-     *
      * Only live records are returned, so that unpublished workspace drafts
      * never reach a search index.
      *
