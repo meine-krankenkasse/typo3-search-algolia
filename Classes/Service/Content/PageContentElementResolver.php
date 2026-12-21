@@ -85,7 +85,6 @@ final readonly class PageContentElementResolver implements PageContentElementRes
             $parent = $rows[$index];
             $fields = $this->inlineChildFields->ofType((string) $parent['CType']);
 
-            // A type without inline fields has nothing to follow
             if ($fields === []) {
                 continue;
             }

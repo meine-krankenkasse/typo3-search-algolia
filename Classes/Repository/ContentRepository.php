@@ -109,10 +109,6 @@ readonly class ContentRepository implements ContentRepositoryInterface
      * - Filtering by content element types (CType)
      * - Excluding content elements by colPos
      *
-     * The method is primarily used by indexers to retrieve content elements
-     * that need to be indexed, or by event listeners that need to process
-     * content elements for inclusion in page documents.
-     *
      * @param int      $pageId              The UID of the page containing the content elements
      * @param string[] $columns             Array of column names to retrieve from each record
      * @param string[] $contentElementTypes Optional list of content element types (CType) to filter by

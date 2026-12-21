@@ -649,7 +649,10 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 $column = $columns[$name] ?? [];
                 $base   = is_array($column) ? ($column['config'] ?? []) : [];
 
-                if (is_array($config) && is_array($base)) {
+                if (
+                    is_array($config)
+                    && is_array($base)
+                ) {
                     $configurations[] = array_replace_recursive($base, $config);
                 }
             }

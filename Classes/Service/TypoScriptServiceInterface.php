@@ -38,6 +38,7 @@ interface TypoScriptServiceInterface
 
     /**
      * Returns the colPos values whose content elements are excluded from indexing.
+     * The page indexer still takes inline children from these columns.
      *
      * @param string $indexerType The indexer type the option is configured for, e.g. "pages"
      *

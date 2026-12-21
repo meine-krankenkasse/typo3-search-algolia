@@ -15,8 +15,6 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * Dispatched before the resolver follows the inline relations of a content
  * element. A listener can stop it from doing so for this element, for example
  * when a setting the resolver does not evaluate hides the element from visitors.
- * Children in columns that are not excluded, and children that another followed
- * element holds, are not affected.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de
@@ -46,7 +44,7 @@ final class BeforeInlineChildrenFollowedEvent
     /**
      * Returns the full row of the parent whose children are about to be added.
      *
-     * @return array<string, int|float|string|null>
+     * @return array<string, int|float|string|null> The row of the parent
      */
     public function getElement(): array
     {
@@ -56,7 +54,7 @@ final class BeforeInlineChildrenFollowedEvent
     /**
      * Returns all visible live content elements of the page, in query order.
      *
-     * @return list<array<string, int|float|string|null>>
+     * @return list<array<string, int|float|string|null>> The rows of the page
      */
     public function getPageElements(): array
     {
@@ -66,7 +64,7 @@ final class BeforeInlineChildrenFollowedEvent
     /**
      * Returns the colPos values whose elements are only taken as inline children.
      *
-     * @return int[]
+     * @return int[] The excluded colPos values
      */
     public function getExcludedColPos(): array
     {
@@ -86,7 +84,7 @@ final class BeforeInlineChildrenFollowedEvent
     /**
      * Returns whether the inline relations of the element are followed.
      *
-     * @return bool
+     * @return bool TRUE unless a listener skipped the children
      */
     public function followsChildren(): bool
     {

@@ -273,8 +273,8 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * 5. Combining all content into a single string with proper spacing between elements
      *
      * This aggregated content is essential for comprehensive full-text search,
-     * allowing users to find pages based on the text within any content element
-     * on the page, not just the page's own metadata.
+     * allowing users to find pages based on the text of the content elements taken
+     * for them, not just the page's own metadata.
      *
      * @param int $pageId The ID of the page to extract content from
      *
