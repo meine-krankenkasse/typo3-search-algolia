@@ -31,6 +31,10 @@ use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\FileRepository;
 use TYPO3\CMS\Core\Resource\ResourceStorage;
 
+use function file_get_contents;
+use function mb_check_encoding;
+use function strlen;
+
 /**
  * Unit tests for UpdateAssembledFileDocumentEventListener.
  *
@@ -387,8 +391,7 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
     {
         $content = $this->extractContent('pdf-exceeding-default-limit.pdf', []);
 
-        self::assertLessThanOrEqual(8000, strlen($content));
-        self::assertGreaterThanOrEqual(7997, strlen($content));
+        self::assertSame(8000, strlen($content));
     }
 
     /**
@@ -436,8 +439,7 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
     {
         $content = $this->extractContent('pdf-exceeding-default-limit.pdf', ['fileContentMaxBytes' => $value]);
 
-        self::assertLessThanOrEqual(8000, strlen($content));
-        self::assertGreaterThanOrEqual(7997, strlen($content));
+        self::assertSame(8000, strlen($content));
     }
 
     /**
@@ -495,8 +497,18 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
     {
         $content = $this->extractContent('pdf-exceeding-default-limit.pdf', new Exception('unreadable'));
 
-        self::assertLessThanOrEqual(8000, strlen($content));
-        self::assertGreaterThanOrEqual(7997, strlen($content));
+        self::assertSame(8000, strlen($content));
+    }
+
+    /**
+     * Tests that the default page count applies when the configuration cannot be read.
+     */
+    #[Test]
+    public function invokeKeepsRecurringLinesOfTwoPagesWhenTheConfigurationCannotBeRead(): void
+    {
+        $content = $this->extractContent('pdf-two-pages-repeated-header.pdf', new Exception('unreadable'));
+
+        self::assertStringContainsString('Recurring title of the statute', $content);
     }
 
     /**
@@ -508,8 +520,11 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
      *
      * @return string The extracted content
      */
-    private function extractContent(string $fixture, array|Exception $configuration, ?int $maxContentBytes = null): string
-    {
+    private function extractContent(
+        string $fixture,
+        array|Exception $configuration,
+        ?int $maxContentBytes = null,
+    ): string {
         [$event, $document, $fileRepositoryMock] = $this->createPdfFileEvent(
             11,
             $fixture,

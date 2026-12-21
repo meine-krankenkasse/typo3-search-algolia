@@ -71,12 +71,10 @@ Lines that repeat at the top or bottom of most pages, such as a document
 title or a footer, are removed from the extracted text. This detection
 needs a document with a few pages, shorter documents keep all their lines.
 
-The text is then shortened to stay within the record size limit of Algolia,
-without cutting a multi-byte character in half. Text beyond that point is
-not searchable. A record that Algolia still rejects as too big is handled by the
+The text is then shortened to a maximum size, without cutting a multi-byte character in half. Text beyond that point is not searchable. A record that Algolia still rejects as too big is handled by the
 worker, see :ref:`indexers-queue`.
 
-Both values can be set in the backend under the extension configuration of this extension, or in PHP, for example in :file:`config/system/additional.php`:
+The maximum size and the number of pages from which repeating lines are removed can be set in the backend under the extension configuration of this extension, or in PHP, for example in :file:`config/system/additional.php`:
 
 ..  code-block:: php
     :caption: Settings for the PDF content

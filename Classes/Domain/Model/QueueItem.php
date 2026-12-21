@@ -70,9 +70,8 @@ class QueueItem extends AbstractEntity
     /**
      * Processing priority of the queue item.
      *
-     * This property determines the order in which queue items are processed.
-     * Items with higher priority values are processed before items with lower
-     * priority values. This allows important content to be indexed faster.
+     * The indexer sets it. The queue is not ordered by it, the worker takes the items
+     * by the time of their last change.
      */
     protected int $priority = 0;
 
@@ -212,10 +211,7 @@ class QueueItem extends AbstractEntity
     /**
      * Returns the processing priority of the queue item.
      *
-     * This getter method provides access to the priority value that determines
-     * the order in which queue items are processed. Items with higher priority
-     * values are processed before items with lower priority values, allowing
-     * important content to be indexed faster.
+     * The queue is not ordered by this value.
      *
      * @return int The priority value
      */
@@ -227,13 +223,9 @@ class QueueItem extends AbstractEntity
     /**
      * Sets the processing priority of the queue item.
      *
-     * This setter method allows specifying the priority value that determines
-     * the order in which queue items are processed. Higher values indicate
-     * higher priority and will cause this item to be processed earlier in the
-     * queue. This is useful for ensuring that important content is indexed
-     * before less important content.
+     * The queue is not ordered by this value.
      *
-     * @param int $priority The priority value (higher values = higher priority)
+     * @param int $priority The priority value
      *
      * @return QueueItem The current instance for method chaining
      */

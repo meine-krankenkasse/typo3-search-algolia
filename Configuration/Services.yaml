@@ -99,9 +99,9 @@ services:
                 identifier: 'typo3-search-algolia/resource-after-file-added-event-listener'
                 event: TYPO3\CMS\Core\Resource\Event\AfterFileAddedEvent
 
-    # The before event reads the metadata UID of the file, because TYPO3 core removes the
-    # sys_file_metadata row before AfterFileDeletedEvent fires. The after event then reports
-    # the deletion, ordered after the core listener that removes the processed files.
+    # The before event reads the metadata UID of the file, because a core listener of
+    # AfterFileDeletedEvent removes the sys_file_metadata row. The after event then reports
+    # the deletion, ordered after that listener.
     MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Resource\AfterFileDeletedEventListener:
         tags:
             -   name: event.listener

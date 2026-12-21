@@ -572,6 +572,22 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
+     * Tests that a repeated line of three pages is removed when no page count is given.
+     */
+    #[Test]
+    public function removeRecurringLinesRemovesARepeatedLineOfThreePagesByDefault(): void
+    {
+        $result = ContentExtractor::removeRecurringLines([
+            "Repeated title\nFirst page",
+            "Repeated title\nSecond page",
+            "Repeated title\nThird page",
+        ]);
+
+        self::assertStringNotContainsString('Repeated title', $result);
+        self::assertStringContainsString('Third page', $result);
+    }
+
+    /**
      * Tests that removeRecurringLines() does not strip a line when called
      * with its default $minPages, using fewer pages than that default
      * requires, pinning the default's exact value rather than only ever

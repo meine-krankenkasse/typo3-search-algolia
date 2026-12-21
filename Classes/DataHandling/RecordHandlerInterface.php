@@ -54,7 +54,7 @@ interface RecordHandlerInterface
      * site writes to the same index.
      *
      * Records that are closed to anonymous visitors are decided first. Their documents are
-     * removed from every index of their table, whatever the caller passes for
+     * removed from every available index of their table, whatever the caller passes for
      * $removeRejectedDocuments, and they are not queued. When it cannot be decided which
      * records are closed, nothing in the queue or in the index changes. A database failure
      * after that decision, while the open records are queued again, leaves them out of the
@@ -120,7 +120,7 @@ interface RecordHandlerInterface
 
     /**
      * Removes several records of one table from the indexing queue and from the
-     * search index of every indexing service of the page tree of the given root page.
+     * search index of every available indexing service of the page tree of the given root page.
      *
      * The indexing services are resolved once for all records.
      *

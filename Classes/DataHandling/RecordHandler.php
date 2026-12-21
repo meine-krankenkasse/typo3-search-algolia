@@ -154,7 +154,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      *    that was not consulted writes to it. The removal is sent in blocks.
      *
      * Records that are closed to anonymous visitors are decided before these steps. Their
-     * documents are removed from every index of their table, whatever the caller asks for
+     * documents are removed from every available index of their table, whatever the caller asks for
      * the removal of rejected records, and they are not queued. When it cannot be decided
      * which records are closed, nothing in the queue or in the index changes. A database
      * failure after that decision, while the open records are queued again, leaves them
@@ -696,7 +696,7 @@ readonly class RecordHandler implements RecordHandlerInterface
 
     /**
      * Removes several records of one table from the indexing queue and from the
-     * search index of every indexing service of the page tree of the given root page.
+     * search index of every available indexing service of the page tree of the given root page.
      *
      * The indexing services are resolved once for all records, not once per record.
      * A search engine that fails is logged and does not abort the action of the editor.

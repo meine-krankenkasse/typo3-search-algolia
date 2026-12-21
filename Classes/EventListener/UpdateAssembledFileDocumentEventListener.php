@@ -70,11 +70,6 @@ readonly class UpdateAssembledFileDocumentEventListener
     private const int DEFAULT_MAX_CONTENT_BYTES = 8000;
 
     /**
-     * The default number of pages a PDF needs before its recurring lines are removed.
-     */
-    private const int DEFAULT_RECURRING_LINES_MIN_PAGES = 3;
-
-    /**
      * The key of the extension configuration that sets the maximum size of the content.
      */
     private const string MAX_CONTENT_BYTES_OPTION = 'fileContentMaxBytes';
@@ -206,9 +201,10 @@ readonly class UpdateAssembledFileDocumentEventListener
      *    - Clears horizontal offset to improve text extraction
      *    - Enables encryption ignoring to handle protected PDFs
      * 3. Parses the PDF content and extracts the text per page
-     * 4. Removes lines that recur across most pages (e.g. a repeated title)
+     * 4. Removes lines that recur across most pages (e.g. a repeated title), see the
+     *    recurringLinesMinPages setting
      * 5. Cleans the extracted text using ContentExtractor to normalize it
-     * 6. Truncates the content to stay within the search engine's record size limit
+     * 6. Truncates the content to its maximum size, see the fileContentMaxBytes setting
      *
      * If any errors occur during parsing (e.g., corrupted PDF), the method
      * returns null, allowing the indexing process to continue without the
@@ -247,9 +243,10 @@ readonly class UpdateAssembledFileDocumentEventListener
                 $this->getConfiguredNumber(
                     self::RECURRING_LINES_MIN_PAGES_OPTION,
                     2,
-                    self::DEFAULT_RECURRING_LINES_MIN_PAGES,
+                    ContentExtractor::DEFAULT_RECURRING_LINES_MIN_PAGES,
                 ),
             );
+
             $content = ContentExtractor::sanitizeContent($content);
             $content = ContentExtractor::truncateToByteLength(
                 $content,
@@ -284,8 +281,11 @@ readonly class UpdateAssembledFileDocumentEventListener
      *
      * @return int The configured number, or the fallback
      */
-    private function getConfiguredNumber(string $option, int $minimum, int $fallback): int
-    {
+    private function getConfiguredNumber(
+        string $option,
+        int $minimum,
+        int $fallback,
+    ): int {
         try {
             $configuration = $this->extensionConfiguration?->get(Constants::EXTENSION_NAME);
         } catch (Throwable) {

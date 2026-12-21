@@ -845,12 +845,11 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     }
 
     /**
-     * Returns the indexing priority for records processed by this indexer.
+     * Returns the priority stored with the queue items of this indexer.
      *
-     * The priority determines the order in which records are processed during
-     * indexing. Higher priority records are processed first.
+     * The queue is not ordered by it.
      *
-     * @return int The indexing priority (0 = normal priority)
+     * @return int The priority value, 0 by default
      */
     protected function getPriority(): int
     {
