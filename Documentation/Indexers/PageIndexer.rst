@@ -47,7 +47,7 @@ Some content element types hold their entries as content elements of their own, 
 
 *   A visible element is one of the live version of the page that is not hidden, not deleted and inside its publication window.
 *   The parent is taken if it is visible and either stands in a column that is not listed or is such an inline child itself.
-*   The child in a listed column has to be visible and on the same page, and the inline field of the parent type has to hold the UID of the parent.
+*   The child in a listed column has to be visible and on the same page, and the column named by ``foreign_field`` of the inline field of the parent type has to hold the UID of the parent.
 *   While :ref:`restricted content <configuration-restricted-content>` is kept out of the index, a child is left out if it or any inline parent above it is restricted.
 *   :confval:`indexing-service-content-element-types` applies to the type of each element on its own, so the type of a child has to be selected.
 *   The inline fields are read from the TCA of the parent type. They need ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with ``foreign_table_field`` or ``foreign_match_fields`` and MM relations are not followed.
