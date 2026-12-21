@@ -14,7 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener;
 use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
@@ -27,6 +27,9 @@ use TYPO3\CMS\Core\Site\Entity\SiteInterface;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_keys;
+use function in_array;
+
 /**
  * Event listener for enhancing page documents with site-specific information and content.
  *
@@ -36,7 +39,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * - Site domain (for identifying which site the page belongs to)
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
- * - Page content (optionally, by aggregating content from all content elements on the page)
+ * - Page content (optionally, by aggregating content from the content elements
+ *   taken for the page)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the
@@ -72,20 +76,20 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * This constructor injects the services needed for enhancing page documents:
      * - The SiteFinder service for retrieving site information and generating URLs
-     * - The ContentRepository for accessing content elements on pages
+     * - The content element resolver for the elements taken for a page
      * - The TypoScriptService for retrieving configuration values
      *
      * These services work together to provide the necessary information for
      * enhancing page documents with site-specific information and content,
      * making search results more useful and comprehensive.
      *
-     * @param SiteFinder                 $siteFinder        The TYPO3 site finder service
-     * @param ContentRepositoryInterface $contentRepository The repository for accessing content elements
-     * @param TypoScriptServiceInterface $typoScriptService The service for accessing TypoScript configuration
+     * @param SiteFinder                          $siteFinder             The TYPO3 site finder service
+     * @param PageContentElementResolverInterface $contentElementResolver The resolver of the elements taken for a page
+     * @param TypoScriptServiceInterface          $typoScriptService      The service for accessing TypoScript configuration
      */
     public function __construct(
         private readonly SiteFinder $siteFinder,
-        private readonly ContentRepositoryInterface $contentRepository,
+        private readonly PageContentElementResolverInterface $contentElementResolver,
         private readonly TypoScriptServiceInterface $typoScriptService,
     ) {
     }
@@ -105,7 +109,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *    - Last changed timestamp (for sorting and filtering by modification date)
      *    - Page URL (for linking to the page in search results)
      * 6. If the indexing service is configured to include content elements,
-     *    adds the aggregated content from all content elements on the page
+     *    adds the aggregated content from the content elements taken for the page
      *
      * These enhancements make page search results more useful by providing both
      * the necessary metadata for display and filtering, as well as the actual
@@ -257,8 +261,8 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * 5. Combining all content into a single string with proper spacing between elements
      *
      * This aggregated content is essential for comprehensive full-text search,
-     * allowing users to find pages based on the text within any content element
-     * on the page, not just the page's own metadata.
+     * allowing users to find pages based on the text of the content elements taken
+     * for them, not just the page's own metadata.
      *
      * @param int $pageId The ID of the page to extract content from
      *
@@ -282,22 +286,23 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
             true,
         );
 
-        $excludedColPos = $this->typoScriptService
-            ->getExcludedColPos(PageIndexer::TABLE);
-
-        $rows = $this->contentRepository
-            ->findAllByPid(
-                $pageId,
-                array_keys($contentElementFields),
-                $contentElementTypes,
-                $excludedColPos,
-            );
+        $rows = $this->contentElementResolver->resolve(
+            $pageId,
+            $this->typoScriptService->getExcludedColPos(PageIndexer::TABLE),
+        );
 
         $content = '';
 
         foreach ($rows as $row) {
-            foreach ($row as $fieldContent) {
-                $content .= $fieldContent . "\n";
+            if (
+                ($contentElementTypes !== [])
+                && !in_array((string) $row['CType'], $contentElementTypes, true)
+            ) {
+                continue;
+            }
+
+            foreach (array_keys($contentElementFields) as $field) {
+                $content .= ($row[$field] ?? '') . "\n";
             }
         }
 

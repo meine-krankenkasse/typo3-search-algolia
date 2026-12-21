@@ -17,8 +17,8 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocumentEventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
@@ -58,7 +58,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->expects(self::never())
             ->method('getSiteByPageId');
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
+        $resolverMock          = $this->createMock(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
 
         $indexerMock         = $this->createMock(ContentIndexer::class);
@@ -75,7 +75,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -106,7 +106,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with(42)
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
+        $resolverMock          = $this->createMock(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
 
         $indexerMock = $this->createMock(PageIndexer::class);
@@ -129,7 +129,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -151,7 +151,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willThrowException(new SiteNotFoundException('Not found'));
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
+        $resolverMock          = $this->createMock(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
 
         $indexerMock = $this->createMock(PageIndexer::class);
@@ -174,7 +174,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -208,19 +208,14 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::once())
-            ->method('findAllByPid')
-            ->with(
-                42,
-                ['bodytext'],
-                [],
-                [],
-            )
+            ->method('resolve')
+            ->with(42, [])
             ->willReturn([
-                ['bodytext' => 'Hello World'],
-                ['bodytext' => 'More content here'],
+                ['CType' => 'text', 'bodytext' => 'Hello World'],
+                ['CType' => 'textmedia', 'bodytext' => 'More content here'],
             ]);
 
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
@@ -250,7 +245,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -262,7 +257,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
     /**
      * Tests that the listener passes the colPos values excluded via TypoScript
-     * for the page indexer on to findAllByPid(), including the value 0, which
+     * for the page indexer on to the resolver, including the value 0, which
      * must not be dropped as if nothing had been configured.
      */
     #[Test]
@@ -282,18 +277,13 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::once())
-            ->method('findAllByPid')
-            ->with(
-                42,
-                ['bodytext'],
-                [],
-                [0, 9999],
-            )
+            ->method('resolve')
+            ->with(42, [0, 9999])
             ->willReturn([
-                ['bodytext' => 'Visible content'],
+                ['CType' => 'text', 'bodytext' => 'Visible content'],
             ]);
 
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
@@ -326,7 +316,7 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
 
@@ -357,10 +347,10 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::never())
-            ->method('findAllByPid');
+            ->method('resolve');
 
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
         $typoScriptServiceMock->method('getFieldMappingByType')
@@ -387,12 +377,90 @@ class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
 
         // content field is not set (null removes field), or key does not exist
         self::assertArrayNotHasKey('content', $document->getFields());
+    }
+
+    /**
+     * Tests that the content holds only the mapped fields of the selected
+     * content element types, in the order of the field mapping.
+     */
+    #[Test]
+    public function invokeConcatenatesOnlyMappedFieldsOfSelectedTypes(): void
+    {
+        $content = $this->buildContent(
+            'text',
+            [
+                ['uid' => 1, 'CType' => 'text', 'colPos' => 0, 'bodytext' => 'First body', 'header' => 'First header'],
+                ['uid' => 2, 'CType' => 'textmedia', 'colPos' => 0, 'header' => 'Media', 'bodytext' => 'Media body'],
+                ['uid' => 3, 'CType' => 'text', 'colPos' => 0, 'header' => 'Second header', 'bodytext' => null],
+            ],
+        );
+
+        self::assertSame('First header First body Second header', $content);
+    }
+
+    /**
+     * Tests that elements of every content element type are taken when the
+     * indexing service selects none.
+     */
+    #[Test]
+    public function invokeTakesEveryTypeWhenNoneIsSelected(): void
+    {
+        $content = $this->buildContent(
+            '',
+            [
+                ['uid' => 1, 'CType' => 'text', 'colPos' => 0, 'header' => 'Text', 'bodytext' => 'Body'],
+                ['uid' => 2, 'CType' => 'textmedia', 'colPos' => 0, 'header' => 'Media', 'bodytext' => 'More'],
+            ],
+        );
+
+        self::assertSame('Text Body Media More', $content);
+    }
+
+    /**
+     * Returns the content the listener builds from the resolved rows, with the
+     * columns header and bodytext mapped.
+     *
+     * @param string                                     $selectedTypes The CTypes of the indexing service
+     * @param list<array<string, int|float|string|null>> $rows          The rows the resolver returns
+     */
+    private function buildContent(string $selectedTypes, array $rows): ?string
+    {
+        $resolverStub = self::createStub(PageContentElementResolverInterface::class);
+        $resolverStub->method('resolve')
+            ->willReturn($rows);
+
+        $typoScriptServiceStub = self::createStub(TypoScriptServiceInterface::class);
+        $typoScriptServiceStub->method('getFieldMappingByType')
+            ->willReturn(['header' => 'title', 'bodytext' => 'description']);
+
+        $indexingServiceStub = self::createStub(IndexingService::class);
+        $indexingServiceStub->method('isIncludeContentElements')
+            ->willReturn(true);
+        $indexingServiceStub->method('getContentElementTypes')
+            ->willReturn($selectedTypes);
+
+        $siteFinderStub = self::createStub(SiteFinder::class);
+        $siteFinderStub->method('getSiteByPageId')
+            ->willThrowException(new SiteNotFoundException('Not found'));
+
+        $indexerStub = self::createStub(PageIndexer::class);
+        $record      = ['uid' => 42, 'pid' => 0];
+        $document    = new Document($indexerStub, $record);
+
+        $listener = new UpdateAssembledPageDocumentEventListener(
+            $siteFinderStub,
+            $resolverStub,
+            $typoScriptServiceStub,
+        );
+        $listener(new AfterDocumentAssembledEvent($document, $indexerStub, $indexingServiceStub, $record));
+
+        return $document->getFields()['content'] ?? null;
     }
 }
