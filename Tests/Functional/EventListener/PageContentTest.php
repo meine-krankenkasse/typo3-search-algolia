@@ -142,6 +142,18 @@ final class PageContentTest extends AbstractFunctionalTestCase
             $both,
         ];
 
+        yield 'excluded child, parent with a user group' => [
+            [10 => $accordion + ['fe_group' => '1'], 11 => $child],
+            '',
+            'Element 10',
+        ];
+
+        yield 'excluded child, parent with fe_group -1' => [
+            [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
+            '',
+            $both,
+        ];
+
         yield 'open workspace row' => [[10 => $accordion, 11 => ['t3ver_wsid' => 1]], '', 'Element 10'];
 
         yield 'excluded workspace row' => [

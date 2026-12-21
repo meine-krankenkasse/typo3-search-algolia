@@ -24,8 +24,9 @@ interface PageContentElementResolverInterface
 {
     /**
      * Returns the live content elements of a page that are rendered: those outside
-     * the excluded columns and, in any column, their inline children that are open
-     * to anonymous visitors. Without excluded columns all elements are returned.
+     * the excluded columns and, in any column, their inline children, where child and
+     * parent are open to anonymous visitors. Without excluded columns all elements
+     * are returned.
      *
      * @param int   $pageId        The UID of the page
      * @param int[] $excludeColPos The colPos values whose elements are only taken as inline children

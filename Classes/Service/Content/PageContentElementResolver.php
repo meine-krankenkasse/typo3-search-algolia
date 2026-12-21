@@ -68,6 +68,11 @@ readonly class PageContentElementResolver implements PageContentElementResolverI
         while ($pending !== []) {
             $parent = array_pop($pending);
 
+            // A visitor who may not see the parent does not see its children either
+            if (!$this->isOpenToAnonymousVisitors($parent)) {
+                continue;
+            }
+
             foreach ($this->inlineChildFields->ofType((string) $parent['CType']) as $field) {
                 $childrenByField[$field] ??= $this->indexOpenRowsByParent($rows, $field);
 

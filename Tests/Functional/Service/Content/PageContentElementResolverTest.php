@@ -158,6 +158,25 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11],
         ];
 
+        yield 'excluded child, parent with a user group' => [
+            [10 => $accordion + ['fe_group' => '1'], 11 => $child],
+            [10],
+        ];
+
+        yield 'excluded grandchild, grandparent with a user group' => [
+            [
+                10 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 20],
+                11 => $child,
+                20 => $accordion + ['fe_group' => '1'],
+            ],
+            [20],
+        ];
+
+        yield 'excluded child, parent hidden at any login' => [
+            [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
+            [10, 11],
+        ];
+
         yield 'open workspace row' => [[10 => $accordion, 11 => ['t3ver_wsid' => 1]], [10]];
 
         yield 'excluded workspace child' => [[10 => $accordion, 11 => $child + ['t3ver_wsid' => 1]], [10]];
