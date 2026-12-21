@@ -162,10 +162,10 @@ interface IndexerInterface extends SingletonInterface
      * Adds records to the indexing queue whose documents have to leave the index.
      *
      * It is meant for records the search engine did not take the removal of. Only the
-     * records that the queue worker cannot read are queued, which are the deleted, hidden
-     * and expired ones, because the worker would index a record that it can read. The worker
-     * removes the documents of the queued records and then the queue items. A record that
-     * is already in the queue stays as it is.
+     * records that the queue worker cannot read are queued, which are the deleted, hidden,
+     * not started yet, expired and missing ones, because the worker would index a record
+     * that it can read. The worker removes the documents of the queued records and then the
+     * queue items. A record that is already in the queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed
      *

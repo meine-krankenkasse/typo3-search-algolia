@@ -358,9 +358,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * Adds records to the indexing queue whose documents have to leave the index.
      *
      * Only records that the queue worker cannot read are queued, which are the deleted,
-     * hidden and expired ones, and the worker removes their documents. A record that can be
-     * read is left out, because the worker would index it again. A record that is already
-     * in the queue stays as it is.
+     * hidden, not started yet, expired and missing ones, and the worker removes their
+     * documents. A record that can be read is left out, because the worker would index
+     * it again. A record that is already in the queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed
      *

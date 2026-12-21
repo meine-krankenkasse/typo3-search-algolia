@@ -183,13 +183,13 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * A record that the search engine rejects as too big is logged and removed
      * from the queue without being indexed. A record that is closed to anonymous
-     * visitors or that is deleted, hidden or expired has its document removed
-     * and is not indexed. An item whose handling failed for an environment
-     * reason, such as a failed database query or a failed removal request,
-     * stays in the queue and is handled again by the next run. A queue item whose record
-     * cannot be read completes a removal that the search engine did not take earlier: the
-     * document of the deleted, hidden, expired or missing record is removed, and the item
-     * goes once that succeeded.
+     * visitors has its document removed and is not indexed. An item whose handling
+     * failed for an environment reason, such as a failed database query or a
+     * failed removal request, stays in the queue and is handled again by a later
+     * run that reaches it. A record that cannot be read, because it is deleted,
+     * hidden, not started yet, expired or missing, is not indexed either. Its
+     * document is removed, which also completes a removal that the search engine
+     * did not take earlier, and its queue item goes once that succeeded.
      *
      * @param int $documentsToIndex The maximum number of documents to process in this batch
      *
@@ -349,10 +349,10 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
     }
 
     /**
-     * Removes the document of a record that does not exist any more from the index, which
+     * Removes the document of a record that cannot be read from the index, which also
      * completes a removal the search engine did not take earlier.
      *
-     * @param QueueItem $item The queue item of the missing record
+     * @param QueueItem $item The queue item of the record
      *
      * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
      */
