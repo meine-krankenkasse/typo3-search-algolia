@@ -39,7 +39,16 @@ different page trees into different indexes.
     its restriction on to its subpages. Such records are indexed like
     public records. Keep restricted pages with their subpages, and
     restricted content elements and news records, out of the pages
-    selected in the indexing services.
+    selected in the indexing services. The one exception is the ``content``
+    attribute of page records. There, an
+    :ref:`inline child <indexers-page-inline-children>` in an
+    excluded column is only added through a parent if the child, that parent
+    and the visible inline parents above it are not restricted against
+    anonymous visitors by their own user group field. Where there are several
+    inline parents, one open chain is enough. A parent that is hidden,
+    deleted or outside its publication window ends a chain. The extension does
+    not evaluate restrictions of the page or of a container element around them
+    there either.
 
 ..  warning::
     The hidden state of a page is not applied to news records on it. A

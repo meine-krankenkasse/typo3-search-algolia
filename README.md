@@ -21,6 +21,8 @@ relevant search results.
 - Context menu integration for direct indexing
 - Support for excluding specific content from search
 
+With content elements included, the text of a page record also covers the inline child elements of the elements taken for the page, such as the entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`. For a child in an excluded column, the user groups of the child and its parents decide whether it is added. A site package can use an event to stop the inline relations of an element from being followed. See the [manual](Documentation/Indexers/PageIndexer.rst) for the rules.
+
 ## Requirements
 - TYPO3 v13.4
 - PHP >=8.3 and <8.6 with the `mbstring` extension
