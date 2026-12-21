@@ -72,6 +72,8 @@ configuration, for example in :file:`config/system/additional.php`:
 
 Only ``false``, ``0`` and ``'0'`` switch it off.
 
+To switch it on again, set ``true``. Removing the line is not enough where TYPO3 has copied the value into :file:`config/system/settings.php`, see :ref:`configuration-credentials`.
+
 When the access to a record or to a page tree changes, the documents of
 the records that became restricted are removed from every index, and the
 records that became public are queued again. The content elements inside a
