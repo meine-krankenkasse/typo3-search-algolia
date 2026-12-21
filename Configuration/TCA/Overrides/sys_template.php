@@ -12,7 +12,9 @@ declare(strict_types=1);
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 
-defined('TYPO3') || exit('Access denied.');
+if (!defined('TYPO3')) {
+    exit('Access denied.');
+}
 
 // TCA override for sys_template table
 call_user_func(static function (): void {

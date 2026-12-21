@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Backend\TcaItemsProcessorFunctions;
 
-defined('TYPO3') || exit('Access denied.');
+if (!defined('TYPO3')) {
+    exit('Access denied.');
+}
 
 return [
     'ctrl' => [
