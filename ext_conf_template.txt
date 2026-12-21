@@ -1,0 +1,5 @@
+# cat=file; type=string; label=LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:extconf.fileContentMaxBytes
+fileContentMaxBytes =
+
+# cat=file; type=string; label=LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:extconf.recurringLinesMinPages
+recurringLinesMinPages =

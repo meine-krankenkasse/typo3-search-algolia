@@ -20,11 +20,13 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\FileRepository;
 use TYPO3\CMS\Core\Resource\ResourceStorage;
@@ -375,5 +377,167 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
         self::assertLessThanOrEqual(50, strlen((string) $content));
         self::assertGreaterThanOrEqual(47, strlen((string) $content));
         self::assertTrue(mb_check_encoding($content, 'UTF-8'));
+    }
+
+    /**
+     * Tests that the content is cut at the default limit when nothing else is configured.
+     */
+    #[Test]
+    public function invokeCutsPdfContentAtTheDefaultByteLimit(): void
+    {
+        $content = $this->extractContent('pdf-exceeding-default-limit.pdf', []);
+
+        self::assertLessThanOrEqual(8000, strlen($content));
+        self::assertGreaterThanOrEqual(7997, strlen($content));
+    }
+
+    /**
+     * Tests that the configured byte limit wins over the constructor argument, also when
+     * it is configured as a string.
+     */
+    #[Test]
+    public function invokeCutsPdfContentAtTheConfiguredByteLimit(): void
+    {
+        $content = $this->extractContent(
+            'pdf-exceeding-default-limit.pdf',
+            ['fileContentMaxBytes' => '100'],
+            50,
+        );
+
+        // The cut is made on a character boundary and the fixture is plain ASCII
+        self::assertSame(100, strlen($content));
+    }
+
+    /**
+     * Provides values that are no byte limit.
+     *
+     * @return array<string, array{int|string|bool}>
+     */
+    public static function invalidByteLimits(): array
+    {
+        return [
+            'zero'            => [0],
+            'negative'        => ['-5'],
+            'text'            => ['abc'],
+            'number and text' => ['100abc'],
+            'empty string'    => [''],
+            'boolean'         => [true],
+        ];
+    }
+
+    /**
+     * Tests that an invalid byte limit falls back to the default.
+     *
+     * @param int|string|bool $value The configured value
+     */
+    #[Test]
+    #[DataProvider('invalidByteLimits')]
+    public function invokeIgnoresAnInvalidByteLimit(int|string|bool $value): void
+    {
+        $content = $this->extractContent('pdf-exceeding-default-limit.pdf', ['fileContentMaxBytes' => $value]);
+
+        self::assertLessThanOrEqual(8000, strlen($content));
+        self::assertGreaterThanOrEqual(7997, strlen($content));
+    }
+
+    /**
+     * Tests that recurring lines stay in a PDF with fewer pages than configured.
+     */
+    #[Test]
+    public function invokeKeepsRecurringLinesBelowTheConfiguredPageCount(): void
+    {
+        $content = $this->extractContent('pdf-with-repeated-header.pdf', ['recurringLinesMinPages' => 5]);
+
+        self::assertStringContainsString('Satzung der Krankenkasse', $content);
+    }
+
+    /**
+     * Tests that the smallest page count removes recurring lines from a PDF of two pages.
+     */
+    #[Test]
+    public function invokeRemovesRecurringLinesFromTheSmallestConfigurablePageCount(): void
+    {
+        $content = $this->extractContent('pdf-two-pages-repeated-header.pdf', ['recurringLinesMinPages' => '2']);
+
+        self::assertStringNotContainsString('Recurring title of the statute', $content);
+        self::assertStringContainsString('Page 2 unique content marker.', $content);
+    }
+
+    /**
+     * Tests that a PDF of two pages keeps its recurring lines when no page count is
+     * configured.
+     */
+    #[Test]
+    public function invokeKeepsRecurringLinesOfTwoPagesByDefault(): void
+    {
+        $content = $this->extractContent('pdf-two-pages-repeated-header.pdf', []);
+
+        self::assertStringContainsString('Recurring title of the statute', $content);
+    }
+
+    /**
+     * Tests that a page count below two is ignored, because the top and bottom lines of a
+     * single page would count as recurring.
+     */
+    #[Test]
+    public function invokeIgnoresAPageCountBelowTwo(): void
+    {
+        $content = $this->extractContent('text-content.pdf', ['recurringLinesMinPages' => 1]);
+
+        self::assertStringContainsString('Algolia Mutation Test', $content);
+    }
+
+    /**
+     * Tests that the default values apply when the configuration cannot be read.
+     */
+    #[Test]
+    public function invokeUsesTheDefaultsWhenTheConfigurationCannotBeRead(): void
+    {
+        $content = $this->extractContent('pdf-exceeding-default-limit.pdf', new Exception('unreadable'));
+
+        self::assertLessThanOrEqual(8000, strlen($content));
+        self::assertGreaterThanOrEqual(7997, strlen($content));
+    }
+
+    /**
+     * Runs the listener for a PDF fixture and returns the extracted content.
+     *
+     * @param string                                   $fixture         The file name of the fixture
+     * @param array<string, int|string|bool>|Exception $configuration   The extension configuration, or the failure that reading it raises
+     * @param int                                      $maxContentBytes The limit given to the constructor
+     *
+     * @return string The extracted content
+     */
+    private function extractContent(string $fixture, array|Exception $configuration, int $maxContentBytes = 8000): string
+    {
+        [$event, $document, $fileRepositoryMock] = $this->createPdfFileEvent(
+            11,
+            $fixture,
+            1,
+            (string) file_get_contents(__DIR__ . '/Fixtures/' . $fixture),
+        );
+
+        $extensionConfiguration = self::createStub(ExtensionConfiguration::class);
+
+        if ($configuration instanceof Exception) {
+            $extensionConfiguration->method('get')->willThrowException($configuration);
+        } else {
+            $extensionConfiguration->method('get')->willReturn($configuration);
+        }
+
+        $listener = new UpdateAssembledFileDocumentEventListener(
+            $fileRepositoryMock,
+            self::createStub(LoggerInterface::class),
+            $maxContentBytes,
+            $extensionConfiguration,
+        );
+
+        $listener($event);
+
+        $content = $document->getFields()['content'];
+
+        self::assertIsString($content);
+
+        return $content;
     }
 }

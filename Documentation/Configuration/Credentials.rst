@@ -40,6 +40,8 @@ Both values are shown in the Algolia dashboard.
     Keep it out of version control, for example by reading it from an
     environment variable as shown above.
 
+The extension configuration of this extension has a form in the backend, see :ref:`indexers-file-content`. Because of it TYPO3 writes the values that apply, the credentials from :file:`additional.php` included, into :file:`config/system/settings.php`, for example during ``typo3 extension:setup``. Keep that file out of version control, or check it for the API key before you commit it. Saving the form in the backend keeps only the fields of the form in :file:`settings.php`, so set the credentials and ``excludeRestrictedContent`` in :file:`additional.php`.
+
 If ``typo3/cms-lowlevel`` is installed, the backend module
 :guilabel:`System > Configuration` shows the API key as ``******``. The
 application ID stays visible.

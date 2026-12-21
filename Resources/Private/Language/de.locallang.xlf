@@ -324,6 +324,12 @@
             <trans-unit id="attribute_overview.table.header.example_value">
                 <target>Beispielwert</target>
             </trans-unit>
+            <trans-unit id="extconf.fileContentMaxBytes">
+                <target>Maximale Größe des PDF-Textes in Byte: Längerer Text einer PDF-Datei wird gekürzt. Leer lassen für den Standardwert von 8000 Byte.</target>
+            </trans-unit>
+            <trans-unit id="extconf.recurringLinesMinPages">
+                <target>Seitenzahl für das Entfernen wiederholter Zeilen: Ab dieser Seitenzahl werden wiederholte Kopf- und Fußzeilen einer PDF-Datei entfernt, mindestens 2. Leer lassen für den Standardwert 3.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -324,6 +324,12 @@
             <trans-unit id="attribute_overview.table.header.example_value">
                 <source>Example value</source>
             </trans-unit>
+            <trans-unit id="extconf.fileContentMaxBytes">
+                <source>PDF content size limit in bytes: Longer text of a PDF file is cut. Leave empty for the default of 8000 bytes.</source>
+            </trans-unit>
+            <trans-unit id="extconf.recurringLinesMinPages">
+                <source>Pages for removing repeated lines: The number of pages from which repeated headers and footers of a PDF are removed, at least 2. Leave empty for the default of 3.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>
