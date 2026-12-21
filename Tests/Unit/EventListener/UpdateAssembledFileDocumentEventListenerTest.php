@@ -504,11 +504,11 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
      *
      * @param string                                   $fixture         The file name of the fixture
      * @param array<string, int|string|bool>|Exception $configuration   The extension configuration, or the failure that reading it raises
-     * @param int                                      $maxContentBytes The limit given to the constructor
+     * @param int|null                                 $maxContentBytes The limit given to the constructor, none when NULL
      *
      * @return string The extracted content
      */
-    private function extractContent(string $fixture, array|Exception $configuration, int $maxContentBytes = 8000): string
+    private function extractContent(string $fixture, array|Exception $configuration, ?int $maxContentBytes = null): string
     {
         [$event, $document, $fileRepositoryMock] = $this->createPdfFileEvent(
             11,
@@ -525,12 +525,18 @@ final class UpdateAssembledFileDocumentEventListenerTest extends TestCase
             $extensionConfiguration->method('get')->willReturn($configuration);
         }
 
-        $listener = new UpdateAssembledFileDocumentEventListener(
-            $fileRepositoryMock,
-            self::createStub(LoggerInterface::class),
-            $maxContentBytes,
-            $extensionConfiguration,
-        );
+        $arguments = [
+            'fileRepository'         => $fileRepositoryMock,
+            'logger'                 => self::createStub(LoggerInterface::class),
+            'extensionConfiguration' => $extensionConfiguration,
+        ];
+
+        // Only a given limit is passed, so that the default of the listener applies otherwise
+        if ($maxContentBytes !== null) {
+            $arguments['maxContentBytes'] = $maxContentBytes;
+        }
+
+        $listener = new UpdateAssembledFileDocumentEventListener(...$arguments);
 
         $listener($event);
 
