@@ -57,7 +57,7 @@ groups, news records with such a restriction, the pages below a restricted
 page that extends its access to its subpages, pages in a backend user
 section, and the translations of these records.
 
-A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by their inline relation to the content elements. A restricted content element is also left out of the text of its page.
+A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by an inline relation to the content elements that has a ``foreign_field`` and no ``foreign_table_field``. A content element that a restricted record holds in another way, an MM relation included, needs a restriction of its own. A restricted content element is also left out of the text of its page.
 
 The option is on by default. It is switched off in the extension
 configuration, for example in :file:`config/system/additional.php`:
@@ -73,8 +73,9 @@ To switch it on again, set ``true``. Removing the line is not enough where TYPO3
 
 When the access to a record or to a page tree changes, the documents of
 the records that became restricted are removed from every available index, and the
-records that became public are queued again. The content elements inside a
-container or a news record are decided again when its access changes. A
+records that became public are queued again. The content elements that a
+container, a content element or a news record holds in one of these ways are
+decided again when its access changes. A
 lookup that fails is logged and leaves the content as it is until the record
 is saved again or the index is rebuilt. The queue worker checks every queue
 item once more before it indexes the record.

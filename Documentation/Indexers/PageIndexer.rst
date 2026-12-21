@@ -49,7 +49,7 @@ Some content element types hold their entries as content elements of their own, 
 *   The parent is taken if it is visible and either stands in a column that is not listed or is such an inline child itself.
 *   The child in a listed column has to be visible and on the same page, and the column named by ``foreign_field`` of the inline field of the parent type has to hold the UID of the parent.
 *   While :ref:`restricted content <configuration-restricted-content>` is kept out of the index, a child is left out if it or any inline parent above it is restricted.
-*   :confval:`indexing-service-content-element-types` applies to the type of each element on its own, so the type of a child has to be selected.
+*   :confval:`indexing-service-content-element-types` applies to the type of each element on its own, so where types are selected, that of a child has to be among them.
 *   The inline fields are read from the TCA of the parent type. They need ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with ``foreign_table_field`` or ``foreign_match_fields`` are not followed, and neither are MM relations, which have no ``foreign_field``.
 
 ..  _indexers-page-inline-children-event:
