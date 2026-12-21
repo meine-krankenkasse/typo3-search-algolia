@@ -46,6 +46,11 @@ use const ARRAY_FILTER_USE_BOTH;
 class ContentExtractor
 {
     /**
+     * The default number of pages a text needs before its recurring lines are removed.
+     */
+    public const int DEFAULT_RECURRING_LINES_MIN_PAGES = 3;
+
+    /**
      * The share of pages a line must appear on to count as a recurring
      * header/footer, used by removeRecurringLines().
      */
@@ -160,8 +165,10 @@ class ContentExtractor
      *
      * @return string The pages joined into a single string with recurring lines removed
      */
-    public static function removeRecurringLines(array $pageTexts, int $minPages = 3): string
-    {
+    public static function removeRecurringLines(
+        array $pageTexts,
+        int $minPages = self::DEFAULT_RECURRING_LINES_MIN_PAGES,
+    ): string {
         $pageCount = count($pageTexts);
 
         if ($pageCount < $minPages) {
