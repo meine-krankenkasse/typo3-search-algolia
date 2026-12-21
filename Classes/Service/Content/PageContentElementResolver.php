@@ -72,7 +72,7 @@ final readonly class PageContentElementResolver implements PageContentElementRes
         while ($pending !== []) {
             $index = array_pop($pending);
 
-            // A visitor who may not see the parent or what holds it does not see its children either
+            // A parent without an open chain of inline parents keeps its children back
             if (!isset($openChain[$index])) {
                 continue;
             }
