@@ -14,7 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener;
 use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
@@ -27,6 +27,9 @@ use TYPO3\CMS\Core\Site\Entity\SiteInterface;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_keys;
+use function in_array;
+
 /**
  * Event listener for enhancing page documents with site-specific information and content.
  *
@@ -36,7 +39,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * - Site domain (for identifying which site the page belongs to)
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
- * - Page content (optionally, by aggregating content from all content elements on the page)
+ * - Page content (optionally, by aggregating content from the content elements the page renders)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the
@@ -71,20 +74,20 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * This constructor injects the services needed for enhancing page documents:
      * - The SiteFinder service for retrieving site information and generating URLs
-     * - The ContentRepository for accessing content elements on pages
+     * - The content element resolver for the elements a page renders
      * - The TypoScriptService for retrieving configuration values
      *
      * These services work together to provide the necessary information for
      * enhancing page documents with site-specific information and content,
      * making search results more useful and comprehensive.
      *
-     * @param SiteFinder                 $siteFinder        The TYPO3 site finder service
-     * @param ContentRepositoryInterface $contentRepository The repository for accessing content elements
-     * @param TypoScriptServiceInterface $typoScriptService The service for accessing TypoScript configuration
+     * @param SiteFinder                          $siteFinder             The TYPO3 site finder service
+     * @param PageContentElementResolverInterface $contentElementResolver The resolver of the elements a page renders
+     * @param TypoScriptServiceInterface          $typoScriptService      The service for accessing TypoScript configuration
      */
     public function __construct(
         private readonly SiteFinder $siteFinder,
-        private readonly ContentRepositoryInterface $contentRepository,
+        private readonly PageContentElementResolverInterface $contentElementResolver,
         private readonly TypoScriptServiceInterface $typoScriptService,
     ) {
     }
@@ -104,7 +107,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *    - Last changed timestamp (for sorting and filtering by modification date)
      *    - Page URL (for linking to the page in search results)
      * 6. If the indexing service is configured to include content elements,
-     *    adds the aggregated content from all content elements on the page
+     *    adds the aggregated content from the content elements the page renders
      *
      * These enhancements make page search results more useful by providing both
      * the necessary metadata for display and filtering, as well as the actual
@@ -242,16 +245,16 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
     }
 
     /**
-     * Aggregates and processes the content from all content elements on a page.
+     * Aggregates and processes the content of the elements a page renders.
      *
-     * This helper method retrieves all content elements on the specified page,
+     * This helper method asks the resolver for the elements the page renders,
      * extracts their content, and combines it into a single text string for
      * full-text indexing. The process involves:
      *
-     * 1. Retrieving content elements from the database using the ContentRepository
-     * 2. Filtering elements by content element type (indexing service) and leaving out the
-     *    colPos values excluded via TypoScript
-     * 3. Extracting content from specific fields of each content element based on TypoScript configuration
+     * 1. Resolving the elements, where the colPos values excluded via TypoScript
+     *    only let inline children in
+     * 2. Filtering the elements by the content element types of the indexing service
+     * 3. Extracting content from the fields of each element mapped in TypoScript
      * 4. Cleaning and normalizing the content using ContentExtractor
      * 5. Combining all content into a single string with proper spacing between elements
      *
@@ -261,7 +264,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * @param int $pageId The ID of the page to extract content from
      *
-     * @return string|null The combined and processed content from all content elements, or null if empty
+     * @return string|null The combined and processed content, or null if empty
      *
      * @throws Exception If a database error occurs during content retrieval
      */
@@ -281,22 +284,23 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
             true
         );
 
-        $excludedColPos = $this->typoScriptService
-            ->getExcludedColPos(PageIndexer::TABLE);
-
-        $rows = $this->contentRepository
-            ->findAllByPid(
-                $pageId,
-                array_keys($contentElementFields),
-                $contentElementTypes,
-                $excludedColPos
-            );
+        $rows = $this->contentElementResolver->resolve(
+            $pageId,
+            $this->typoScriptService->getExcludedColPos(PageIndexer::TABLE)
+        );
 
         $content = '';
 
         foreach ($rows as $row) {
-            foreach ($row as $fieldContent) {
-                $content .= $fieldContent . "\n";
+            if (
+                ($contentElementTypes !== [])
+                && !in_array((string) $row['CType'], $contentElementTypes, true)
+            ) {
+                continue;
+            }
+
+            foreach (array_keys($contentElementFields) as $field) {
+                $content .= ($row[$field] ?? '') . "\n";
             }
         }
 

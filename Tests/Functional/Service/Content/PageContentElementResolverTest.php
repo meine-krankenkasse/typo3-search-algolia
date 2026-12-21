@@ -15,7 +15,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\InlineChildFields;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolver;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
-use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsInlineChildRelationTrait;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsContentElementTypesTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,32 +37,7 @@ use function sort;
 #[UsesClass(InlineChildFields::class)]
 final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 {
-    use AddsInlineChildRelationTrait;
-
-    /**
-     * The UID of the page whose elements are resolved.
-     */
-    private const int PAGE = 2;
-
-    /**
-     * A colPos the resolver takes elements from.
-     */
-    private const int OPEN = 1;
-
-    /**
-     * The colPos that is excluded, the one of inline children.
-     */
-    private const int EXCLUDED = 9999;
-
-    /**
-     * A timestamp in the past, for an end time that has passed.
-     */
-    private const int LONG_AGO = 1;
-
-    /**
-     * A timestamp in the future, for a start time that is not reached.
-     */
-    private const int FAR_FUTURE = 2147483647;
+    use AddsContentElementTypesTrait;
 
     /**
      * The resolver under test, as the container provides it.
@@ -74,81 +49,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     {
         parent::setUp();
 
-        // The database file is replaced between tests, an open connection would keep the old schema.
-        // Closing it also drops the registered GREATEST function, which these tests do not call.
-        $this->getConnectionPool()->getConnectionForTable('tt_content')->close();
-
-        $this->addInlineChildRelation();
-        $this->addColumn('tx_test_column_parent', 'INT DEFAULT 0 NOT NULL');
-        $this->addColumn('tx_test_text_parent', "VARCHAR(255) DEFAULT '' NOT NULL");
-
-        foreach (
-            [
-                'tx_test_column_children' => 'tx_test_column_parent',
-                'tx_test_text_children'   => 'tx_test_text_parent',
-                'tx_test_ghost_children'  => 'tx_test_ghost_parent',
-            ] as $column => $foreignField
-        ) {
-            $GLOBALS['TCA']['tt_content']['columns'][$column] = [
-                'config' => [
-                    'type'          => 'inline',
-                    'foreign_table' => 'tt_content',
-                    'foreign_field' => $foreignField,
-                ],
-            ];
-        }
-
-        $GLOBALS['TCA']['tt_content']['palettes']['colSet2Columns'] = ['showitem' => 'tx_test_column_children'];
-
-        $types = [
-            'test_plain'     => 'header',
-            'test_accordion' => 'header, tx_test_children, tx_test_ghost_children',
-            'test_cards'     => '--palette--;;colSet2Columns',
-            'test_columns'   => 'tx_test_column_children',
-            'test_text'      => 'tx_test_text_children',
-        ];
-
-        foreach ($types as $type => $showitem) {
-            $GLOBALS['TCA']['tt_content']['types'][$type] = ['showitem' => $showitem];
-        }
+        $this->addContentElementTypes();
 
         $this->subject = $this->get(PageContentElementResolverInterface::class);
-    }
-
-    /**
-     * Adds a column to the content element table.
-     *
-     * @param string $column     The name of the column
-     * @param string $definition The SQL type of the column
-     */
-    private function addColumn(string $column, string $definition): void
-    {
-        $this->getConnectionPool()
-            ->getConnectionForTable('tt_content')
-            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' ' . $definition);
-    }
-
-    /**
-     * Inserts content elements, by default visible ones without a parent on the tested page.
-     *
-     * @param array<int, array<string, int|string>> $rows The column values by UID
-     */
-    private function insertElements(array $rows): void
-    {
-        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
-
-        foreach ($rows as $uid => $values) {
-            $connection->insert(
-                'tt_content',
-                $values + [
-                    'uid'    => $uid,
-                    'pid'    => self::PAGE,
-                    'CType'  => 'test_plain',
-                    'header' => 'Element ' . $uid,
-                    'colPos' => self::OPEN,
-                ],
-            );
-        }
     }
 
     /**
