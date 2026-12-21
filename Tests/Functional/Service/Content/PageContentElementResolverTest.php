@@ -21,7 +21,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use Throwable;
 
 use function array_column;
 use function array_is_list;
@@ -40,16 +39,34 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 {
     use AddsInlineChildRelationTrait;
 
+    /**
+     * The UID of the page whose elements are resolved.
+     */
     private const int PAGE = 2;
 
+    /**
+     * A colPos the resolver takes elements from.
+     */
     private const int OPEN = 1;
 
+    /**
+     * The colPos that is excluded, the one of inline children.
+     */
     private const int EXCLUDED = 9999;
 
+    /**
+     * A timestamp in the past, for an end time that has passed.
+     */
     private const int LONG_AGO = 1;
 
+    /**
+     * A timestamp in the future, for a start time that is not reached.
+     */
     private const int FAR_FUTURE = 2147483647;
 
+    /**
+     * The resolver under test, as the container provides it.
+     */
     private PageContentElementResolverInterface $subject;
 
     #[Override]
@@ -57,7 +74,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     {
         parent::setUp();
 
-        // The database file is replaced between tests, an open connection would keep the old schema
+        // The database file is replaced between tests, an open connection would keep the old schema.
+        // Closing it also drops the registered GREATEST function, which these tests do not call.
         $this->getConnectionPool()->getConnectionForTable('tt_content')->close();
 
         $this->addInlineChildRelation();
@@ -98,20 +116,16 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Adds a column to the content element table unless it exists already.
+     * Adds a column to the content element table.
      *
      * @param string $column     The name of the column
      * @param string $definition The SQL type of the column
      */
     private function addColumn(string $column, string $definition): void
     {
-        try {
-            $this->getConnectionPool()
-                ->getConnectionForTable('tt_content')
-                ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' ' . $definition);
-        } catch (Throwable) {
-            // The column exists from an earlier test of the same run
-        }
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' ' . $definition);
     }
 
     /**
@@ -267,8 +281,14 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         yield 'two parent fields, one parent valid' => [
             [
                 10 => ['CType' => 'test_cards'],
-                11 => $columnChild + ['tx_test_parent' => 99],
+                11 => $columnChild + ['tx_test_parent' => 20],
+                20 => $accordion + ['hidden' => 1],
             ],
+            [10, 11],
+        ];
+
+        yield "taken parent that is its own child's child" => [
+            [10 => $accordion + ['tx_test_parent' => 11], 11 => $accordion + $child],
             [10, 11],
         ];
 
@@ -305,6 +325,19 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         ]);
 
         self::assertSame([10, 11], $this->resolveUids([]));
+    }
+
+    #[Test]
+    public function resolveKeepsTheOrderOfTheQuery(): void
+    {
+        $this->insertElements([
+            10 => ['colPos' => self::EXCLUDED, 'tx_test_parent' => 20],
+            20 => ['CType' => 'test_accordion'],
+        ]);
+
+        $rows = $this->subject->resolve(self::PAGE, [self::EXCLUDED]);
+
+        self::assertSame([10, 20], array_column($rows, 'uid'));
     }
 
     #[Test]
