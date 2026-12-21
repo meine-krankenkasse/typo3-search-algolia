@@ -61,6 +61,7 @@ trait AddsContentElementTypesTrait
         $this->addColumn('tx_test_column_parent', 'INT DEFAULT 0 NOT NULL');
         $this->addColumn('tx_test_text_parent', "VARCHAR(255) DEFAULT '' NOT NULL");
         $this->addColumn('tx_test_override_parent', 'INT DEFAULT 0 NOT NULL');
+        $this->addColumn('tx_test_partial_parent', 'INT DEFAULT 0 NOT NULL');
 
         // The foreign field of tx_test_ghost_children names no database column
         foreach (
@@ -93,6 +94,17 @@ trait AddsContentElementTypesTrait
         foreach ($types as $type => $showitem) {
             $GLOBALS['TCA']['tt_content']['types'][$type] = ['showitem' => $showitem];
         }
+
+        // The column is an inline relation, the type only names the column of the children
+        $GLOBALS['TCA']['tt_content']['columns']['tx_test_partial_children'] = [
+            'config' => ['type' => 'inline', 'foreign_table' => 'tt_content'],
+        ];
+        $GLOBALS['TCA']['tt_content']['types']['test_partial'] = [
+            'showitem'         => 'tx_test_partial_children',
+            'columnsOverrides' => [
+                'tx_test_partial_children' => ['config' => ['foreign_field' => 'tx_test_partial_parent']],
+            ],
+        ];
 
         // This relation exists for one type only, the column itself is none
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_override_children'] = [

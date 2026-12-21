@@ -172,6 +172,15 @@ final class PageContentTest extends AbstractFunctionalTestCase
             null,
         ];
 
+        yield 'foreign field named by the type only, parent with a user group' => [
+            [
+                10 => ['CType' => 'test_partial', 'fe_group' => '1'],
+                11 => ['colPos' => self::EXCLUDED, 'tx_test_partial_parent' => 10],
+            ],
+            '',
+            null,
+        ];
+
         yield 'excluded child, parent with fe_group -1' => [
             [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
             '',
