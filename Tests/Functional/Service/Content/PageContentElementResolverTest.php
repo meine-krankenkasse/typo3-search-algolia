@@ -300,7 +300,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11],
         ];
 
-        // A ring of inline relations has no top element, so no chain above its elements is open
+        // A ring of inline relations has no top element, so it is not open by itself
         yield "taken parent that is its own child's child" => [
             [10 => $accordion + ['tx_test_parent' => 11], 11 => $accordion + $child],
             [10],
