@@ -49,6 +49,16 @@ trait AddsContentElementTypesTrait
     private const int FAR_FUTURE = 2147483647;
 
     /**
+     * The states in which a record is not visible, by their label in a data set.
+     */
+    private const array UNAVAILABLE = [
+        'hidden'                => ['hidden' => 1],
+        'deleted'               => ['deleted' => 1],
+        'past its end time'     => ['endtime' => self::LONG_AGO],
+        'before its start time' => ['starttime' => self::FAR_FUTURE],
+    ];
+
+    /**
      * Adds the content element types and the columns their inline relations need.
      */
     private function addContentElementTypes(): void
@@ -95,13 +105,15 @@ trait AddsContentElementTypesTrait
             $GLOBALS['TCA']['tt_content']['types'][$type] = ['showitem' => $showitem];
         }
 
-        // The column is an inline relation, the type only names the column of the children
+        // The column is an inline relation, but only the type names the column of the children.
+        // The override of the header is no relation and comes first, so the reading has to go on.
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_partial_children'] = [
             'config' => ['type' => 'inline', 'foreign_table' => 'tt_content'],
         ];
         $GLOBALS['TCA']['tt_content']['types']['test_partial'] = [
             'showitem'         => 'tx_test_partial_children',
             'columnsOverrides' => [
+                'header'                   => ['config' => ['max' => 10]],
                 'tx_test_partial_children' => ['config' => ['foreign_field' => 'tx_test_partial_parent']],
             ],
         ];

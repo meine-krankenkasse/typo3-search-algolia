@@ -26,6 +26,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BeforeInlineChildrenFollowedEvent::class)]
 final class BeforeInlineChildrenFollowedEventTest extends TestCase
 {
+    /**
+     * The event follows the children until a listener skips them.
+     */
     #[Test]
     public function followsChildrenUntilTheyAreSkipped(): void
     {

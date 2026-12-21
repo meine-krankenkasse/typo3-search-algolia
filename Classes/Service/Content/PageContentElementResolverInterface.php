@@ -24,12 +24,12 @@ interface PageContentElementResolverInterface
 {
     /**
      * Returns the visible live content elements of a page outside the excluded
-     * columns and, in any column, their inline children. Without excluded columns
-     * all visible live elements are returned. User groups are not looked at, the
-     * caller decides which of the elements a visitor may see.
+     * columns and, in any column, their inline children on every level. Without
+     * excluded columns all visible live elements are returned. User groups are not
+     * looked at, the caller decides which of the elements a visitor may see.
      * A listener of BeforeInlineChildrenFollowedEvent can stop the inline relations
-     * of a parent from being followed. This does not affect children in columns
-     * that are not excluded or held by another followed parent.
+     * of a parent from being followed. Children in columns that are not excluded
+     * are not affected, and neither are children that another followed parent holds.
      *
      * @param int   $pageId        The UID of the page
      * @param int[] $excludeColPos The colPos values whose elements are only taken as inline children

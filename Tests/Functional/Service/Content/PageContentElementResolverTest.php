@@ -119,14 +119,7 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
             [10, 11, 12],
         ];
 
-        $unavailable = [
-            'hidden'                => ['hidden' => 1],
-            'deleted'               => ['deleted' => 1],
-            'past its end time'     => ['endtime' => self::LONG_AGO],
-            'before its start time' => ['starttime' => self::FAR_FUTURE],
-        ];
-
-        foreach ($unavailable as $label => $state) {
+        foreach (self::UNAVAILABLE as $label => $state) {
             yield 'excluded child, parent ' . $label => [[10 => $accordion + $state, 11 => $child], []];
 
             yield 'excluded child ' . $label . ', parent taken' => [
