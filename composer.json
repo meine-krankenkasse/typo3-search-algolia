@@ -64,11 +64,11 @@
             "advisories": {
                 "ignore": {
                     "typo3/cms-core": "This release line stays on TYPO3 v12.4, which is EOL and whose public releases are flagged. TYPO3 v13 and v14 have their own release lines (WEB-1351).",
-                    "typo3/cms-backend": "This release line stays on TYPO3 v12.4, which is EOL and whose public releases are flagged. TYPO3 v13 and v14 have their own release lines (WEB-1351).",
-                    "typo3/cms-extbase": "This release line stays on TYPO3 v12.4, which is EOL and whose public releases are flagged. TYPO3 v13 and v14 have their own release lines (WEB-1351).",
-                    "typo3/cms-frontend": "This release line stays on TYPO3 v12.4, which is EOL and whose public releases are flagged. TYPO3 v13 and v14 have their own release lines (WEB-1351)."
+                    "typo3/cms-backend": "This release line stays on TYPO3 v12.4, which is EOL and whose public releases are flagged. TYPO3 v13 and v14 have their own release lines (WEB-1351)."
                 },
                 "ignore-id": {
+                    "PKSA-2h1r-5x3n-26n8": "TYPO3-CORE-SA-2026-037 (cms-extbase): there is no public fix for the EOL TYPO3 v12.4 this release line stays on (WEB-1351).",
+                    "PKSA-d6n7-kcg3-2nsp": "TYPO3-CORE-SA-2026-031 (cms-frontend): there is no public fix for the EOL TYPO3 v12.4 this release line stays on (WEB-1351).",
                     "PKSA-cbx2-m9db-bmzd": "ELTS: enshrined/svg-sanitize - no public fix for TYPO3 12, requires ELTS license",
                     "PKSA-6j95-1jtb-x6wc": "ELTS: enshrined/svg-sanitize - no public fix for TYPO3 12, requires ELTS license",
                     "PKSA-8j6w-3kr7-s9xk": "ELTS: enshrined/svg-sanitize - no public fix for TYPO3 12, requires ELTS license"
