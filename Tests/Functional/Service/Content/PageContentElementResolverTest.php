@@ -486,7 +486,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Listeners are only asked about a parent whose children could be added.
+     * No event is dispatched for a parent without an open chain, for a type without
+     * inline fields or without excluded columns.
      *
      * @param array<int, array<string, int|string>> $rows
      * @param list<int>                             $excludeColPos
