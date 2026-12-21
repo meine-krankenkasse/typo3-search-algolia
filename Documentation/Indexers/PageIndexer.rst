@@ -22,8 +22,7 @@ page out of the index. The option is on the :guilabel:`Behavior` tab.
 Excluding content columns
 =========================
 
-The TypoScript option ``excludeColPos`` leaves the content elements of the
-given columns out of the page's ``content`` field. It only has an effect if
+The TypoScript option ``excludeColPos`` leaves the content elements of the given columns out of the page's ``content`` field, except for :ref:`inline children <indexers-page-inline-children>`. It only has an effect if
 :confval:`indexing-service-include-content-elements` is set.
 
 The value is a comma-separated list of ``colPos`` values in plain integer
@@ -38,6 +37,46 @@ the option is empty or not set, content elements of every column are indexed.
 
 The extension does not assign a value itself, so a value set by a site package
 stays in effect.
+
+..  _indexers-page-inline-children:
+
+Inline child elements
+=====================
+
+Some content element types hold their entries as content elements of their own, connected by an inline (IRRE) field, for example the entries of an accordion. Such children are often stored in a column that the page templates do not render on its own. An inline child of a content element that is taken for the page is therefore indexed whatever its column.
+
+*   A visible element is one of the live version of the page that is not hidden, not deleted and inside its publication window.
+*   The parent is taken if it is visible and either stands in a column that is not listed or is such an inline child itself.
+*   The child in a listed column has to be visible and on the same page, and the column named by ``foreign_field`` of the inline field of the parent type has to hold the UID of the parent.
+*   While :ref:`restricted content <configuration-restricted-content>` is kept out of the index, a child is left out if it or any inline parent above it is restricted.
+*   :confval:`indexing-service-content-element-types` applies to the type of each element on its own, so the type of a child has to be selected.
+*   The inline fields are read from the TCA of the parent type. They need ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with ``foreign_table_field`` or ``foreign_match_fields`` and MM relations are not followed.
+
+..  _indexers-page-inline-children-event:
+
+Not following an element
+------------------------
+
+A site can hide a content element by means the rules above do not know, for example through a field of its own. Before the inline relations of an element are followed, the event ``MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent`` is dispatched. A listener reads the element with ``getElement()``, all visible live elements of the page with ``getPageElements()`` and the excluded columns with ``getExcludedColPos()``, and calls ``skipChildren()`` so that the inline relations of this element are not followed. This does not affect the text of the element itself, children in a column that is not listed or children that another followed element holds. The event is not dispatched while ``excludeColPos`` is not set.
+
+..  code-block:: php
+    :caption: EXT:my_site_package/Classes/EventListener/KeepInlineChildrenOut.php
+
+    namespace Vendor\MySitePackage\EventListener;
+
+    use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
+    use TYPO3\CMS\Core\Attribute\AsEventListener;
+
+    #[AsEventListener('my-site-package/keep-inline-children-out')]
+    final class KeepInlineChildrenOut
+    {
+        public function __invoke(BeforeInlineChildrenFollowedEvent $event): void
+        {
+            if ((int) ($event->getElement()['tx_mysitepackage_members_only'] ?? 0) === 1) {
+                $event->skipChildren();
+            }
+        }
+    }
 
 ..  _indexers-page-fields:
 

@@ -22,6 +22,10 @@ services:
         alias: MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy
         public: true
 
+    MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface:
+        alias: MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolver
+        public: true
+
     # Commands
     MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand:
         tags:

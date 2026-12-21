@@ -1,0 +1,306 @@
+<?php
+
+/**
+ * This file is part of the package meine-krankenkasse/typo3-search-algolia.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\EventListener;
+
+use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocumentEventListener;
+use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
+use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\InlineChildFields;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolver;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsContentElementTypesTrait;
+use Override;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Site\SiteFinder;
+
+/**
+ * Functional tests for the content of a page record, built from database rows
+ * by the repository, the resolver and the page listener.
+ *
+ * @author  Rico Sonntag <rico.sonntag@netresearch.de>
+ * @license Netresearch https://www.netresearch.de
+ * @link    https://www.netresearch.de
+ */
+#[CoversClass(UpdateAssembledPageDocumentEventListener::class)]
+#[UsesClass(AbstractIndexer::class)]
+#[UsesClass(AccessRestrictionPolicy::class)]
+#[UsesClass(AfterDocumentAssembledEvent::class)]
+#[UsesClass(BeforeInlineChildrenFollowedEvent::class)]
+#[UsesClass(ContentExtractor::class)]
+#[UsesClass(ContentRepository::class)]
+#[UsesClass(Document::class)]
+#[UsesClass(InlineChildFields::class)]
+#[UsesClass(PageContentElementResolver::class)]
+final class PageContentTest extends AbstractFunctionalTestCase
+{
+    use AddsContentElementTypesTrait;
+
+    /**
+     * Adds the content element types with inline children.
+     */
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->addContentElementTypes();
+    }
+
+    /**
+     * Returns content element rows, the selected content element types and the
+     * content of the page record.
+     *
+     * @return iterable<string, array{array<int, array<string, int|string>>, string, string|null}>
+     */
+    public static function pageProvider(): iterable
+    {
+        $accordion = ['CType' => 'test_accordion'];
+        $child     = ['colPos' => self::EXCLUDED, 'tx_test_parent' => 10];
+        $both      = 'Element 10 Element 11';
+
+        yield 'page without elements' => [[], '', null];
+
+        yield 'open, no parent' => [[10 => []], '', 'Element 10'];
+
+        yield 'excluded, no parent' => [[10 => ['colPos' => self::EXCLUDED]], '', null];
+
+        yield 'open, parent field set, parent hidden' => [
+            [10 => $accordion + ['hidden' => 1], 11 => ['tx_test_parent' => 10]],
+            '',
+            'Element 11',
+        ];
+
+        yield 'excluded child of a taken parent with the field' => [[10 => $accordion, 11 => $child], '', $both];
+
+        $unavailable = [
+            'hidden'                => ['hidden' => 1],
+            'deleted'               => ['deleted' => 1],
+            'past its end time'     => ['endtime' => self::LONG_AGO],
+            'before its start time' => ['starttime' => self::FAR_FUTURE],
+        ];
+
+        foreach ($unavailable as $label => $state) {
+            yield 'excluded child, parent ' . $label => [[10 => $accordion + $state, 11 => $child], '', null];
+
+            yield 'excluded child ' . $label . ', parent taken' => [
+                [10 => $accordion, 11 => $child + $state],
+                '',
+                'Element 10',
+            ];
+        }
+
+        yield 'excluded child, parent type without the field' => [[10 => [], 11 => $child], '', 'Element 10'];
+
+        yield 'excluded child, parent on another page' => [
+            [10 => $accordion + ['pid' => 3], 11 => $child],
+            '',
+            null,
+        ];
+
+        yield 'excluded child of an excluded child, whole chain taken' => [
+            [
+                10 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 20],
+                11 => $child,
+                20 => $accordion,
+            ],
+            '',
+            'Element 10 Element 11 Element 20',
+        ];
+
+        yield 'excluded child of an excluded child, grandparent hidden' => [
+            [
+                10 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 20],
+                11 => $child,
+                20 => $accordion + ['hidden' => 1],
+            ],
+            '',
+            null,
+        ];
+
+        yield 'excluded child with a user group' => [
+            [10 => $accordion, 11 => $child + ['fe_group' => '1']],
+            '',
+            'Element 10',
+        ];
+
+        yield 'excluded child with fe_group -1' => [
+            [10 => $accordion, 11 => $child + ['fe_group' => '-1']],
+            '',
+            $both,
+        ];
+
+        // A restricted element is left out itself, and everything it holds with it
+        yield 'excluded child, parent with a user group' => [
+            [10 => $accordion + ['fe_group' => '1'], 11 => $child],
+            '',
+            null,
+        ];
+
+        $overrideChild = ['colPos' => self::EXCLUDED, 'tx_test_override_parent' => 10];
+
+        yield 'relation of one type only, open parent' => [
+            [10 => ['CType' => 'test_override'], 11 => $overrideChild],
+            '',
+            $both,
+        ];
+
+        yield 'relation of one type only, parent with a user group' => [
+            [10 => ['CType' => 'test_override', 'fe_group' => '1'], 11 => $overrideChild],
+            '',
+            null,
+        ];
+
+        yield 'foreign field named by the type only, parent with a user group' => [
+            [
+                10 => ['CType' => 'test_partial', 'fe_group' => '1'],
+                11 => ['colPos' => self::EXCLUDED, 'tx_test_partial_parent' => 10],
+            ],
+            '',
+            null,
+        ];
+
+        yield 'excluded child, parent with fe_group -1' => [
+            [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
+            '',
+            $both,
+        ];
+
+        yield 'excluded child, user group above the open parent' => [
+            [
+                10 => $accordion + ['tx_test_parent' => 20],
+                11 => $child,
+                20 => $accordion + ['fe_group' => '1'],
+            ],
+            '',
+            null,
+        ];
+
+        yield 'open workspace row' => [[10 => $accordion, 11 => ['t3ver_wsid' => 1]], '', 'Element 10'];
+
+        yield 'excluded workspace row' => [
+            [10 => $accordion, 11 => $child + ['t3ver_wsid' => 1]],
+            '',
+            'Element 10',
+        ];
+
+        yield 'excluded child, CType not selected' => [
+            [10 => $accordion, 11 => $child],
+            'test_accordion',
+            'Element 10',
+        ];
+
+        yield 'excluded child, CType selected, CType of the parent not selected' => [
+            [10 => $accordion, 11 => $child],
+            'test_plain',
+            'Element 11',
+        ];
+
+        yield 'string column as foreign field' => [
+            [10 => ['CType' => 'test_text'], 11 => ['colPos' => self::EXCLUDED, 'tx_test_text_parent' => '10']],
+            '',
+            $both,
+        ];
+
+        $columnChild = ['colPos' => self::EXCLUDED, 'tx_test_column_parent' => 10];
+
+        yield 'field offered through a palette' => [
+            [10 => ['CType' => 'test_cards'], 11 => $columnChild],
+            '',
+            $both,
+        ];
+
+        // test_cards and test_columns offer the same foreign field
+        yield 'foreign field used by two types, parent of the second type' => [
+            [10 => ['CType' => 'test_columns'], 11 => $columnChild],
+            '',
+            $both,
+        ];
+
+        yield 'two parent fields, one parent valid' => [
+            [
+                10 => ['CType' => 'test_cards'],
+                11 => $columnChild + ['tx_test_parent' => 20],
+                20 => $accordion + ['hidden' => 1],
+            ],
+            '',
+            $both,
+        ];
+
+        yield "excluded rows that are each other's parent" => [
+            [
+                10 => $accordion + ['colPos' => self::EXCLUDED, 'tx_test_parent' => 11],
+                11 => $accordion + $child,
+            ],
+            '',
+            null,
+        ];
+    }
+
+    /**
+     * The content of the page record holds the text of those elements taken for the
+     * page whose type is selected.
+     *
+     * @param array<int, array<string, int|string>> $rows
+     */
+    #[Test]
+    #[DataProvider('pageProvider')]
+    public function invokeIndexesTheTextOfTheTakenElements(array $rows, string $selectedTypes, ?string $expected): void
+    {
+        $this->insertElements($rows);
+
+        $typoScriptService = self::createStub(TypoScriptServiceInterface::class);
+        $typoScriptService->method('getFieldMappingByType')
+            ->willReturn(['header' => 'title', 'bodytext' => 'content']);
+        $typoScriptService->method('getExcludedColPos')
+            ->willReturn([self::EXCLUDED]);
+
+        $indexingService = self::createStub(IndexingService::class);
+        $indexingService->method('isIncludeContentElements')
+            ->willReturn(true);
+        $indexingService->method('getContentElementTypes')
+            ->willReturn($selectedTypes);
+
+        $indexer  = self::createStub(PageIndexer::class);
+        $record   = ['uid' => self::PAGE, 'pid' => 0];
+        $document = new Document($indexer, $record);
+
+        $listener = new UpdateAssembledPageDocumentEventListener(
+            $this->get(SiteFinder::class),
+            new PageContentElementResolver(
+                new ContentRepository($this->getConnectionPool()),
+                new InlineChildFields(),
+                $this->get(EventDispatcherInterface::class),
+            ),
+            $typoScriptService,
+            new AccessRestrictionPolicy(
+                $this->getConnectionPool(),
+                $this->get(ExtensionConfiguration::class),
+            ),
+        );
+        $listener(new AfterDocumentAssembledEvent($document, $indexer, $indexingService, $record));
+
+        self::assertSame($expected, $document->getFields()['content'] ?? null);
+    }
+}

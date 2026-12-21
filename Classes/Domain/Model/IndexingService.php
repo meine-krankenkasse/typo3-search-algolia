@@ -109,8 +109,8 @@ class IndexingService extends AbstractEntity
      * Flag indicating whether content elements should be included in page indexing.
      *
      * When this property is set to true and the indexing service is configured
-     * for pages, the content of all content elements on each page will be included
-     * in the page's search index document. This creates more comprehensive search
+     * for pages, the text of the content elements taken for each page will be
+     * included in the page's search index document. This creates more comprehensive search
      * results but may result in larger index documents.
      */
     protected bool $includeContentElements;
@@ -424,7 +424,7 @@ class IndexingService extends AbstractEntity
      * Returns whether content elements should be included in page indexing.
      *
      * This getter method indicates whether this indexing service is configured
-     * to include the content of all content elements on each page in the page's
+     * to include the text of the content elements taken for each page in the page's
      * search index document. When TRUE and the indexing service is configured for
      * pages, the content elements' text will be included in the page document.
      *
@@ -439,7 +439,7 @@ class IndexingService extends AbstractEntity
      * Sets whether content elements should be included in page indexing.
      *
      * This setter method allows changing whether this indexing service should
-     * include the content of all content elements on each page in the page's
+     * include the text of the content elements taken for each page in the page's
      * search index document. Setting this to TRUE creates more comprehensive search
      * results but may result in larger index documents.
      *

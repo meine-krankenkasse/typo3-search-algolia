@@ -14,9 +14,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener;
 use Doctrine\DBAL\Exception;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
@@ -29,8 +29,10 @@ use TYPO3\CMS\Core\Site\Entity\SiteInterface;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_values;
 use function in_array;
 
 /**
@@ -79,7 +81,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * This constructor injects the services needed for enhancing page documents:
      * - The SiteFinder service for retrieving site information and generating URLs
-     * - The ContentRepository for accessing content elements on pages
+     * - The content element resolver for the elements taken for a page
      * - The TypoScriptService for retrieving configuration values
      *
      * These services work together to provide the necessary information for
@@ -87,14 +89,14 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * making search results more useful and comprehensive.
      *
      * @param SiteFinder                            $siteFinder              The TYPO3 site finder service
-     * @param ContentRepositoryInterface            $contentRepository       The repository for accessing content elements
+     * @param PageContentElementResolverInterface   $contentElementResolver  The resolver of the elements taken for a page
      * @param TypoScriptServiceInterface            $typoScriptService       The service for accessing TypoScript configuration
      * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which content elements are closed
      *                                                                       to anonymous visitors, none if omitted
      */
     public function __construct(
         private readonly SiteFinder $siteFinder,
-        private readonly ContentRepositoryInterface $contentRepository,
+        private readonly PageContentElementResolverInterface $contentElementResolver,
         private readonly TypoScriptServiceInterface $typoScriptService,
         private readonly ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
     ) {
@@ -261,11 +263,11 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * extracts their content, and combines it into a single text string for
      * full-text indexing. The process involves:
      *
-     * 1. Retrieving content elements from the database using the ContentRepository
-     * 2. Filtering elements by content element type (indexing service), leaving out the
-     *    colPos values excluded via TypoScript and, while closed records are excluded, the
-     *    elements that are closed to anonymous visitors. The content stays empty when it
-     *    cannot be decided which elements are closed
+     * 1. Resolving the elements, where the colPos values excluded via TypoScript only let
+     *    inline children in
+     * 2. Filtering elements by content element type (indexing service) and, while closed
+     *    records are excluded, leaving out those closed to anonymous visitors. The content
+     *    stays empty when it cannot be decided which elements are closed
      * 3. Extracting content from specific fields of each content element based on TypoScript configuration
      * 4. Cleaning and normalizing the content using ContentExtractor
      * 5. Combining all content into a single string with proper spacing between elements
@@ -296,21 +298,13 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
             true,
         );
 
-        $excludedColPos = $this->typoScriptService
-            ->getExcludedColPos(PageIndexer::TABLE);
-
-        $rows = $this->findOpenContentElements(
-            $pageId,
-            array_keys($contentElementFields),
-            $contentElementTypes,
-            $excludedColPos,
-        );
+        $rows = $this->findOpenContentElements($pageId, $contentElementTypes);
 
         $content = '';
 
         foreach ($rows as $row) {
-            foreach ($row as $fieldContent) {
-                $content .= $fieldContent . "\n";
+            foreach (array_keys($contentElementFields) as $field) {
+                $content .= ($row[$field] ?? '') . "\n";
             }
         }
 
@@ -320,50 +314,42 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
     }
 
     /**
-     * Returns the content elements of a page that an anonymous visitor can see.
+     * Returns the content elements taken for a page that are of one of the selected
+     * types and that an anonymous visitor can see.
      *
      * Nothing is returned when it cannot be decided which elements are closed.
      *
      * @param int      $pageId              The page of the content elements
-     * @param string[] $columns             The columns to read
-     * @param string[] $contentElementTypes The content element types to filter by
-     * @param int[]    $excludedColPos      The columns of the page layout to leave out
+     * @param string[] $contentElementTypes The content element types to filter by, all if empty
      *
-     * @return array<int, array<string, mixed>> The rows with the requested columns
+     * @return array<int, array<string, int|float|string|null>> The full rows
      *
      * @throws Exception If a database error occurs
      */
     private function findOpenContentElements(
         int $pageId,
-        array $columns,
         array $contentElementTypes,
-        array $excludedColPos,
     ): array {
+        $rows = $this->contentElementResolver->resolve(
+            $pageId,
+            $this->typoScriptService->getExcludedColPos(PageIndexer::TABLE),
+        );
+
+        if ($contentElementTypes !== []) {
+            $rows = array_filter(
+                $rows,
+                static fn (array $row): bool => in_array((string) $row['CType'], $contentElementTypes, true),
+            );
+        }
+
         $policy = $this->accessRestrictionPolicy;
 
         if (
             !($policy instanceof AccessRestrictionPolicyInterface)
             || !$policy->isEnabled()
         ) {
-            return $this->contentRepository
-                ->findAllByPid(
-                    $pageId,
-                    $columns,
-                    $contentElementTypes,
-                    $excludedColPos,
-                );
+            return $rows;
         }
-
-        // The UID is read for the decision and removed again unless it was requested
-        $addsUid = !in_array('uid', $columns, true);
-
-        $rows = $this->contentRepository
-            ->findAllByPid(
-                $pageId,
-                $addsUid ? [...$columns, 'uid'] : $columns,
-                $contentElementTypes,
-                $excludedColPos,
-            );
 
         try {
             // The page itself is open, otherwise it would not be indexed
@@ -371,7 +357,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
                 ContentIndexer::TABLE,
                 array_map(
                     static fn (array $row): int => (int) $row['uid'],
-                    $rows,
+                    array_values($rows),
                 ),
                 [],
             );
@@ -387,20 +373,9 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
             return [];
         }
 
-        $openRows = [];
-
-        foreach ($rows as $row) {
-            if (in_array((int) $row['uid'], $closed, true)) {
-                continue;
-            }
-
-            if ($addsUid) {
-                unset($row['uid']);
-            }
-
-            $openRows[] = $row;
-        }
-
-        return $openRows;
+        return array_filter(
+            $rows,
+            static fn (array $row): bool => !in_array((int) $row['uid'], $closed, true),
+        );
     }
 }

@@ -30,6 +30,7 @@ use function array_intersect;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function array_replace_recursive;
 use function array_unique;
 use function array_values;
 use function explode;
@@ -596,13 +597,11 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 continue;
             }
 
-            foreach ($columns as $column) {
-                $config       = is_array($column) ? ($column['config'] ?? []) : [];
-                $foreignField = is_array($config) ? ($config['foreign_field'] ?? '') : '';
+            foreach ($this->columnConfigurations($definition, $columns) as $config) {
+                $foreignField = $config['foreign_field'] ?? '';
 
                 if (
-                    !is_array($config)
-                    || (($config['type'] ?? '') !== 'inline')
+                    (($config['type'] ?? '') !== 'inline')
                     || (($config['foreign_table'] ?? '') !== 'tt_content')
                     || (($config['foreign_table_field'] ?? '') !== '')
                     || !is_string($foreignField)
@@ -611,11 +610,52 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                     continue;
                 }
 
-                $relations[] = [(string) $parentTable, $foreignField, $parentGroupField];
+                // Several types can offer the same relation
+                $relations[$parentTable . '.' . $foreignField] = [(string) $parentTable, $foreignField, $parentGroupField];
             }
         }
 
-        return $relations;
+        return array_values($relations);
+    }
+
+    /**
+     * Returns the configurations of the columns of a table, those a record type
+     * overrides included.
+     *
+     * @param array<string, mixed>    $definition The TCA of the table
+     * @param array<array-key, mixed> $columns    The columns of the table
+     *
+     * @return list<array<array-key, mixed>> The configurations
+     */
+    private function columnConfigurations(array $definition, array $columns): array
+    {
+        $configurations = [];
+
+        foreach ($columns as $column) {
+            $config = is_array($column) ? ($column['config'] ?? []) : [];
+
+            if (is_array($config)) {
+                $configurations[] = $config;
+            }
+        }
+
+        $types = $definition['types'] ?? [];
+
+        foreach (is_array($types) ? $types : [] as $type) {
+            $overrides = is_array($type) ? ($type['columnsOverrides'] ?? []) : [];
+
+            foreach (is_array($overrides) ? $overrides : [] as $name => $override) {
+                $config = is_array($override) ? ($override['config'] ?? []) : [];
+                $column = $columns[$name] ?? [];
+                $base   = is_array($column) ? ($column['config'] ?? []) : [];
+
+                if (is_array($config) && is_array($base)) {
+                    $configurations[] = array_replace_recursive($base, $config);
+                }
+            }
+        }
+
+        return $configurations;
     }
 
     /**
