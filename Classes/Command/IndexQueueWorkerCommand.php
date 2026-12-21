@@ -183,13 +183,14 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * A record that the search engine rejects as too big is logged and removed
      * from the queue without being indexed. A record that is closed to anonymous
-     * visitors has its document removed and is not indexed. An item whose handling
-     * failed for an environment reason, such as a failed database query or a
-     * failed removal request, stays in the queue and is handled again by a later
-     * run that reaches it. A record that cannot be read, because it is deleted,
-     * hidden, not started yet, expired or missing, is not indexed either. Its
-     * document is removed, which also completes a removal that the search engine
-     * did not take earlier, and its queue item goes once that succeeded.
+     * visitors is not indexed, and its document is removed from every available
+     * indexing service. An item whose handling failed for an environment reason,
+     * such as a failed database query or a failed removal request, stays in the
+     * queue and is handled again by a later run that reaches it. A record that
+     * cannot be read, because it is deleted, hidden, not started yet, expired or
+     * missing, is not indexed either. Its document is removed from every available
+     * indexing service, which also completes a removal that the search engine did
+     * not take earlier, and its queue item goes once no such removal failed.
      *
      * @param int $documentsToIndex The maximum number of documents to process in this batch
      *
@@ -224,7 +225,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 continue;
             }
 
-            // The record is deleted, hidden or expired, so its document has to leave the index
+            // The record cannot be read, so its document has to leave the index
             if ($record === null) {
                 if ($this->removeDocumentOfMissingRecord($item)) {
                     $this->queueItemRepository->remove($item);
@@ -354,7 +355,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * @param QueueItem $item The queue item of the record
      *
-     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     * @return bool TRUE if the queue item is done, FALSE if it has to stay
      */
     private function removeDocumentOfMissingRecord(QueueItem $item): bool
     {
@@ -362,11 +363,28 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             return false;
         }
 
-        return $this->removeDocumentOfItem(
+        $removed = $this->removeDocumentOfItem(
             $this->recordHandler,
             $item,
             'A queue item was kept, because the document of its missing record could not be removed',
         );
+
+        // The removal does not reach a hidden or deleted indexing service
+        if (
+            $removed
+            && !($this->indexingServiceRepository->findByUid($item->getServiceUid()) instanceof IndexingService)
+        ) {
+            $this->logger?->warning(
+                'A document may stay in the index, because its indexing service is not available',
+                [
+                    'tableName'  => $item->getTableName(),
+                    'recordUid'  => $item->getRecordUid(),
+                    'serviceUid' => $item->getServiceUid(),
+                ],
+            );
+        }
+
+        return $removed;
     }
 
     /**
@@ -377,7 +395,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param QueueItem              $item           The queue item of the record
      * @param string                 $failureMessage The message that is logged when the removal failed
      *
-     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     * @return bool TRUE if no removal failed for an available indexing service, FALSE if the
+     *              queue item has to stay
      */
     private function removeDocumentOfItem(
         RecordHandlerInterface $recordHandler,
@@ -422,7 +441,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * @param QueueItem $item The queue item containing table name and record UID information
      *
-     * @return array<string, mixed>|false|null The record as an associative array, NULL if the record does not exist or is hidden, FALSE if the query failed
+     * @return array<string, mixed>|false|null The record as an associative array, NULL if the record cannot be read, FALSE if the query failed
      */
     private function fetchRecord(QueueItem $item): array|false|null
     {

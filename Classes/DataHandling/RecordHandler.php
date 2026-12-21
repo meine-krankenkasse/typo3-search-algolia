@@ -884,15 +884,15 @@ readonly class RecordHandler implements RecordHandlerInterface
     }
 
     /**
-     * Removes records that are closed to anonymous visitors, or that do not exist any
-     * more, from the index of every indexing service of their table, also of services of
+     * Removes records that are closed to anonymous visitors, or that cannot be read,
+     * from the index of every available indexing service of their table, also of services of
      * other page trees, which may write to the same index. The queue item of a service is
      * removed once its documents are gone.
      *
      * @param string $tableName  The database table name of the records
      * @param int[]  $recordUids The unique identifiers of the records
      *
-     * @return bool FALSE if a document may still be in an index
+     * @return bool FALSE if the removal failed for an available indexing service
      */
     #[Override]
     public function removeClosedRecords(

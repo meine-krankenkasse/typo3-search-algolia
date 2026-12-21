@@ -30,7 +30,7 @@
         "typo3/cms-fluid": "^14.3",
         "typo3/cms-scheduler": "^14.3",
         "algolia/algoliasearch-client-php": "^4.0",
-        "smalot/pdfparser": "^2.0",
+        "smalot/pdfparser": "^2.15",
         "symfony/polyfill-php84": "^1.33"
     },
     "require-dev": {

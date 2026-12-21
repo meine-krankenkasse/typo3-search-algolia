@@ -40,6 +40,8 @@ Both values are shown in the Algolia dashboard.
     Keep it out of version control, for example by reading it from an
     environment variable as shown above.
 
+The extension configuration of this extension has a form in the backend, see :ref:`indexers-file-content`. Because of it TYPO3 writes the values that apply, the credentials from :file:`additional.php` included, into :file:`config/system/settings.php`, for example during ``typo3 extension:setup``. Keep that file out of version control, or check it for the API key before you commit it. Saving the form in the backend keeps only the fields of the form in :file:`settings.php`, so set the credentials and ``excludeRestrictedContent`` in :file:`additional.php`.
+
 If ``typo3/cms-lowlevel`` is installed, the backend module
 :guilabel:`System > Configuration` shows the API key as ``******``. The
 application ID stays visible.
@@ -69,6 +71,8 @@ configuration, for example in :file:`config/system/additional.php`:
     $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['typo3_search_algolia']['excludeRestrictedContent'] = false;
 
 Only ``false``, ``0`` and ``'0'`` switch it off.
+
+To switch it on again, set ``true``. Removing the line is not enough where TYPO3 has copied the value into :file:`config/system/settings.php`, see :ref:`configuration-credentials`.
 
 When the access to a record or to a page tree changes, the documents of
 the records that became restricted are removed from every index, and the

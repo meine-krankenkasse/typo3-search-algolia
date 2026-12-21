@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\EventListener;
 
 use Exception;
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
@@ -19,10 +20,18 @@ use Psr\Log\LoggerInterface;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Page;
 use Smalot\PdfParser\Parser;
+use Throwable;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Resource\FileInterface;
 use TYPO3\CMS\Core\Resource\FileRepository;
 
 use function array_map;
+use function filter_var;
+use function is_array;
+use function is_int;
+use function is_string;
+
+use const FILTER_VALIDATE_INT;
 
 /**
  * Event listener for enhancing file documents with file-specific information.
@@ -61,6 +70,21 @@ readonly class UpdateAssembledFileDocumentEventListener
     private const int DEFAULT_MAX_CONTENT_BYTES = 8000;
 
     /**
+     * The default number of pages a PDF needs before its recurring lines are removed.
+     */
+    private const int DEFAULT_RECURRING_LINES_MIN_PAGES = 3;
+
+    /**
+     * The key of the extension configuration that sets the maximum size of the content.
+     */
+    private const string MAX_CONTENT_BYTES_OPTION = 'fileContentMaxBytes';
+
+    /**
+     * The key of the extension configuration that sets the page count for recurring lines.
+     */
+    private const string RECURRING_LINES_MIN_PAGES_OPTION = 'recurringLinesMinPages';
+
+    /**
      * Initializes the event listener with the file repository service.
      *
      * This constructor injects the TYPO3 FileRepository service that is used
@@ -69,14 +93,16 @@ readonly class UpdateAssembledFileDocumentEventListener
      * be added to the document, including file properties like extension,
      * MIME type, name, size, and the file content itself for full-text indexing.
      *
-     * @param FileRepository  $fileRepository  The TYPO3 file repository service
-     * @param LoggerInterface $logger          The logger used to record content extraction failures
-     * @param int             $maxContentBytes The maximum size of the extracted content field, in bytes
+     * @param FileRepository              $fileRepository         The TYPO3 file repository service
+     * @param LoggerInterface             $logger                 The logger used to record content extraction failures
+     * @param int                         $maxContentBytes        The maximum size of the extracted content field, in bytes, where the extension configuration sets none
+     * @param ExtensionConfiguration|null $extensionConfiguration The configuration of the extensions
      */
     public function __construct(
         private FileRepository $fileRepository,
         private LoggerInterface $logger,
         private int $maxContentBytes = self::DEFAULT_MAX_CONTENT_BYTES,
+        private ?ExtensionConfiguration $extensionConfiguration = null,
     ) {
     }
 
@@ -215,11 +241,23 @@ readonly class UpdateAssembledFileDocumentEventListener
                 $pdf->getPages(),
             );
 
-            $content = ContentExtractor::removeRecurringLines($pageTexts);
+            // A single page cannot have recurring lines, its top and bottom lines would all count as such
+            $content = ContentExtractor::removeRecurringLines(
+                $pageTexts,
+                $this->getConfiguredNumber(
+                    self::RECURRING_LINES_MIN_PAGES_OPTION,
+                    2,
+                    self::DEFAULT_RECURRING_LINES_MIN_PAGES,
+                ),
+            );
             $content = ContentExtractor::sanitizeContent($content);
             $content = ContentExtractor::truncateToByteLength(
                 $content,
-                $this->maxContentBytes,
+                $this->getConfiguredNumber(
+                    self::MAX_CONTENT_BYTES_OPTION,
+                    1,
+                    $this->maxContentBytes,
+                ),
             );
         } catch (Exception $exception) {
             $this->logger->warning(
@@ -235,5 +273,45 @@ readonly class UpdateAssembledFileDocumentEventListener
         }
 
         return $content !== '' ? $content : null;
+    }
+
+    /**
+     * Returns a whole number from the extension configuration.
+     *
+     * @param string $option   The key of the extension configuration
+     * @param int    $minimum  The smallest number that is accepted
+     * @param int    $fallback The number that applies when the option holds no accepted number
+     *
+     * @return int The configured number, or the fallback
+     */
+    private function getConfiguredNumber(string $option, int $minimum, int $fallback): int
+    {
+        try {
+            $configuration = $this->extensionConfiguration?->get(Constants::EXTENSION_NAME);
+        } catch (Throwable) {
+            return $fallback;
+        }
+
+        $value = is_array($configuration) ? ($configuration[$option] ?? null) : null;
+
+        // A boolean would pass as the number one
+        if (
+            !is_int($value)
+            && !is_string($value)
+        ) {
+            return $fallback;
+        }
+
+        $number = filter_var(
+            $value,
+            FILTER_VALIDATE_INT,
+            [
+                'options' => [
+                    'min_range' => $minimum,
+                ],
+            ],
+        );
+
+        return $number === false ? $fallback : $number;
     }
 }

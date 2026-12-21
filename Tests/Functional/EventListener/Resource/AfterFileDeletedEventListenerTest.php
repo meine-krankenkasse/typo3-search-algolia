@@ -100,8 +100,10 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that deleting a file removes the queue entry and the document of its
-     * metadata record, through the indexing service that indexes files.
+     * Tests that deleting a file removes the queue entries and the documents of its
+     * metadata record and of its translation, through the indexing service that
+     * indexes files. The translation is only known to be deleted when the core listener
+     * that removes the metadata ran before the listener of this extension.
      */
     #[Test]
     public function deletingAFileRemovesItsQueueEntryAndItsDocument(): void
@@ -137,16 +139,31 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
 
         $metadataUid = (int) $file->getMetaData()->offsetGet('uid');
 
-        $queue = $connectionPool->getConnectionForTable('tx_typo3searchalgolia_domain_model_queueitem');
-        $queue->insert(
-            'tx_typo3searchalgolia_domain_model_queueitem',
+        $metadata = $connectionPool->getConnectionForTable('sys_file_metadata');
+        $metadata->insert(
+            'sys_file_metadata',
             [
-                'pid'         => 0,
-                'table_name'  => 'sys_file_metadata',
-                'record_uid'  => $metadataUid,
-                'service_uid' => 5,
+                'pid'              => 0,
+                'file'             => $file->getUid(),
+                'sys_language_uid' => 1,
+                'l10n_parent'      => $metadataUid,
             ],
         );
+        $translationUid = (int) $metadata->lastInsertId();
+
+        $queue = $connectionPool->getConnectionForTable('tx_typo3searchalgolia_domain_model_queueitem');
+
+        foreach ([$metadataUid, $translationUid] as $recordUid) {
+            $queue->insert(
+                'tx_typo3searchalgolia_domain_model_queueitem',
+                [
+                    'pid'         => 0,
+                    'table_name'  => 'sys_file_metadata',
+                    'record_uid'  => $recordUid,
+                    'service_uid' => 5,
+                ],
+            );
+        }
 
         $removals     = [];
         $searchEngine = self::createStub(SearchEngineInterface::class);
@@ -176,9 +193,13 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
 
         self::assertSame(
             0,
-            $queue->count('*', 'tx_typo3searchalgolia_domain_model_queueitem', ['record_uid' => $metadataUid]),
-            'The queue entry of the metadata record is gone',
+            $queue->count('*', 'tx_typo3searchalgolia_domain_model_queueitem', ['table_name' => 'sys_file_metadata']),
+            'The queue entries of the metadata records are gone',
         );
-        self::assertSame([['sys_file_metadata', [$metadataUid]]], $removals, 'And its document is removed');
+
+        $removedUids = array_merge(...array_column($removals, 1));
+        sort($removedUids);
+
+        self::assertSame([$metadataUid, $translationUid], $removedUids, 'And their documents are removed');
     }
 }

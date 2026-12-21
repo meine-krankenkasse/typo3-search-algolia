@@ -189,12 +189,14 @@ final class IndexQueueWorkerCommandTest extends TestCase
      *
      * @param IndexerInterface                   $indexer The indexer to return for the table of the queue item
      * @param array<string, int>|false|Throwable $fetched The outcome of reading the record, see stubFetchableRecord()
+     * @param IndexingService|null               $service The indexing service of the queue item, NULL if it is not available
      *
      * @return QueueItem The arranged queue item, for tests that assert on its removal
      */
     private function arrangeSingleQueueItem(
         IndexerInterface $indexer,
         array|false|Throwable $fetched = ['uid' => 1],
+        ?IndexingService $service = new IndexingService(),
     ): QueueItem {
         $indexingServiceRepositoryMock       = $this->createMock(IndexingServiceRepository::class);
         $this->indexingServiceRepositoryMock = $indexingServiceRepositoryMock;
@@ -215,7 +217,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
         $indexingServiceRepositoryMock
             ->method('findByUid')
             ->with(2)
-            ->willReturn(new IndexingService());
+            ->willReturn($service);
 
         $indexerFactoryMock
             ->method('makeInstanceByType')
@@ -254,6 +256,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
      * @param RecordHandlerInterface             $handler The record handler that removes closed records
      * @param LoggerInterface|null               $logger  The logger to set on the command, none when omitted
      * @param array<string, int>|false|Throwable $fetched The outcome of reading the record, see stubFetchableRecord()
+     * @param IndexingService|null               $service The indexing service of the queue item, NULL if it is not available
      *
      * @return QueueItem The queue item
      */
@@ -263,8 +266,9 @@ final class IndexQueueWorkerCommandTest extends TestCase
         RecordHandlerInterface $handler,
         ?LoggerInterface $logger = null,
         array|false|Throwable $fetched = ['uid' => 1],
+        ?IndexingService $service = new IndexingService(),
     ): QueueItem {
-        $queueItem = $this->arrangeSingleQueueItem($indexer, $fetched);
+        $queueItem = $this->arrangeSingleQueueItem($indexer, $fetched, $service);
 
         $command = new IndexQueueWorkerCommand(
             $this->persistenceManagerMock,
@@ -317,7 +321,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that a queue item stays and the failure is logged when the removal of a closed
-     * record failed, so that the next run tries again.
+     * record failed, so that a later run tries again.
      */
     #[Test]
     public function aFailedRemovalKeepsTheQueueItem(): void
@@ -372,6 +376,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('error');
+        $logger->expects(self::never())->method('warning');
 
         $queueItemRepositoryMock->expects(self::once())
             ->method('remove')
@@ -383,6 +388,71 @@ final class IndexQueueWorkerCommandTest extends TestCase
             $handler,
             $logger,
             false,
+        );
+    }
+
+    /**
+     * Tests that the item of a missing record goes, and a warning is logged, when its
+     * indexing service is not available, so that the removal could not reach it.
+     */
+    #[Test]
+    public function aMissingRecordOfAnUnavailableServiceIsDroppedWithAWarning(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $queueItemRepositoryMock->expects(self::once())->method('remove');
+
+        $handler = self::createStub(RecordHandlerInterface::class);
+        $handler->method('removeClosedRecords')->willReturn(true);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('warning')
+            ->with(
+                'A document may stay in the index, because its indexing service is not available',
+                [
+                    'tableName'  => 'sys_file_metadata',
+                    'recordUid'  => 8754,
+                    'serviceUid' => 2,
+                ],
+            );
+
+        $this->runWithAccess(
+            self::createStub(IndexerInterface::class),
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+            null,
+        );
+    }
+
+    /**
+     * Tests that a failed removal keeps the item of a missing record without the warning
+     * about a lost document, also when the indexing service of the item is not available.
+     */
+    #[Test]
+    public function aFailedRemovalOfAnUnavailableServiceKeepsTheItemWithoutAWarning(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $handler = self::createStub(RecordHandlerInterface::class);
+        $handler->method('removeClosedRecords')->willReturn(false);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('warning');
+
+        $this->runWithAccess(
+            self::createStub(IndexerInterface::class),
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+            null,
         );
     }
 
@@ -407,7 +477,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that the queue item of a missing record stays, and the failure is logged, when
-     * the search engine did not take the removal, so that the next run tries again.
+     * the search engine did not take the removal, so that a later run tries again.
      */
     #[Test]
     public function aFailedRemovalOfAMissingRecordKeepsTheQueueItem(): void

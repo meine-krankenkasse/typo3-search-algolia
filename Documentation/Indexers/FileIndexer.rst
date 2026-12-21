@@ -76,6 +76,30 @@ without cutting a multi-byte character in half. Text beyond that point is
 not searchable. A record that Algolia still rejects as too big is handled by the
 worker, see :ref:`indexers-queue`.
 
+Both values can be set in the backend under the extension configuration of this extension, or in PHP, for example in :file:`config/system/additional.php`:
+
+..  code-block:: php
+    :caption: Settings for the PDF content
+
+    $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['typo3_search_algolia']['fileContentMaxBytes'] = 80000;
+    $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['typo3_search_algolia']['recurringLinesMinPages'] = 3;
+
+..  confval:: fileContentMaxBytes
+    :type: integer
+    :default: 8000
+
+    The size of the extracted text in bytes. The default stays below the record size limit of the free Algolia plan. A paid plan allows larger records and also limits the average size of all records, see the `service limits of Algolia <https://www.algolia.com/doc/guides/scaling/algolia-service-limits>`__. Leave room for the other fields of the record.
+
+..  confval:: recurringLinesMinPages
+    :type: integer
+    :default: 3
+
+    The number of pages from which repeating lines are removed. The smallest accepted value is 2.
+
+A value that is not a whole number in the accepted range is ignored, and the default applies.
+
+TYPO3 writes these settings together with all other values of the extension into :file:`config/system/settings.php`, see :ref:`the note on the credentials <configuration-credentials>`.
+
 The mapped metadata fields and the allowed file extensions default to:
 
 ..  code-block:: typoscript
