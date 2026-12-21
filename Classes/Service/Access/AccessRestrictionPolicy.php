@@ -244,7 +244,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 $nextLevel = [];
 
                 foreach ($level as [$parentTable, $parentUids]) {
-                    foreach ($relations as [$relationTable, $field]) {
+                    foreach ($relations as [$relationTable, $field, , $tableField]) {
                         if ($relationTable !== $parentTable) {
                             continue;
                         }
@@ -252,7 +252,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                         $found = [];
 
                         foreach (array_chunk($parentUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
-                            foreach ($this->findContentUidsByField($field, $block) as $uid) {
+                            foreach ($this->findContentUidsByField($field, $block, $tableField, $parentTable) as $uid) {
                                 if (!isset($visited[$uid])) {
                                     $visited[$uid] = true;
                                     $contained[]   = $uid;
@@ -284,13 +284,19 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * Returns the live content elements whose field holds one of the given UIDs, hidden and
      * expired ones included.
      *
-     * @param string $field  The field of the content table
-     * @param int[]  $values The UIDs of the parent records
+     * @param string $field       The field of the content table
+     * @param int[]  $values      The UIDs of the parent records
+     * @param string $tableField  The field that has to name the table of the parent, none if empty
+     * @param string $parentTable The table of the parent records
      *
      * @return int[] The UIDs of the content elements
      */
-    private function findContentUidsByField(string $field, array $values): array
-    {
+    private function findContentUidsByField(
+        string $field,
+        array $values,
+        string $tableField,
+        string $parentTable,
+    ): array {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('tt_content');
 
         $queryBuilder
@@ -299,15 +305,24 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             ->add(GeneralUtility::makeInstance(DeletedRestriction::class))
             ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
 
+        $constraints = [
+            $queryBuilder->expr()->in(
+                $field,
+                $queryBuilder->quoteArrayBasedValueListToIntegerList($values),
+            ),
+        ];
+
+        if ($tableField !== '') {
+            $constraints[] = $queryBuilder->expr()->eq(
+                $tableField,
+                $queryBuilder->createNamedParameter($parentTable),
+            );
+        }
+
         $uids = $queryBuilder
             ->select('uid')
             ->from('tt_content')
-            ->where(
-                $queryBuilder->expr()->in(
-                    $field,
-                    $queryBuilder->quoteArrayBasedValueListToIntegerList($values),
-                ),
-            )
+            ->where(...$constraints)
             ->executeQuery()
             ->fetchFirstColumn();
 
@@ -510,8 +525,12 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             $parentField = null;
         }
 
-        foreach ($relations as [, $relationField]) {
+        foreach ($relations as [, $relationField, , $tableField]) {
             $fields[] = $relationField;
+
+            if ($tableField !== '') {
+                $fields[] = $tableField;
+            }
         }
 
         $fields = array_values(array_unique($fields));
@@ -567,9 +586,10 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      *
      * A parent is the container of a container extension, which names it in the field
      * tx_container_parent, or a record of a table with a frontend group column that holds the
-     * element by an inline relation, as a news record does.
+     * element by an inline relation, as a news record does. An MM relation has no field that
+     * holds the UID of the parent and is not read.
      *
-     * @return list<array{string, string, string}> The table of the parent, the field of the content element that holds the UID of the parent, and the frontend group column of the parent table
+     * @return list<array{string, string, string, string}> The table of the parent, the field of the content element that holds the UID of the parent, the frontend group column of the parent table, and the field of the content element that names the table of the parent, empty without one
      */
     private function findContentParentRelations(): array
     {
@@ -579,7 +599,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             $containerGroupField = $this->findGroupField('tt_content');
 
             if ($containerGroupField !== null) {
-                $relations[] = ['tt_content', self::CONTAINER_PARENT_FIELD, $containerGroupField];
+                $relations[] = ['tt_content', self::CONTAINER_PARENT_FIELD, $containerGroupField, ''];
             }
         }
 
@@ -599,19 +619,25 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
             foreach ($this->columnConfigurations($definition, $columns) as $config) {
                 $foreignField = $config['foreign_field'] ?? '';
+                $tableField   = $config['foreign_table_field'] ?? '';
 
                 if (
                     (($config['type'] ?? '') !== 'inline')
                     || (($config['foreign_table'] ?? '') !== 'tt_content')
-                    || (($config['foreign_table_field'] ?? '') !== '')
                     || !is_string($foreignField)
+                    || !is_string($tableField)
                     || ($foreignField === '')
                 ) {
                     continue;
                 }
 
                 // Several types can offer the same relation
-                $relations[$parentTable . '.' . $foreignField] = [(string) $parentTable, $foreignField, $parentGroupField];
+                $relations[$parentTable . '.' . $foreignField . '.' . $tableField] = [
+                    (string) $parentTable,
+                    $foreignField,
+                    $parentGroupField,
+                    $tableField,
+                ];
             }
         }
 
@@ -682,10 +708,10 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * closed as well. A chain of parents longer than the depth limit cannot be judged, so
      * the elements below it are closed, which also ends a ring of parents.
      *
-     * @param list<array{string, string, string}>        $relations      The parent relations of the content table
-     * @param array<int, array<string, int|string|null>> $rows           The content elements with the fields of the relations
-     * @param array<int, true>                           $closedPageUids The closed pages
-     * @param int                                        $depth          The number of parents that were followed to reach these rows
+     * @param list<array{string, string, string, string}> $relations      The parent relations of the content table
+     * @param array<int, array<string, int|string|null>>  $rows           The content elements with the fields of the relations
+     * @param array<int, true>                            $closedPageUids The closed pages
+     * @param int                                         $depth          The number of parents that were followed to reach these rows
      *
      * @return array<int, true> The closed content elements as keys
      */
@@ -701,14 +727,18 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
         $closed = [];
 
-        foreach ($relations as [$parentTable, $field, $parentGroupField]) {
+        foreach ($relations as [$parentTable, $field, $parentGroupField, $tableField]) {
+            // The UID of the parent by the UID of the content element
             $parentUids = [];
 
             foreach ($rows as $row) {
                 $parentUid = (int) ($row[$field] ?? 0);
 
-                if ($parentUid > 0) {
-                    $parentUids[$parentUid] = $parentUid;
+                if (
+                    ($parentUid > 0)
+                    && (($tableField === '') || ($row[$tableField] === $parentTable))
+                ) {
+                    $parentUids[(int) $row['uid']] = $parentUid;
                 }
             }
 
@@ -718,10 +748,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
             // Nothing may become public while the access cannot be judged
             if ($depth >= self::MAX_PARENT_DEPTH) {
-                foreach ($rows as $row) {
-                    if ((int) ($row[$field] ?? 0) > 0) {
-                        $closed[(int) $row['uid']] = true;
-                    }
+                foreach (array_keys($parentUids) as $uid) {
+                    $closed[$uid] = true;
                 }
 
                 continue;
@@ -731,15 +759,15 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 $this->findClosedRows(
                     $parentTable,
                     $parentGroupField,
-                    array_values($parentUids),
+                    array_values(array_unique($parentUids)),
                     $closedPageUids,
                     $depth + 1,
                 ),
             );
 
-            foreach ($rows as $row) {
-                if (isset($closedParents[(int) ($row[$field] ?? 0)])) {
-                    $closed[(int) $row['uid']] = true;
+            foreach ($parentUids as $uid => $parentUid) {
+                if (isset($closedParents[$parentUid])) {
+                    $closed[$uid] = true;
                 }
             }
         }

@@ -57,7 +57,7 @@ groups, news records with such a restriction, the pages below a restricted
 page that extends its access to its subpages, pages in a backend user
 section, and the translations of these records.
 
-A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by an inline relation to the content elements that has a ``foreign_field`` and no ``foreign_table_field``. A content element that a restricted record holds in another way, an MM relation included, needs a restriction of its own. A restricted content element is also left out of the text of its page.
+A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by an inline relation to the content elements that has a ``foreign_field``. If the relation has a ``foreign_table_field`` too, that field of the content element has to name the table of the record. A content element that a restricted record holds in another way, for example by an MM relation, needs a restriction of its own. A restricted content element is also left out of the text of its page.
 
 The option is on by default. It is switched off in the extension
 configuration, for example in :file:`config/system/additional.php`:

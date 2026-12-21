@@ -375,28 +375,73 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
             ],
         ];
 
-        $GLOBALS['TCA']['tx_demo_news']['columns']['typed'] = [
-            'config' => [
-                'type'                => 'inline',
-                'foreign_table'       => 'tt_content',
-                'foreign_field'       => 'tx_demo_other_ref',
-                'foreign_table_field' => 'tx_demo_other_table',
-            ],
-        ];
-
-        $this->addContentColumn('tx_demo_other_ref');
-
         $this->insertContent(55, '', 0, 0, 2);
         $this->insertContent(56, '', 0, 0, 1);
 
-        // The field of the second relation names a restricted record, which the relation
-        // would close the element by, if it were read as the one of a parent
-        $this->get(ConnectionPool::class)
-            ->getConnectionForTable('tt_content')
-            ->update('tt_content', ['tx_demo_other_ref' => 2], ['uid' => 56]);
-
         self::assertSame([55], $this->subject->findClosedRecordUids('tt_content', [55, 56], []));
         self::assertSame([55], $this->subject->findContainedContentUids('tx_demo_news', [2]));
+    }
+
+    /**
+     * Tests that a relation with a field for the parent table closes a content element only
+     * if that field names the table of the restricted record.
+     */
+    #[Test]
+    public function findClosedRecordUidsReadsTheParentTableOfARelationThatNamesIt(): void
+    {
+        $this->addTypedRelations();
+
+        // The restricted news record and the open content element have the same UID
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tx_demo_news')
+            ->insert('tx_demo_news', ['uid' => 70, 'pid' => 1, 'fe_group' => '4']);
+
+        $this->insertContent(70, '');
+        $this->insertTypedContent(56, 70, 'tx_demo_news');
+        $this->insertTypedContent(57, 70, 'tt_content');
+        $this->insertTypedContent(58, 1, 'tx_demo_news');
+        $this->insertTypedContent(59, 70, '');
+
+        self::assertSame([56], $this->subject->findClosedRecordUids('tt_content', [56, 57, 58, 59], []));
+        self::assertSame([56], $this->subject->findContainedContentUids('tx_demo_news', [70]));
+        self::assertSame([57], $this->subject->findContainedContentUids('tt_content', [70]));
+    }
+
+    /**
+     * Tests that a restriction is passed on over several levels of relations that name the
+     * parent table.
+     */
+    #[Test]
+    public function findClosedRecordUidsFollowsAChainOfRelationsThatNameTheParentTable(): void
+    {
+        $this->addTypedRelations();
+
+        $this->insertTypedContent(56, 2, 'tx_demo_news');
+        $this->insertTypedContent(57, 56, 'tt_content');
+        $this->insertTypedContent(58, 56, 'tx_demo_news');
+
+        $contained = $this->subject->findContainedContentUids('tx_demo_news', [2]);
+        sort($contained);
+
+        self::assertSame([57], $this->subject->findClosedRecordUids('tt_content', [57, 58], []));
+        self::assertSame([56, 57], $contained);
+    }
+
+    /**
+     * Tests that a chain that is too long to judge closes only the elements that belong to a
+     * parent by the table they name.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesNoElementOfAnotherTableAtTheEndOfALongChain(): void
+    {
+        $this->addTypedRelations();
+
+        // The elements 100 and 101 are each other's parent, 102 names a table without them
+        $this->insertTypedContent(100, 101, 'tt_content');
+        $this->insertTypedContent(101, 100, 'tt_content');
+        $this->insertTypedContent(102, 100, 'tx_demo_plain');
+
+        self::assertSame([100, 101], $this->subject->findClosedRecordUids('tt_content', [100, 101, 102], []));
     }
 
     /**
@@ -585,15 +630,58 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Adds an integer column to the content table of the test database.
-     *
-     * @param string $column The name of the column
+     * Adds inline relations of the news table and of the content table that share the column
+     * of the parent and the column that names the table of the parent.
      */
-    private function addContentColumn(string $column): void
+    private function addTypedRelations(): void
+    {
+        $this->addInlineParentTable();
+        $this->addContentColumn('tx_demo_other_ref');
+        $this->addContentColumn('tx_demo_other_table', "VARCHAR(255) DEFAULT ''");
+
+        foreach (['tx_demo_news', 'tt_content'] as $table) {
+            $GLOBALS['TCA'][$table]['columns']['tx_demo_typed'] = [
+                'config' => [
+                    'type'                => 'inline',
+                    'foreign_table'       => 'tt_content',
+                    'foreign_field'       => 'tx_demo_other_ref',
+                    'foreign_table_field' => 'tx_demo_other_table',
+                ],
+            ];
+        }
+    }
+
+    /**
+     * Inserts an open content element that names its parent by UID and table.
+     *
+     * @param int    $uid         The UID of the element
+     * @param int    $parentUid   The UID of the parent
+     * @param string $parentTable The table of the parent
+     */
+    private function insertTypedContent(int $uid, int $parentUid, string $parentTable): void
+    {
+        $this->insertContent($uid, '');
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->update(
+                'tt_content',
+                ['tx_demo_other_ref' => $parentUid, 'tx_demo_other_table' => $parentTable],
+                ['uid' => $uid],
+            );
+    }
+
+    /**
+     * Adds a column to the content table of the test database.
+     *
+     * @param string $column     The name of the column
+     * @param string $definition The SQL type of the column
+     */
+    private function addContentColumn(string $column, string $definition = 'INT DEFAULT 0 NOT NULL'): void
     {
         $this->get(ConnectionPool::class)
             ->getConnectionForTable('tt_content')
-            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' INT DEFAULT 0 NOT NULL');
+            ->executeStatement('ALTER TABLE tt_content ADD COLUMN ' . $column . ' ' . $definition);
     }
 
     /**
