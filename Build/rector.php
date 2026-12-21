@@ -53,7 +53,7 @@ return static function (RectorConfig $rectorConfig): void {
         RemoveUnreachableStatementRector::class,
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
-        // A seasonal donation notice of typo3-rector, which counts as a change of the code
+        // A donation notice of typo3-rector, registered as a rule, which ends the run with an error
         Christmas2026::class,
     ]);
 };
