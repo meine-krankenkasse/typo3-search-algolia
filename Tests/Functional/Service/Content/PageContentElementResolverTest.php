@@ -96,6 +96,11 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
 
         yield 'excluded, no parent' => [[10 => ['colPos' => self::EXCLUDED]], []];
 
+        yield 'excluded element without a parent before an open one' => [
+            [10 => ['colPos' => self::EXCLUDED], 20 => []],
+            [20],
+        ];
+
         yield 'open, parent field set, parent hidden' => [
             [10 => $accordion + ['hidden' => 1], 11 => ['tx_test_parent' => 10]],
             [11],

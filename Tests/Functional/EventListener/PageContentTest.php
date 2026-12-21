@@ -158,6 +158,20 @@ final class PageContentTest extends AbstractFunctionalTestCase
             null,
         ];
 
+        $overrideChild = ['colPos' => self::EXCLUDED, 'tx_test_override_parent' => 10];
+
+        yield 'relation of one type only, open parent' => [
+            [10 => ['CType' => 'test_override'], 11 => $overrideChild],
+            '',
+            $both,
+        ];
+
+        yield 'relation of one type only, parent with a user group' => [
+            [10 => ['CType' => 'test_override', 'fe_group' => '1'], 11 => $overrideChild],
+            '',
+            null,
+        ];
+
         yield 'excluded child, parent with fe_group -1' => [
             [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
             '',
