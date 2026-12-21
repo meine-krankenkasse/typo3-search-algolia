@@ -358,9 +358,8 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that an inline relation without a field that holds the parent, and one that
-     * names the table of the parent in a field, are no relation of a content element to a
-     * parent record.
+     * Tests that an inline relation without a field that holds the parent is no relation of
+     * a content element to a parent record.
      */
     #[Test]
     public function findClosedRecordUidsIgnoresInlineRelationsThatNameNoParentField(): void

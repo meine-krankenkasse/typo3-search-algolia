@@ -586,8 +586,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      *
      * A parent is the container of a container extension, which names it in the field
      * tx_container_parent, or a record of a table with a frontend group column that holds the
-     * element by an inline relation, as a news record does. An MM relation has no field that
-     * holds the UID of the parent and is not read.
+     * element by an inline relation, as a news record does. A relation without a foreign
+     * field, such as a plain MM relation, names no parent in the element and is not read.
      *
      * @return list<array{string, string, string, string}> The table of the parent, the field of the content element that holds the UID of the parent, the frontend group column of the parent table, and the field of the content element that names the table of the parent, empty without one
      */
