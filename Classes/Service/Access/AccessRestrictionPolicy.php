@@ -622,8 +622,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * Returns the configurations of the columns of a table, those a record type
      * overrides included.
      *
-     * @param array<string, mixed>     $definition The TCA of the table
-     * @param array<array-key, mixed>  $columns    The columns of the table
+     * @param array<string, mixed>    $definition The TCA of the table
+     * @param array<array-key, mixed> $columns    The columns of the table
      *
      * @return list<array<array-key, mixed>> The configurations
      */
