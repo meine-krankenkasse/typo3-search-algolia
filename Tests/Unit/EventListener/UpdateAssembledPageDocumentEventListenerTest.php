@@ -17,10 +17,10 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocumentEventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolverInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
@@ -60,7 +60,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->expects(self::never())
             ->method('getSiteByPageId');
 
-        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $resolverMock          = self::createStub(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
         $indexerMock         = self::createStub(ContentIndexer::class);
@@ -77,7 +77,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -108,7 +108,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
             ->with(42)
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $resolverMock          = self::createStub(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
         $indexerMock = self::createStub(PageIndexer::class);
@@ -131,7 +131,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -153,7 +153,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willThrowException(new SiteNotFoundException('Not found'));
 
-        $contentRepositoryMock = self::createStub(ContentRepositoryInterface::class);
+        $resolverMock          = self::createStub(PageContentElementResolverInterface::class);
         $typoScriptServiceMock = self::createStub(TypoScriptServiceInterface::class);
 
         $indexerMock = self::createStub(PageIndexer::class);
@@ -176,7 +176,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -210,16 +210,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::once())
-            ->method('findAllByPid')
-            ->with(
-                42,
-                ['bodytext'],
-                [],
-                [],
-            )
+            ->method('resolve')
+            ->with(42, [])
             ->willReturn([
                 ['bodytext' => 'Hello World'],
                 ['bodytext' => 'More content here'],
@@ -252,7 +247,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
@@ -264,7 +259,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
     /**
      * Tests that content elements an anonymous visitor cannot see are left out of the
-     * page content, and that the UID read for the decision is not part of it.
+     * page content.
      */
     #[Test]
     public function invokeLeavesClosedContentElementsOut(): void
@@ -311,11 +306,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
      */
     private function assemblePageWithContent(AccessRestrictionPolicyInterface $policy): array
     {
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::once())
-            ->method('findAllByPid')
-            ->with(42, ['bodytext', 'uid'], [], [])
+            ->method('resolve')
+            ->with(42, [])
             ->willReturn([
                 ['bodytext' => 'Open text', 'uid' => 7001],
                 ['bodytext' => 'Members only', 'uid' => 7002],
@@ -340,7 +335,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             self::createStub(SiteFinder::class),
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceStub,
             $policy,
         );
@@ -353,7 +348,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
     /**
      * Tests that the listener passes the colPos values excluded via TypoScript
-     * for the page indexer on to findAllByPid(), including the value 0, which
+     * for the page indexer on to the resolver, including the value 0, which
      * must not be dropped as if nothing had been configured.
      */
     #[Test]
@@ -373,16 +368,11 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::once())
-            ->method('findAllByPid')
-            ->with(
-                42,
-                ['bodytext'],
-                [],
-                [0, 9999],
-            )
+            ->method('resolve')
+            ->with(42, [0, 9999])
             ->willReturn([
                 ['bodytext' => 'Visible content'],
             ]);
@@ -417,7 +407,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
 
@@ -448,10 +438,10 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $siteFinderMock->method('getSiteByPageId')
             ->willReturn($siteMock);
 
-        $contentRepositoryMock = $this->createMock(ContentRepositoryInterface::class);
-        $contentRepositoryMock
+        $resolverMock = $this->createMock(PageContentElementResolverInterface::class);
+        $resolverMock
             ->expects(self::never())
-            ->method('findAllByPid');
+            ->method('resolve');
 
         $typoScriptServiceMock = $this->createMock(TypoScriptServiceInterface::class);
         $typoScriptServiceMock->method('getFieldMappingByType')
@@ -478,7 +468,7 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
 
         $listener = new UpdateAssembledPageDocumentEventListener(
             $siteFinderMock,
-            $contentRepositoryMock,
+            $resolverMock,
             $typoScriptServiceMock,
         );
         $listener($event);
