@@ -77,10 +77,13 @@ element that is taken for the page is therefore indexed whatever its column.
 *   The parent is taken if it is visible and either stands in a column that is
     not listed or is such an inline child itself.
 *   The child in a listed column has to be on the same page and visible.
-*   A child in a listed column and its parent have to be open to anonymous
-    visitors. Such a child is not added if it is restricted to a frontend user
-    group or if its parent is. The text of a restricted parent itself is
-    indexed as before.
+*   A child in a listed column, its parent and the inline parents above that
+    one have to be open to anonymous visitors, which means that they are not
+    restricted to a frontend user group. "Hide at login" counts as open. Where
+    an element has several inline parents, one chain of open parents up to an
+    element without an inline parent is enough. A ring of inline relations has
+    no such element. The access setting of an element in a column that is not
+    listed does not decide whether its own text is indexed.
 *   The children of a parent that is restricted, hidden, deleted or outside its
     publication window are left out if they stand in a listed column, unless
     another taken element holds them.

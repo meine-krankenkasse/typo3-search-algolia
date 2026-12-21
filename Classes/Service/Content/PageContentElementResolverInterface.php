@@ -14,7 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Content;
 use Doctrine\DBAL\Exception;
 
 /**
- * Resolves the content elements a page renders.
+ * Resolves the content elements taken for a page.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de
@@ -24,9 +24,9 @@ interface PageContentElementResolverInterface
 {
     /**
      * Returns the visible live content elements of a page outside the excluded
-     * columns and, in any column, their inline children, where child and parent are
-     * open to anonymous visitors. Without excluded columns all visible live elements
-     * are returned. A listener of BeforeInlineChildrenFollowedEvent can stop the
+     * columns and, in any column, their inline children, where the child, its
+     * parent and a chain of inline parents above it are open to anonymous visitors.
+     * Without excluded columns all visible live elements are returned. A listener of BeforeInlineChildrenFollowedEvent can stop the
      * inline relations of a parent from being followed. This does not affect
      * children in columns that are not excluded or held by another followed parent.
      *

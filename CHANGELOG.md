@@ -2,7 +2,7 @@
 
 ## FEATURE
 
-- WEB-1697: The content of a page record includes the inline child content elements of the elements the page renders, also from columns excluded with `excludeColPos`, as long as anonymous visitors may see both the child and its parent. `PageContentElementResolverInterface` returns these elements.
+- WEB-1697: The content of a page record includes the inline child content elements of the elements the page renders, also from columns excluded with `excludeColPos`. A child from an excluded column is added only if anonymous visitors may see it, its parent and the inline parents above that one by their user group. `PageContentElementResolverInterface` returns these elements.
 - WEB-1697: `BeforeInlineChildrenFollowedEvent` lets a site package stop the inline relations of an element from being followed. Children in columns that are not excluded or held by another followed element are not affected.
 
 ## FIX
