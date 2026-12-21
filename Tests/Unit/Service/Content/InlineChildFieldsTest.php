@@ -49,10 +49,10 @@ final class InlineChildFieldsTest extends TestCase
     /**
      * Returns the TCA column of an inline relation to content elements.
      *
-     * @param string                $foreignField The column of the child that holds the UID of the parent
-     * @param array<string, string> $config       Settings that are added to or replace those of the relation
+     * @param string                         $foreignField The column of the child that holds the UID of the parent
+     * @param array<string, string|string[]> $config       Settings that are added to or replace those of the relation
      *
-     * @return array{config: array<string, string>}
+     * @return array{config: array<string, string|string[]>} The column
      */
     private function inlineColumn(string $foreignField, array $config = []): array
     {
@@ -114,32 +114,34 @@ final class InlineChildFieldsTest extends TestCase
     }
 
     /**
-     * Returns columns that are no usable relation to a parent content element.
+     * Returns the settings that make a relation unusable for reading the parent.
      *
-     * @return iterable<string, array{array{config: array<string, string>}}>
+     * @return iterable<string, array{array<string, string|string[]>}> The settings by the reason
      */
-    public static function unusableColumnProvider(): iterable
+    public static function unusableSettingsProvider(): iterable
     {
-        $relation = ['type' => 'inline', 'foreign_table' => 'tt_content', 'foreign_field' => 'other_uid'];
-
-        yield 'no inline field' => [['config' => ['type' => 'input']]];
-        yield 'other table' => [['config' => ['foreign_table' => 'tx_test_item'] + $relation]];
-        yield 'table field' => [['config' => ['foreign_table_field' => 'parent_table'] + $relation]];
-        yield 'match fields' => [['config' => ['foreign_match_fields' => 'role'] + $relation]];
-        yield 'empty foreign field' => [['config' => ['foreign_field' => ''] + $relation]];
+        yield 'no inline field' => [['type' => 'input']];
+        yield 'other table' => [['foreign_table' => 'tx_test_item']];
+        yield 'table field' => [['foreign_table_field' => 'parent_table']];
+        yield 'match fields' => [['foreign_match_fields' => ['role' => 'child']]];
+        yield 'empty foreign field' => [['foreign_field' => '']];
+        yield 'foreign field that is no string' => [['foreign_field' => []]];
     }
 
     /**
      * A column that is left out does not end the reading of the columns after it.
      *
-     * @param array{config: array<string, string>} $unusable The column in front of the valid one
+     * @param array<string, string|string[]> $settings The settings of the column in front of the valid one
      */
     #[Test]
-    #[DataProvider('unusableColumnProvider')]
-    public function ofTypeReadsOnAfterAColumnItLeavesOut(array $unusable): void
+    #[DataProvider('unusableSettingsProvider')]
+    public function ofTypeReadsOnAfterAColumnItLeavesOut(array $settings): void
     {
         $this->setTca(
-            ['items' => $unusable, 'children' => $this->inlineColumn('parent_uid')],
+            [
+                'items'    => $this->inlineColumn('other_uid', $settings),
+                'children' => $this->inlineColumn('parent_uid'),
+            ],
             ['accordion' => ['showitem' => 'items, children']],
         );
 
