@@ -317,7 +317,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that a queue item stays and the failure is logged when the removal of a closed
-     * record failed, so that the next run tries again.
+     * record failed, so that a later run tries again.
      */
     #[Test]
     public function aFailedRemovalKeepsTheQueueItem(): void
@@ -407,7 +407,7 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that the queue item of a missing record stays, and the failure is logged, when
-     * the search engine did not take the removal, so that the next run tries again.
+     * the search engine did not take the removal, so that a later run tries again.
      */
     #[Test]
     public function aFailedRemovalOfAMissingRecordKeepsTheQueueItem(): void

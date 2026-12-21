@@ -224,7 +224,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 continue;
             }
 
-            // The record is deleted, hidden or expired, so its document has to leave the index
+            // The record cannot be read, so its document has to leave the index
             if ($record === null) {
                 if ($this->removeDocumentOfMissingRecord($item)) {
                     $this->queueItemRepository->remove($item);
@@ -422,7 +422,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * @param QueueItem $item The queue item containing table name and record UID information
      *
-     * @return array<string, mixed>|false|null The record as an associative array, NULL if the record does not exist or is hidden, FALSE if the query failed
+     * @return array<string, mixed>|false|null The record as an associative array, NULL if the record cannot be read, FALSE if the query failed
      */
     private function fetchRecord(QueueItem $item): array|false|null
     {
