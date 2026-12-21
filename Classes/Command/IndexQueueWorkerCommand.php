@@ -339,20 +339,11 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             return false;
         }
 
-        if (
-            !$this->recordHandler->removeClosedRecords(
-                $item->getTableName(),
-                [$item->getRecordUid()],
-            )
-        ) {
-            $this->logger?->error(
-                'A queue item was kept, because the document of its closed record could not be removed',
-                [
-                    'tableName' => $item->getTableName(),
-                    'recordUid' => $item->getRecordUid(),
-                ],
-            );
-        }
+        $this->removeDocumentOfItem(
+            $this->recordHandler,
+            $item,
+            'A queue item was kept, because the document of its closed record could not be removed',
+        );
 
         return true;
     }
@@ -371,8 +362,30 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             return false;
         }
 
+        return $this->removeDocumentOfItem(
+            $this->recordHandler,
+            $item,
+            'A queue item was kept, because the document of its missing record could not be removed',
+        );
+    }
+
+    /**
+     * Removes the document of the record of a queue item from the indexes of its table and
+     * logs a removal that failed.
+     *
+     * @param RecordHandlerInterface $recordHandler  The record handler that removes the document
+     * @param QueueItem              $item           The queue item of the record
+     * @param string                 $failureMessage The message that is logged when the removal failed
+     *
+     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     */
+    private function removeDocumentOfItem(
+        RecordHandlerInterface $recordHandler,
+        QueueItem $item,
+        string $failureMessage,
+    ): bool {
         if (
-            $this->recordHandler->removeClosedRecords(
+            $recordHandler->removeClosedRecords(
                 $item->getTableName(),
                 [$item->getRecordUid()],
             )
@@ -381,7 +394,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         }
 
         $this->logger?->error(
-            'A queue item was kept, because the document of its missing record could not be removed',
+            $failureMessage,
             [
                 'tableName' => $item->getTableName(),
                 'recordUid' => $item->getRecordUid(),
