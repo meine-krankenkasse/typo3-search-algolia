@@ -55,12 +55,9 @@ Records that visitors who are not logged in cannot see stay out of the
 index. This covers pages and content elements restricted to frontend user
 groups, news records with such a restriction, the pages below a restricted
 page that extends its access to its subpages, pages in a backend user
-section, and the translations of these records. A content element inside
-a restricted container element, or attached to a restricted news record, is
-left out as well, even without a restriction of its own. The container is
-found by the field of the container extension, a news record by its inline
-relation to the content elements. A restricted content element is also left
-out of the text of its page.
+section, and the translations of these records.
+
+A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by their inline relation to the content elements. A restricted content element is also left out of the text of its page.
 
 The option is on by default. It is switched off in the extension
 configuration, for example in :file:`config/system/additional.php`:
