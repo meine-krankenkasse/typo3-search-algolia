@@ -21,6 +21,14 @@ relevant search results.
 - Context menu integration for direct indexing
 - Support for excluding specific content from search
 
+The text of a page record includes the inline child elements of the content elements the page shows, such as the
+entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`. Such a child is added
+if anonymous visitors may see both the child and its parent and if the content element type of the child is selected in
+the indexing service. A site package can use an event to stop the inline relations of an element from being followed.
+This does not affect children in columns that are not excluded or held by another followed element. Workspace drafts are
+never part of the text. See the
+[manual](Documentation/Configuration/ExcludeColPos.rst) for the rules.
+
 ## Requirements
 - TYPO3 v12.4
 - PHP >=8.3 and <8.5

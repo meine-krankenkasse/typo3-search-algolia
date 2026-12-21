@@ -173,6 +173,28 @@ final class ContentRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that findAllByPid() leaves out rows that belong to a workspace.
+     */
+    #[Test]
+    public function findAllByPidLeavesOutWorkspaceRows(): void
+    {
+        // Added here because other tests share the fixture.
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->insert('tt_content', [
+                'uid'        => 100,
+                'pid'        => 2,
+                'header'     => 'Workspace Draft',
+                'CType'      => 'text',
+                'deleted'    => 0,
+                'hidden'     => 0,
+                't3ver_wsid' => 1,
+            ]);
+
+        $this->assertUids([1, 2, 4, 5], $this->subject->findAllByPid(2, ['uid']));
+    }
+
+    /**
      * Tests that findInfo() returns the header text and parent page UID
      * for an existing content element.
      */
