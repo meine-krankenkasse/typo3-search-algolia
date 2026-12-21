@@ -429,6 +429,34 @@ final class IndexQueueWorkerCommandTest extends TestCase
     }
 
     /**
+     * Tests that a failed removal keeps the item of a missing record without the warning
+     * about a lost document, also when the indexing service of the item is not available.
+     */
+    #[Test]
+    public function aFailedRemovalOfAnUnavailableServiceKeepsTheItemWithoutAWarning(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $queueItemRepositoryMock->expects(self::never())->method('remove');
+
+        $handler = self::createStub(RecordHandlerInterface::class);
+        $handler->method('removeClosedRecords')->willReturn(false);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('warning');
+
+        $this->runWithAccess(
+            self::createStub(IndexerInterface::class),
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+            null,
+        );
+    }
+
+    /**
      * Tests that the queue item of a missing record stays when the worker has no record
      * handler that could remove its document.
      */
