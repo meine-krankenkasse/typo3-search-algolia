@@ -15,6 +15,8 @@ use Doctrine\DBAL\Exception;
 use Override;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function is_array;
 
@@ -111,6 +113,9 @@ readonly class ContentRepository implements ContentRepositoryInterface
      * that need to be indexed, or by event listeners that need to process
      * content elements for inclusion in page documents.
      *
+     * Only live records are returned, so that unpublished workspace drafts
+     * never reach a search index.
+     *
      * @param int      $pageId              The UID of the page containing the content elements
      * @param string[] $columns             Array of column names to retrieve from each record
      * @param string[] $contentElementTypes Optional list of content element types (CType) to filter by
@@ -129,6 +134,10 @@ readonly class ContentRepository implements ContentRepositoryInterface
     ): array {
         $queryBuilder = $this->connectionPool
             ->getQueryBuilderForTable('tt_content');
+
+        $queryBuilder
+            ->getRestrictions()
+            ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
 
         $constraints = [
             $queryBuilder->expr()->eq(
