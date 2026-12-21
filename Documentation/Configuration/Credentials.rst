@@ -75,7 +75,7 @@ Only ``false``, ``0`` and ``'0'`` switch it off.
 To switch it on again, set ``true``. Removing the line is not enough where TYPO3 has copied the value into :file:`config/system/settings.php`, see :ref:`configuration-credentials`. The copy holds the value of the environment in which TYPO3 wrote it, so check the file where another environment reads it too.
 
 When the access to a record or to a page tree changes, the documents of
-the records that became restricted are removed from every index, and the
+the records that became restricted are removed from every available index, and the
 records that became public are queued again. The content elements inside a
 container or a news record are decided again when its access changes. A
 lookup that fails is logged and leaves the content as it is until the record

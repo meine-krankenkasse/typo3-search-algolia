@@ -71,8 +71,7 @@ Lines that repeat at the top or bottom of most pages, such as a document
 title or a footer, are removed from the extracted text. This detection
 needs a document with a few pages, shorter documents keep all their lines.
 
-The text is then shortened to a maximum size, without cutting a multi-byte character in half. Text beyond that point is not searchable. A record that Algolia still rejects as too big is handled by the
-worker, see :ref:`indexers-queue`.
+The text is then shortened to a maximum size, without cutting a multi-byte character in half. Text beyond that point is not searchable. A record that Algolia still rejects as too big is handled by the worker, see :ref:`indexers-queue`.
 
 The maximum size and the number of pages from which repeating lines are removed can be set in the backend under the extension configuration of this extension, or in PHP, for example in :file:`config/system/additional.php`:
 
@@ -96,7 +95,7 @@ The maximum size and the number of pages from which repeating lines are removed 
 
 A value that is not a whole number in the accepted range is ignored, and the default applies.
 
-TYPO3 writes these settings together with all other values of the extension into :file:`config/system/settings.php`, see :ref:`the note on the credentials <configuration-credentials>`.
+TYPO3 can write these settings together with all other values of the extension into :file:`config/system/settings.php`, see :ref:`the note on the credentials <configuration-credentials>`.
 
 The mapped metadata fields and the allowed file extensions default to:
 
