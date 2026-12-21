@@ -229,6 +229,8 @@ final class PageContentTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * The content of the page record holds the text of the elements taken for the page.
+     *
      * @param array<int, array<string, int|string>> $rows
      */
     #[Test]

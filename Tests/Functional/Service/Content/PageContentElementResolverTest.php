@@ -303,6 +303,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * The rows of the page decide which elements are taken for it.
+     *
      * @param array<int, array<string, int|string>> $rows
      * @param list<int>                             $expectedUids
      */
@@ -315,6 +317,18 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame($expectedUids, $this->resolveUids());
     }
 
+    /**
+     * The public alias of the container hands the resolver to code that fetches it.
+     */
+    #[Test]
+    public function theContainerOffersTheResolverAsAPublicService(): void
+    {
+        self::assertTrue($this->getContainer()->has(PageContentElementResolverInterface::class));
+    }
+
+    /**
+     * Without excluded columns every visible live element is returned, whatever its user group.
+     */
     #[Test]
     public function resolveReturnsEveryLiveRowWithoutExcludedColumns(): void
     {
@@ -328,6 +342,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 11], $this->resolveUids([]));
     }
 
+    /**
+     * A child keeps its place in the query result and is not moved behind its parent.
+     */
     #[Test]
     public function resolveKeepsTheOrderOfTheQuery(): void
     {
@@ -341,6 +358,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 20], array_column($rows, 'uid'));
     }
 
+    /**
+     * Callers get every column of a row.
+     */
     #[Test]
     public function resolveReturnsTheFullRows(): void
     {
@@ -351,6 +371,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame('Question', $rows[0]['bodytext']);
     }
 
+    /**
+     * Without a user group column in the TCA no child is restricted.
+     */
     #[Test]
     public function resolveDoesNotFilterChildrenWithoutAUserGroupColumnInTca(): void
     {
@@ -364,6 +387,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame([10, 11], $this->resolveUids());
     }
 
+    /**
+     * A page without content elements yields an empty list.
+     */
     #[Test]
     public function resolveReturnsNothingForAPageWithoutElements(): void
     {
@@ -383,6 +409,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * A listener keeps the children of one parent out, those of other parents stay.
+     *
      * @param list<int> $expectedUids
      */
     #[Test]
@@ -410,6 +438,9 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
         self::assertSame($expectedUids, $uids);
     }
 
+    /**
+     * A listener gets what it needs to judge the parent, restricted rows included.
+     */
     #[Test]
     public function resolveHandsTheParentThePageRowsAndTheExcludedColumnsToListeners(): void
     {
@@ -455,6 +486,8 @@ final class PageContentElementResolverTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Listeners are only asked about a parent whose children could be added.
+     *
      * @param array<int, array<string, int|string>> $rows
      * @param list<int>                             $excludeColPos
      */

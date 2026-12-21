@@ -77,6 +77,9 @@ final class InlineChildFieldsTest extends TestCase
         ];
     }
 
+    /**
+     * A column named in the showitem list is read, the dividers around it are not columns.
+     */
     #[Test]
     public function ofTypeReturnsTheForeignFieldOfAColumnInShowitem(): void
     {
@@ -88,6 +91,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A column that is offered through a palette of the type counts like one in the showitem list.
+     */
     #[Test]
     public function ofTypeReturnsTheForeignFieldOfAColumnThatOnlyAPaletteNames(): void
     {
@@ -100,6 +106,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * Reading a palette adds to the columns found before it.
+     */
     #[Test]
     public function ofTypeKeepsTheColumnsNamedBeforeAPalette(): void
     {
@@ -112,6 +121,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A type can turn a column into an inline relation, which holds for that type only.
+     */
     #[Test]
     public function ofTypeMergesTheColumnsOverridesOfTheType(): void
     {
@@ -130,6 +142,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('text'));
     }
 
+    /**
+     * An override of one setting leaves the other settings of the column in place.
+     */
     #[Test]
     public function ofTypeKeepsTheRelationWhenTheTypeOverridesAnotherSetting(): void
     {
@@ -146,6 +161,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame(['parent_uid'], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A relation that also stores the table of the parent is not followed.
+     */
     #[Test]
     public function ofTypeSkipsAColumnWithAForeignTableField(): void
     {
@@ -157,6 +175,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A relation that also matches further fields of the child is not followed.
+     */
     #[Test]
     public function ofTypeSkipsAColumnWithForeignMatchFields(): void
     {
@@ -177,6 +198,37 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A relation that stores nothing in the child, such as an MM relation, is not followed.
+     */
+    #[Test]
+    public function ofTypeSkipsARelationWithoutAForeignField(): void
+    {
+        $this->setTca(
+            ['children' => ['config' => ['type' => 'inline', 'foreign_table' => 'tt_content', 'MM' => 'tx_test_mm']]],
+            ['accordion' => ['showitem' => 'children']],
+        );
+
+        self::assertSame([], $this->subject->ofType('accordion'));
+    }
+
+    /**
+     * A column of another type is not followed, whatever else its configuration holds.
+     */
+    #[Test]
+    public function ofTypeSkipsAColumnThatIsNotAnInlineRelation(): void
+    {
+        $this->setTca(
+            ['children' => $this->inlineColumn('parent_uid', ['type' => 'select'])],
+            ['accordion' => ['showitem' => 'children']],
+        );
+
+        self::assertSame([], $this->subject->ofType('accordion'));
+    }
+
+    /**
+     * Only children that are content elements are followed.
+     */
     #[Test]
     public function ofTypeSkipsARelationToAnotherTable(): void
     {
@@ -188,6 +240,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * A type without a TCA entry has no inline children.
+     */
     #[Test]
     public function ofTypeReturnsNothingForAnUnknownType(): void
     {
@@ -199,6 +254,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('unknown'));
     }
 
+    /**
+     * A palette that is named but not defined adds no column.
+     */
     #[Test]
     public function ofTypeIgnoresAPaletteThatIsNotDefined(): void
     {
@@ -210,6 +268,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame([], $this->subject->ofType('accordion'));
     }
 
+    /**
+     * Types that offer the same column each report its foreign field.
+     */
     #[Test]
     public function ofTypeReturnsASharedForeignFieldForEachType(): void
     {
@@ -225,6 +286,9 @@ final class InlineChildFieldsTest extends TestCase
         self::assertSame(['parent_uid'], $this->subject->ofType('cards'));
     }
 
+    /**
+     * A type with several inline columns reports each foreign field.
+     */
     #[Test]
     public function ofTypeReturnsEveryInlineColumnOfAType(): void
     {
