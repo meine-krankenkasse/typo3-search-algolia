@@ -53,8 +53,9 @@ final class UpdateAssembledFileDocumentEventListenerTest extends AbstractFunctio
 
         $storageRepository = $this->get(StorageRepository::class);
         $storage           = $storageRepository->findByUid(
-            $storageRepository->createLocalStorage('fileadmin', 'fileadmin', 'relative', '', true),
+            $storageRepository->createLocalStorage('fileadmin', 'fileadmin', 'relative', default: true),
         );
+
         self::assertNotNull($storage);
 
         $file = $storage->getFile('long.pdf');

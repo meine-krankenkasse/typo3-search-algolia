@@ -25,7 +25,12 @@ use Symfony\Component\DependencyInjection\Container;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\StorageRepository;
 
+use function array_column;
+use function array_merge;
+use function array_unique;
+use function array_values;
 use function file_put_contents;
+use function sort;
 
 /**
  * Functional tests for AfterFileDeletedEventListener.
@@ -201,5 +206,10 @@ final class AfterFileDeletedEventListenerTest extends AbstractFunctionalTestCase
         sort($removedUids);
 
         self::assertSame([$metadataUid, $translationUid], $removedUids, 'And their documents are removed');
+        self::assertSame(
+            ['sys_file_metadata'],
+            array_values(array_unique(array_column($removals, 0))),
+            'The documents are those of the metadata records',
+        );
     }
 }
