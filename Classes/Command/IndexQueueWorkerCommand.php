@@ -354,7 +354,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *
      * @param QueueItem $item The queue item of the record
      *
-     * @return bool TRUE if the document is gone, FALSE if the queue item has to stay
+     * @return bool TRUE if the queue item is done, FALSE if it has to stay
      */
     private function removeDocumentOfMissingRecord(QueueItem $item): bool
     {
@@ -362,11 +362,28 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             return false;
         }
 
-        return $this->removeDocumentOfItem(
+        $removed = $this->removeDocumentOfItem(
             $this->recordHandler,
             $item,
             'A queue item was kept, because the document of its missing record could not be removed',
         );
+
+        // The removal does not reach a hidden or deleted indexing service
+        if (
+            $removed
+            && !($this->indexingServiceRepository->findByUid($item->getServiceUid()) instanceof IndexingService)
+        ) {
+            $this->logger?->warning(
+                'A document may stay in the index, because its indexing service is not available',
+                [
+                    'tableName'  => $item->getTableName(),
+                    'recordUid'  => $item->getRecordUid(),
+                    'serviceUid' => $item->getServiceUid(),
+                ],
+            );
+        }
+
+        return $removed;
     }
 
     /**
