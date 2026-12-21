@@ -190,6 +190,12 @@ final class PageContentTest extends AbstractFunctionalTestCase
             'Element 11',
         ];
 
+        yield 'two CTypes selected, a third one left out' => [
+            [10 => $accordion, 11 => $child, 20 => ['CType' => 'test_cards']],
+            'test_accordion,test_plain',
+            $both,
+        ];
+
         yield 'string column as foreign field' => [
             [10 => ['CType' => 'test_text'], 11 => ['colPos' => self::EXCLUDED, 'tx_test_text_parent' => '10']],
             '',
