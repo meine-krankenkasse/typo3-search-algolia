@@ -292,8 +292,7 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         $indexer->method('withIndexingService')->willReturn($indexer);
         $indexer->method('isIncludeContentElements')->willReturn(true);
         $indexer->method('dequeueOne')->willReturn($indexer);
-        $indexer->expects(self::never())
-            ->method('enqueueOne');
+        $indexer->expects(self::never())->method('enqueueOne');
 
         $this->indexerFactoryMock
             ->method('makeInstanceByType')
