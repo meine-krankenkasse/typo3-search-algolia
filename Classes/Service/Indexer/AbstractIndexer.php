@@ -387,6 +387,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 'changed'     => time(),
                 'priority'    => $this->getPriority(),
             ],
+            // Built here, so that indexers of other packages keep their constructor call
             (new RecordRepository($this->connectionPool))
                 ->findUnreadableUids($this->getTable(), $recordUids),
         );
