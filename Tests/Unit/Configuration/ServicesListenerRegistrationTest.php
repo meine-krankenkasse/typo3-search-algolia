@@ -161,7 +161,8 @@ final class ServicesListenerRegistrationTest extends TestCase
     /**
      * Tests that the listener of a deleted file runs after the core listener that
      * removes the metadata record, because the translations of the metadata are only
-     * known to be deleted when the core listener ran.
+     * known to be deleted when the core listener ran. Deleting a file behaves the same
+     * without the declaration, so only this test notices when it is dropped.
      */
     #[Test]
     public function theDeletedFileListenerRunsAfterTheCoreListenerThatRemovesTheMetadata(): void
