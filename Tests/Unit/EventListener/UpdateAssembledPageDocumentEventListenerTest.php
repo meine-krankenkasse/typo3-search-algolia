@@ -267,10 +267,12 @@ final class UpdateAssembledPageDocumentEventListenerTest extends TestCase
         $policyMock = $this->createMock(AccessRestrictionPolicyInterface::class);
         $policyMock->method('isEnabled')
             ->willReturn(true);
+        $policyMock->method('findClosedPageUids')
+            ->willReturn([9 => true]);
         $policyMock
             ->expects(self::once())
             ->method('findClosedRecordUids')
-            ->with('tt_content', [7001, 7002], [])
+            ->with('tt_content', [7001, 7002], [9 => true])
             ->willReturn([7002]);
 
         $fields = $this->assemblePageWithContent($policyMock);

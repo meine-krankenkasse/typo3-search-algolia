@@ -57,7 +57,7 @@ groups, news records with such a restriction, the pages below a restricted
 page that extends its access to its subpages, pages in a backend user
 section, and the translations of these records.
 
-A content element inside a restricted container element, or held by a restricted content element or news record, is left out as well, even without a restriction of its own. The container is found by the field of the container extension, the other records by an inline relation to the content elements that has a ``foreign_field``. If the relation has a ``foreign_table_field`` too, that field of the content element has to name the table of the record. A content element that a restricted record holds in another way, for example by an MM relation, needs a restriction of its own. A restricted content element is also left out of the text of its page.
+A content element inside a restricted container element, or held by a restricted page, content element or news record, is left out as well, even without a restriction of its own. A page below a restricted page with :guilabel:`Extend to Subpages` counts as restricted here too. The container is found by the field of the container extension, the other records by an inline relation to the content elements that has a ``foreign_field``. If the relation has a ``foreign_table_field`` too, that field of the content element has to name the table of the record. A content element that a restricted record holds in another way, for example by an MM relation, needs a restriction of its own. A restricted content element is also left out of the text of its page.
 
 The option is on by default. It is switched off in the extension
 configuration, for example in :file:`config/system/additional.php`:
@@ -71,14 +71,7 @@ Only ``false``, ``0`` and ``'0'`` switch it off.
 
 To switch it on again, set ``true``. Removing the line is not enough where TYPO3 has copied the value into :file:`config/system/settings.php`, see :ref:`configuration-credentials`. The copy holds the value of the environment in which TYPO3 wrote it, so check the file where another environment reads it too.
 
-When the access to a record or to a page tree changes, the documents of
-the records that became restricted are removed from every available index, and the
-records that became public are queued again. The content elements that a
-container, a content element or a news record holds in one of these ways are
-decided again when its access changes. A
-lookup that fails is logged and leaves the content as it is until the record
-is saved again or the index is rebuilt. The queue worker checks every queue
-item once more before it indexes the record.
+When the access to a record or to a page tree changes, the documents of the records that became restricted are removed from every available index, and the records that became public are queued again. The content elements that a container, a content element or a news record holds in one of these ways are decided again when its access changes. An exception is a content element that is held by a page of the changed page tree and lies outside that tree. It is not decided again, so its document and its text in the document of the page it lies on stay as they are. Save the element again or rebuild the index in this case. A lookup that fails is logged and leaves the content as it is until the record is saved again or the index is rebuilt. The queue worker checks every queue item once more before it indexes the record.
 
 ..  warning::
     Documents that are in an index already stay there until the record is

@@ -352,14 +352,13 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
         }
 
         try {
-            // The page itself is open, otherwise it would not be indexed
             $closed = $policy->findClosedRecordUids(
                 ContentIndexer::TABLE,
                 array_map(
                     static fn (array $row): int => (int) $row['uid'],
                     array_values($rows),
                 ),
-                [],
+                $policy->findClosedPageUids(),
             );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(

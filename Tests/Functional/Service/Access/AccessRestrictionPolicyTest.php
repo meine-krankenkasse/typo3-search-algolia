@@ -450,6 +450,41 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a content element on an open page is closed when the page that holds it
+     * by an inline relation is closed, also when only a page above that page is restricted.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentHeldByAClosedPage(): void
+    {
+        $this->addContentColumn('tx_demo_page_ref');
+
+        $GLOBALS['TCA']['pages']['columns']['tx_demo_contents'] = [
+            'config' => [
+                'type'          => 'inline',
+                'foreign_table' => 'tt_content',
+                'foreign_field' => 'tx_demo_page_ref',
+            ],
+        ];
+
+        // Page 2 is restricted, page 3 below it stays open, page 5 is closed by the page above it
+        foreach ([60 => 2, 61 => 3, 62 => 5] as $uid => $parentPage) {
+            $this->insertContent($uid, '');
+            $this->get(ConnectionPool::class)
+                ->getConnectionForTable('tt_content')
+                ->update('tt_content', ['tx_demo_page_ref' => $parentPage], ['uid' => $uid]);
+        }
+
+        self::assertSame(
+            [60, 62],
+            $this->subject->findClosedRecordUids(
+                'tt_content',
+                [60, 61, 62],
+                $this->subject->findClosedPageUids(),
+            ),
+        );
+    }
+
+    /**
      * Tests that a relation without a field for the parent table still closes its elements
      * when another relation shares its foreign field and names the table.
      */

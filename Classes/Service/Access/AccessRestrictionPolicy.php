@@ -149,8 +149,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      *
      * A record is closed by its own frontend groups or by those of its default language
      * record. A content element is closed on a closed page as well, and inside a closed
-     * parent, which is a container or a record that holds it by an inline relation. Files
-     * are never closed.
+     * parent, which is a container or a record that holds it by an inline relation. A page
+     * that holds it is closed by the pages above it as well. Files are never closed.
      *
      * @param string           $tableName      The table of the records
      * @param int[]            $recordUids     The records to decide
@@ -570,6 +570,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                     $this->isRestricted((string) $row[$groupField])
                     || (($parentField !== null) && isset($restrictedParents[(int) $row[$parentField]]))
                     || (($tableName === 'tt_content') && isset($closedPageUids[(int) $row['pid']]))
+                    || (($tableName === 'pages') && isset($closedPageUids[(int) $row['uid']]))
                     || isset($closedByParent[(int) $row['uid']])
                 ) {
                     $closed[] = (int) $row['uid'];
