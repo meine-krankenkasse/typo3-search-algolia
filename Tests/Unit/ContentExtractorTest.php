@@ -15,8 +15,12 @@ use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
+use function hrtime;
+use function ini_get;
+use function ini_set;
 use function str_repeat;
 
 /**
@@ -205,9 +209,8 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
-     * Tests that sanitizeContent() handles nested or overlapping script tags gracefully,
-     * ensuring that the content between the outermost <script> opening and closing
-     * tags is fully removed while preserving the text before and after the script block.
+     * Tests that sanitizeContent() removes a script block up to the first closing tag when
+     * its code holds another script tag, and keeps the text before and after it.
      */
     #[Test]
     public function sanitizeContentHandlesNestedScriptTags(): void
@@ -249,6 +252,10 @@ final class ContentExtractorTest extends TestCase
             'digit in front of a greater-than sign' => [
                 '<p>unter <1 oder > 5</p>',
                 'unter <1 oder > 5',
+            ],
+            'letter outside ASCII in front of a greater-than sign' => [
+                'x<über 5 und z>3 danach',
+                'x<über 5 und z>3 danach',
             ],
             'letter in front of a closing tag' => [
                 '<p>x<y und mehr</p><p>Text danach</p>',
@@ -351,7 +358,7 @@ final class ContentExtractorTest extends TestCase
                 'Text',
             ],
             'attribute value behind a space' => [
-                '<p title = "1<2 und 3>2">Text</p>',
+                '<p title =  "1<2 und 3>2">Text</p>',
                 'Text',
             ],
             'attribute value behind a line break' => [
@@ -378,30 +385,158 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
+     * Cleans the content with a backtrack limit that a small content can exceed.
+     *
+     * @param string $content The content to clean
+     *
+     * @return string The cleaned content
+     */
+    private static function sanitizeWithLowBacktrackLimit(string $content): string
+    {
+        $limit = (string) ini_get('pcre.backtrack_limit');
+
+        ini_set('pcre.backtrack_limit', '10000');
+
+        try {
+            return ContentExtractor::sanitizeContent($content);
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+        }
+    }
+
+    /**
      * Tests that sanitizeContent() keeps the text around a comment that exceeds the
-     * backtrack limit.
+     * backtrack limit, and the space between the words of adjacent elements.
      */
     #[Test]
     public function sanitizeContentKeepsTheTextAroundAVeryLongComment(): void
     {
-        $comment = '<!--' . str_repeat('a>', 2_000_000) . '-->';
+        $comment = '<!--' . str_repeat('a>', 100_000) . '-->';
 
         self::assertSame(
-            'Text danach',
-            ContentExtractor::sanitizeContent('Text ' . $comment . ' danach'),
+            'Eins Zwei Drei',
+            self::sanitizeWithLowBacktrackLimit('<p>Eins</p><p>Zwei</p>' . $comment . '<p>Drei</p>'),
         );
     }
 
     /**
+     * Tests that sanitizeContent() keeps the text around a script block that exceeds the
+     * backtrack limit, and still removes a style block.
+     */
+    #[Test]
+    public function sanitizeContentKeepsTheTextAroundAVeryLongScriptBlock(): void
+    {
+        $code = str_repeat('1 < 2; ', 100_000);
+
+        self::assertSame(
+            'Kinder <1 Jahr ' . $code . 'danach',
+            self::sanitizeWithLowBacktrackLimit('Kinder <1 Jahr <style>a > b {}</style><script>' . $code . '</script> danach'),
+        );
+    }
+
+    /**
+     * Provides content with script and style blocks, with and without an end, and the
+     * text that is expected to remain.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function blockProvider(): array
+    {
+        return [
+            'script without an end' => [
+                'Eins <script>var a; <p>Zwei</p>',
+                'Eins var a; Zwei',
+            ],
+            'style without an end' => [
+                'Eins <style>p {} <p>Zwei</p>',
+                'Eins p {} Zwei',
+            ],
+            'closed script in front of an unclosed one' => [
+                'Eins <script>var a;</script> Zwei <script>var b;',
+                'Eins Zwei var b;',
+            ],
+            'closed style behind an unclosed script' => [
+                'Eins <script> Zwei <style>p {}</style> Drei',
+                'Eins Zwei Drei',
+            ],
+            'closed script behind an unclosed style' => [
+                'Eins <style> Zwei <script>var a;</script> Drei',
+                'Eins Zwei Drei',
+            ],
+            'unclosed style in a script' => [
+                'Eins <script>var a = "<style>";</script> Zwei <style>p {}</style> Drei',
+                'Eins Zwei Drei',
+            ],
+            'less-than sign in a script' => [
+                'Eins<script>if (a <b) {} </style></script>Zwei',
+                'Eins Zwei',
+            ],
+            'less-than sign in a style' => [
+                'Eins<style>p {content: "</b> a <b"}</style>Zwei',
+                'Eins Zwei',
+            ],
+            'script with very many less-than signs' => [
+                'Eins <script>' . str_repeat('h += "<li>x</li>";', 2_500) . '</script> Zwei',
+                'Eins Zwei',
+            ],
+            'style with very many less-than signs' => [
+                'Eins <style>' . str_repeat('p {content: "<li>x</li>"}', 2_500) . '</style> Zwei',
+                'Eins Zwei',
+            ],
+            'upper case script' => [
+                'Eins <SCRIPT TYPE="a">var a;</Script> Zwei',
+                'Eins Zwei',
+            ],
+            'upper case style' => [
+                'Eins <STYLE TYPE="a">p {}</Style> Zwei',
+                'Eins Zwei',
+            ],
+        ];
+    }
+
+    /**
+     * Tests that sanitizeContent() removes script and style blocks only up to their
+     * end and keeps the text behind an opening tag without one.
+     *
+     * @param string $content  The content with the blocks
+     * @param string $expected The text that remains
+     */
+    #[Test]
+    #[DataProvider('blockProvider')]
+    public function sanitizeContentRemovesBlocksOnlyUpToTheirEnd(string $content, string $expected): void
+    {
+        self::assertSame($expected, ContentExtractor::sanitizeContent($content));
+    }
+
+    /**
+     * Tests that sanitizeContent() stays fast for content with very many opening
+     * script or style tags without an end.
+     *
+     * @param string $tag The repeated opening tag
+     */
+    #[Test]
+    #[TestWith(['<script>'])]
+    #[TestWith(['<style>'])]
+    public function sanitizeContentIsFastForManyUnclosedBlocks(string $tag): void
+    {
+        $start  = hrtime(true);
+        $result = ContentExtractor::sanitizeContent(str_repeat($tag, 30_000));
+
+        self::assertLessThan(2.0, (hrtime(true) - $start) / 1e9);
+        self::assertSame('', $result);
+    }
+
+    /**
      * Tests that sanitizeContent() removes the NUL bytes that the text of a PDF file can
-     * hold between the characters of a word, also inside a tag.
+     * hold between the characters of a word, also inside a tag, before it looks for script
+     * blocks.
      */
     #[Test]
     public function sanitizeContentRemovesNulBytes(): void
     {
         self::assertSame(
             'Versicherung danach',
-            ContentExtractor::sanitizeContent("V\0e\0r\0sicherung<\0p> danach"),
+            ContentExtractor::sanitizeContent("V\0e\0r\0sicherung<\0p><\0script>var a;</script> danach"),
         );
     }
 
@@ -426,10 +561,10 @@ final class ContentExtractorTest extends TestCase
     #[Test]
     public function sanitizeContentKeepsALongTextBehindALessThanSign(): void
     {
-        // So many "=" that a pattern without a limited repetition exceeds pcre.backtrack_limit
-        $content = 'x<y' . str_repeat(' a=', 1_300_000);
+        // So many "=" that a pattern without a limited repetition exceeds the backtrack limit
+        $content = 'x<y' . str_repeat(' a=', 100_000);
 
-        self::assertSame($content, ContentExtractor::sanitizeContent($content));
+        self::assertSame($content, self::sanitizeWithLowBacktrackLimit($content));
     }
 
     // -----------------------------------------------------------------------
@@ -437,13 +572,13 @@ final class ContentExtractorTest extends TestCase
     // -----------------------------------------------------------------------
 
     /**
-     * Tests that sanitizeContent() strips invalid UTF-8 byte sequences from a string,
+     * Tests that sanitizeContent() replaces invalid UTF-8 byte sequences in a string,
      * producing output that is valid UTF-8 and can be safely passed to json_encode().
      * This is a regression test for the "json_encode error: Malformed UTF-8 characters,
      * possibly incorrectly encoded" bug that occurred when indexing PDF files.
      */
     #[Test]
-    public function sanitizeContentStripsInvalidUtf8ByteSequences(): void
+    public function sanitizeContentReplacesInvalidUtf8ByteSequences(): void
     {
         // \xC0\xAF is an overlong encoding (invalid UTF-8),
         // \x80 is a continuation byte without a leading byte (also invalid UTF-8).
