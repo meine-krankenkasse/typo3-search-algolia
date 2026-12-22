@@ -92,11 +92,11 @@ class ContentExtractor
      * This method processes HTML content to make it suitable for search indexing by:
      * 1. Removing NUL bytes
      * 2. Removing JavaScript and CSS style blocks
-     * 3. Replacing HTML tags and comments with a space
+     * 3. Replacing HTML tags and comments with a space, so that words stay apart
      * 4. Converting non-breaking spaces to regular spaces
      * 5. Converting HTML entities to their corresponding characters
      * 6. Normalizing whitespace (replacing multiple spaces, line breaks, tabs with a single space)
-     * 7. Sanitizing invalid UTF-8 byte sequences to prevent json_encode errors
+     * 7. Replacing invalid UTF-8 byte sequences to prevent json_encode errors
      * 8. Trimming leading and trailing whitespace
      *
      * The result is plain text and may hold "<" and ">", so it has to be escaped on output.
@@ -119,8 +119,8 @@ class ContentExtractor
 
         // strip_tags() takes a "<" in front of a letter or digit for a tag and drops the text
         // behind it, so it only steps in when a very long comment exceeds the backtrack limit.
-        // The space prevents word concatenation.
-        $content = preg_replace(self::MARKUP_PATTERN, ' ', $content) ?? strip_tags($content);
+        $content = preg_replace(self::MARKUP_PATTERN, ' ', $content)
+            ?? strip_tags(str_replace('<', ' <', $content));
 
         // Replace "non-breaking space" with a single space
         $content = str_replace('&nbsp;', ' ', $content);
@@ -131,7 +131,7 @@ class ContentExtractor
         // Replace multiple spaces, \r, \n and \t with a single space
         $content = (string) preg_replace('/\s+/', ' ', $content);
 
-        // Ensure valid UTF-8 encoding by stripping invalid byte sequences. This prevents
+        // Ensure valid UTF-8 encoding by replacing invalid byte sequences. This prevents
         // "json_encode error: Malformed UTF-8 characters, possibly incorrectly encoded"
         // exceptions, e.g. when indexing PDF content extracted by smalot/pdfparser.
         $content = mb_convert_encoding($content, 'UTF-8', 'UTF-8');

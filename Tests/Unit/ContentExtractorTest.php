@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+use function ini_get;
+use function ini_set;
 use function str_repeat;
 
 /**
@@ -250,6 +252,10 @@ final class ContentExtractorTest extends TestCase
                 '<p>unter <1 oder > 5</p>',
                 'unter <1 oder > 5',
             ],
+            'letter outside ASCII in front of a greater-than sign' => [
+                'x<über 5 und z>3 danach',
+                'x<über 5 und z>3 danach',
+            ],
             'letter in front of a closing tag' => [
                 '<p>x<y und mehr</p><p>Text danach</p>',
                 'x<y und mehr Text danach',
@@ -351,7 +357,7 @@ final class ContentExtractorTest extends TestCase
                 'Text',
             ],
             'attribute value behind a space' => [
-                '<p title = "1<2 und 3>2">Text</p>',
+                '<p title =  "1<2 und 3>2">Text</p>',
                 'Text',
             ],
             'attribute value behind a line break' => [
@@ -378,30 +384,51 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
+     * Cleans the content with a backtrack limit that a small content can exceed.
+     *
+     * @param string $content The content to clean
+     *
+     * @return string The cleaned content
+     */
+    private static function sanitizeWithLowBacktrackLimit(string $content): string
+    {
+        $limit = (string) ini_get('pcre.backtrack_limit');
+
+        ini_set('pcre.backtrack_limit', '10000');
+
+        try {
+            return ContentExtractor::sanitizeContent($content);
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+        }
+    }
+
+    /**
      * Tests that sanitizeContent() keeps the text around a comment that exceeds the
-     * backtrack limit.
+     * backtrack limit, and the space between the words of adjacent elements.
      */
     #[Test]
     public function sanitizeContentKeepsTheTextAroundAVeryLongComment(): void
     {
-        $comment = '<!--' . str_repeat('a>', 2_000_000) . '-->';
+        $comment = '<!--' . str_repeat('a>', 100_000) . '-->';
 
         self::assertSame(
-            'Text danach',
-            ContentExtractor::sanitizeContent('Text ' . $comment . ' danach'),
+            'Eins Zwei Drei',
+            self::sanitizeWithLowBacktrackLimit('<p>Eins</p><p>Zwei</p>' . $comment . '<p>Drei</p>'),
         );
     }
 
     /**
      * Tests that sanitizeContent() removes the NUL bytes that the text of a PDF file can
-     * hold between the characters of a word, also inside a tag.
+     * hold between the characters of a word, also inside a tag, before it looks for script
+     * blocks.
      */
     #[Test]
     public function sanitizeContentRemovesNulBytes(): void
     {
         self::assertSame(
             'Versicherung danach',
-            ContentExtractor::sanitizeContent("V\0e\0r\0sicherung<\0p> danach"),
+            ContentExtractor::sanitizeContent("V\0e\0r\0sicherung<\0p><\0script>var a;</script> danach"),
         );
     }
 
@@ -426,10 +453,10 @@ final class ContentExtractorTest extends TestCase
     #[Test]
     public function sanitizeContentKeepsALongTextBehindALessThanSign(): void
     {
-        // So many "=" that a pattern without a limited repetition exceeds pcre.backtrack_limit
-        $content = 'x<y' . str_repeat(' a=', 1_300_000);
+        // So many "=" that a pattern without a limited repetition exceeds the backtrack limit
+        $content = 'x<y' . str_repeat(' a=', 100_000);
 
-        self::assertSame($content, ContentExtractor::sanitizeContent($content));
+        self::assertSame($content, self::sanitizeWithLowBacktrackLimit($content));
     }
 
     // -----------------------------------------------------------------------
@@ -437,13 +464,13 @@ final class ContentExtractorTest extends TestCase
     // -----------------------------------------------------------------------
 
     /**
-     * Tests that sanitizeContent() strips invalid UTF-8 byte sequences from a string,
+     * Tests that sanitizeContent() replaces invalid UTF-8 byte sequences in a string,
      * producing output that is valid UTF-8 and can be safely passed to json_encode().
      * This is a regression test for the "json_encode error: Malformed UTF-8 characters,
      * possibly incorrectly encoded" bug that occurred when indexing PDF files.
      */
     #[Test]
-    public function sanitizeContentStripsInvalidUtf8ByteSequences(): void
+    public function sanitizeContentReplacesInvalidUtf8ByteSequences(): void
     {
         // \xC0\xAF is an overlong encoding (invalid UTF-8),
         // \x80 is a continuation byte without a leading byte (also invalid UTF-8).
