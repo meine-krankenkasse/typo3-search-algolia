@@ -30,6 +30,7 @@ use function array_unique;
 use function array_values;
 use function in_array;
 use function intval;
+use function is_int;
 use function is_string;
 use function strval;
 
@@ -190,13 +191,13 @@ readonly class RecordRepository implements RecordRepositoryInterface
                     continue;
                 }
 
-                if (($config['foreign_table_field'] ?? '') !== '') {
-                    continue;
-                }
+                $tableField = $config['foreign_table_field'] ?? '';
 
+                // Records of several tables can share the field with the UID of the parent
+                $equals  = ($tableField !== '') ? [$tableField => $parentTable] : [];
                 $newUids = [];
 
-                foreach ($this->findUidsWhere($foreignTable, $foreignField, $parentUids) as $childUid) {
+                foreach ($this->findUidsWhere($foreignTable, $foreignField, $parentUids, $equals) as $childUid) {
                     if (isset($children[$foreignTable][$childUid])) {
                         continue;
                     }
@@ -301,10 +302,10 @@ readonly class RecordRepository implements RecordRepositoryInterface
     /**
      * Finds the UIDs of the not deleted records whose field has one of the given values.
      *
-     * @param string             $tableName The database table name of the records
-     * @param string             $field     The name of the field to compare, an integer or string column
-     * @param int[]              $values    The values to look for
-     * @param array<string, int> $equals    Further integer fields that have to equal a value
+     * @param string                    $tableName The database table name of the records
+     * @param string                    $field     The name of the field to compare, an integer or string column
+     * @param int[]                     $values    The values to look for
+     * @param array<string, int|string> $equals    Further fields that have to equal a value of the type of the column
      *
      * @return int[] The UIDs of the records
      */
@@ -349,7 +350,10 @@ readonly class RecordRepository implements RecordRepositoryInterface
                 $queryBuilder->andWhere(
                     $queryBuilder->expr()->eq(
                         $equalsField,
-                        $queryBuilder->createNamedParameter($equalsValue, Connection::PARAM_INT),
+                        $queryBuilder->createNamedParameter(
+                            $equalsValue,
+                            is_int($equalsValue) ? Connection::PARAM_INT : Connection::PARAM_STR,
+                        ),
                     ),
                 );
             }
