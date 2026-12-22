@@ -420,17 +420,21 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
-     * Tests that sanitizeContent() keeps the text around a script block that exceeds the
-     * backtrack limit, and still removes a style block.
+     * Tests that sanitizeContent() removes a script or style block of any length and
+     * keeps the text around it.
+     *
+     * @param string $tagName The name of the tag that encloses the block
      */
     #[Test]
-    public function sanitizeContentKeepsTheTextAroundAVeryLongScriptBlock(): void
+    #[TestWith(['script'])]
+    #[TestWith(['style'])]
+    public function sanitizeContentRemovesAVeryLongBlock(string $tagName): void
     {
-        $code = str_repeat('1 < 2; ', 100_000);
+        $block = '<' . $tagName . '>' . str_repeat('1 < 2; ', 100_000) . '</' . $tagName . '>';
 
         self::assertSame(
-            'Kinder <1 Jahr ' . $code . 'danach',
-            self::sanitizeWithLowBacktrackLimit('Kinder <1 Jahr <style>a > b {}</style><script>' . $code . '</script> danach'),
+            'Kinder <1 Jahr danach',
+            self::sanitizeWithLowBacktrackLimit('Kinder <1 Jahr ' . $block . ' danach'),
         );
     }
 
@@ -450,6 +454,18 @@ final class ContentExtractorTest extends TestCase
             'style without an end' => [
                 'Eins <style>p {} <p>Zwei</p>',
                 'Eins p {} Zwei',
+            ],
+            'script tag without a greater-than sign' => [
+                'Eins </script> Zwei <script src="a"',
+                'Eins Zwei <script src="a"',
+            ],
+            'closed scripts' => [
+                'Eins <script src="a.js"></script> Zwei <script>var b;</script> Drei',
+                'Eins Zwei Drei',
+            ],
+            'closed styles' => [
+                'Eins <style>p {}</style> Zwei <style>b {}</style> Drei',
+                'Eins Zwei Drei',
             ],
             'closed script in front of an unclosed one' => [
                 'Eins <script>var a;</script> Zwei <script>var b;',
@@ -475,13 +491,45 @@ final class ContentExtractorTest extends TestCase
                 'Eins<style>p {content: "</b> a <b"}</style>Zwei',
                 'Eins Zwei',
             ],
-            'script with very many less-than signs' => [
-                'Eins <script>' . str_repeat('h += "<li>x</li>";', 2_500) . '</script> Zwei',
+            'end tag of a script in a style' => [
+                'Eins <style>p {content: "</script>"}</style> Zwei',
                 'Eins Zwei',
             ],
-            'style with very many less-than signs' => [
-                'Eins <style>' . str_repeat('p {content: "<li>x</li>"}', 2_500) . '</style> Zwei',
+            'closed style in front of an unclosed one' => [
+                'Eins <style>p {}</style> Zwei <style>b {}',
+                'Eins Zwei b {}',
+            ],
+            'less-than sign in an attribute of a script' => [
+                'Eins <script data-label="Alter <18">var a;</script> Zwei',
                 'Eins Zwei',
+            ],
+            'less-than sign in an attribute of a style' => [
+                'Eins <style data-label="Alter <18">p {}</style> Zwei',
+                'Eins Zwei',
+            ],
+            'end tag in an attribute of a script' => [
+                '<p>Eins</p> <script data-end="</script>">var a;</script> Zwei',
+                'Eins Zwei',
+            ],
+            'line break behind the tag name' => [
+                "Eins <script\nsrc=\"a.js\">var a;</script> Zwei",
+                'Eins Zwei',
+            ],
+            'slash behind the tag name' => [
+                'Eins <script/src="a.js">var a;</script> Zwei',
+                'Eins Zwei',
+            ],
+            'element with a name that starts with style' => [
+                'Eins <style-guide>Zwei</style-guide> <style>p {}</style> Drei',
+                'Eins Zwei Drei',
+            ],
+            'element with a name that starts with script' => [
+                'Eins <scripture>Zwei</scripture> <script>var a;</script> Drei',
+                'Eins Zwei Drei',
+            ],
+            'upper case letters that grow in lower case in front of a script' => [
+                'İstanbul İzmir <script>var a;</script> Zwei',
+                'İstanbul İzmir Zwei',
             ],
             'upper case script' => [
                 'Eins <SCRIPT TYPE="a">var a;</Script> Zwei',

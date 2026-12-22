@@ -23,13 +23,18 @@ use function implode;
 use function in_array;
 use function mb_convert_encoding;
 use function mb_strcut;
+use function preg_match;
 use function preg_replace;
 use function str_replace;
 use function strip_tags;
 use function strlen;
+use function strpos;
+use function strtolower;
+use function substr;
 use function trim;
 
 use const ARRAY_FILTER_USE_BOTH;
+use const PREG_OFFSET_CAPTURE;
 
 /**
  * Utility class for extracting and cleaning content for search indexing.
@@ -61,20 +66,6 @@ class ContentExtractor
      * inspects for recurrence.
      */
     private const int EDGE_LINE_COUNT = 2;
-
-    /**
-     * Match a script block and a style block, each up to its end. An opening tag without an
-     * end proves that no later one of its kind has an end either, so "(*COMMIT)" stops the
-     * search there. Without it the run time grows with the square of the number of such tags.
-     *
-     * The order matters, because script code may write a style tag.
-     *
-     * @var list<string>
-     */
-    private const array BLOCK_PATTERNS = [
-        '#<script(*COMMIT)[^>]*+>(?:[^<]++|<(?!/script>))*+</script>#i',
-        '#<style(*COMMIT)[^>]*+>(?:[^<]++|<(?!/style>))*+</style>#i',
-    ];
 
     /**
      * Matches comments, tags and everything that starts with "<!" or "<?". A tag is closed
@@ -124,11 +115,9 @@ class ContentExtractor
         // The text of a PDF file can hold NUL bytes between the characters of a word
         $content = str_replace("\0", '', $content);
 
-        // Remove JavaScript and internal CSS styles. Each pattern runs on its own, because a
-        // block above the backtrack limit would keep the blocks of the other kind as well.
-        foreach (self::BLOCK_PATTERNS as $pattern) {
-            $content = preg_replace($pattern, ' ', $content) ?? $content;
-        }
+        // Script code may write a style tag, so the order matters
+        $content = self::removeBlocks($content, 'script');
+        $content = self::removeBlocks($content, 'style');
 
         // strip_tags() takes a "<" in front of a letter or digit for a tag and drops the text
         // behind it, so it only steps in when a very long comment exceeds the backtrack limit.
@@ -151,6 +140,42 @@ class ContentExtractor
 
         // Remove leading and trailing spaces
         return trim($content);
+    }
+
+    /**
+     * Replaces each block that the given tag encloses with a space.
+     *
+     * The end of a block is searched as plain text, because a pattern over the whole block
+     * exceeds the backtrack limit for a very long one. An opening tag without an end proves
+     * that no later one has an end either, so the search stops there.
+     *
+     * @param string $content The HTML content
+     * @param string $tagName The name of the tag in lower case
+     *
+     * @return string The content without the blocks
+     */
+    private static function removeBlocks(string $content, string $tagName): string
+    {
+        $lowerCaseContent = strtolower($content);
+        $openingPattern   = '#<' . $tagName . '[\s/>]#';
+        $endTag           = '</' . $tagName . '>';
+        $result           = '';
+        $offset           = 0;
+
+        while (preg_match($openingPattern, $lowerCaseContent, $matches, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            $blockStart  = $matches[0][1];
+            $openingEnd  = strpos($lowerCaseContent, '>', $blockStart);
+            $endTagStart = $openingEnd === false ? false : strpos($lowerCaseContent, $endTag, $openingEnd);
+
+            if ($endTagStart === false) {
+                break;
+            }
+
+            $result .= substr($content, $offset, $blockStart - $offset) . ' ';
+            $offset = $endTagStart + strlen($endTag);
+        }
+
+        return $result . substr($content, $offset);
     }
 
     /**
