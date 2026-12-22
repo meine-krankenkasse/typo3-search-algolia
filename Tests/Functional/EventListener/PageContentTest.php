@@ -188,6 +188,20 @@ final class PageContentTest extends AbstractFunctionalTestCase
             null,
         ];
 
+        $typedParent = ['CType' => 'test_typed', 'fe_group' => '1'];
+
+        yield 'child that names the table of its parent with a user group' => [
+            [10 => $typedParent, 11 => ['tx_test_typed_parent' => 10, 'tx_test_typed_table' => 'tt_content']],
+            '',
+            null,
+        ];
+
+        yield 'child that names another table than that of the parent with a user group' => [
+            [10 => $typedParent, 11 => ['tx_test_typed_parent' => 10, 'tx_test_typed_table' => 'pages']],
+            '',
+            'Element 11',
+        ];
+
         yield 'excluded child, parent with fe_group -1' => [
             [10 => $accordion + ['fe_group' => '-1'], 11 => $child],
             '',

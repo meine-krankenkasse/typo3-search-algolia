@@ -50,7 +50,7 @@ Some content element types hold their entries as content elements of their own, 
 *   The child in a listed column has to be visible and on the same page, and the column named by ``foreign_field`` of the inline field of the parent type has to hold the UID of the parent.
 *   While :ref:`restricted content <configuration-restricted-content>` is kept out of the index, a child is left out if it or any inline parent above it is restricted.
 *   :confval:`indexing-service-content-element-types` applies to the type of each element on its own, so where types are selected, that of a child has to be among them.
-*   The inline fields are read from the TCA of the parent type. They need ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with ``foreign_table_field`` or ``foreign_match_fields`` are not followed, and neither are MM relations, which have no ``foreign_field``.
+*   The inline fields are read from the TCA of the parent type. They need ``foreign_table`` set to ``tt_content`` and a ``foreign_field``. Fields with ``foreign_table_field`` or ``foreign_match_fields`` are not followed, and neither are MM relations without a ``foreign_field``.
 
 ..  _indexers-page-inline-children-event:
 
@@ -83,9 +83,9 @@ A site can hide a content element by means the rules above do not know, for exam
 Limits
 ------
 
-*   A translated element is judged by its own visibility, not by that of the record it translates. The user groups of that record do count.
+*   A translated element is judged by its own visibility, not by that of the record it translates. While restricted content is kept out of the index, the user groups of that record do count.
 *   An element inside a hidden container of another extension counts as visible. A listener of ``BeforeInlineChildrenFollowedEvent`` can keep its inline children out.
-*   If records of another table hold content elements through the same column as a content element type and the relation has no ``foreign_table_field``, a child of such a record can be taken for the content element with the same UID.
+*   If records of another table hold content elements through the same column as a content element type and the relation of that type has no ``foreign_table_field``, a child of such a record can be taken for the content element with the same UID.
 
 ..  _indexers-page-fields:
 

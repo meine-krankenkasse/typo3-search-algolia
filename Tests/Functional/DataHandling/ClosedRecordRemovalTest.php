@@ -113,6 +113,45 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that an update removes a content element that names a restricted element as its
+     * parent by UID and table, and queues the one that names another table.
+     */
+    #[Test]
+    public function updateRecordsInQueueRemovesTheChildOfARestrictedElementThatNamesItsTable(): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+        $connection->executeStatement('ALTER TABLE tt_content ADD COLUMN tx_demo_ref INT DEFAULT 0 NOT NULL');
+        $connection->executeStatement("ALTER TABLE tt_content ADD COLUMN tx_demo_table VARCHAR(255) DEFAULT ''");
+
+        $GLOBALS['TCA']['tt_content']['columns']['tx_demo_children'] = [
+            'config' => [
+                'type'                => 'inline',
+                'foreign_table'       => 'tt_content',
+                'foreign_field'       => 'tx_demo_ref',
+                'foreign_table_field' => 'tx_demo_table',
+            ],
+        ];
+
+        foreach ([[22, 'tt_content'], [23, 'tx_demo_plain']] as [$uid, $parentTable]) {
+            $connection->insert(
+                'tt_content',
+                [
+                    'uid'           => $uid,
+                    'pid'           => 1,
+                    'header'        => 'Child in ' . $parentTable,
+                    'tx_demo_ref'   => 2,
+                    'tx_demo_table' => $parentTable,
+                ],
+            );
+        }
+
+        $this->subject()->updateRecordsInQueue(1, 'tt_content', [22, 23]);
+
+        self::assertSame([['tt_content', [22]]], $this->removals);
+        self::assertSame([23], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
      * Tests that an update of closed records alone leaves the queue items of other
      * records in place.
      */

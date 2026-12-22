@@ -72,6 +72,8 @@ trait AddsContentElementTypesTrait
         $this->addColumn('tx_test_text_parent', "VARCHAR(255) DEFAULT '' NOT NULL");
         $this->addColumn('tx_test_override_parent', 'INT DEFAULT 0 NOT NULL');
         $this->addColumn('tx_test_partial_parent', 'INT DEFAULT 0 NOT NULL');
+        $this->addColumn('tx_test_typed_parent', 'INT DEFAULT 0 NOT NULL');
+        $this->addColumn('tx_test_typed_table', "VARCHAR(255) DEFAULT '' NOT NULL");
 
         // The foreign field of tx_test_ghost_children names no database column
         foreach (
@@ -106,7 +108,7 @@ trait AddsContentElementTypesTrait
         }
 
         // The column is an inline relation, but only the type names the column of the children.
-        // The override of the header is no relation and comes first, so the reading has to go on.
+        // The overrides before and after it are no relation, so the reading has to skip both.
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_partial_children'] = [
             'config' => ['type' => 'inline', 'foreign_table' => 'tt_content'],
         ];
@@ -115,8 +117,20 @@ trait AddsContentElementTypesTrait
             'columnsOverrides' => [
                 'header'                   => ['config' => ['max' => 10]],
                 'tx_test_partial_children' => ['config' => ['foreign_field' => 'tx_test_partial_parent']],
+                'subheader'                => ['config' => ['max' => 10]],
             ],
         ];
+
+        // The children of this relation name the table of their parent as well
+        $GLOBALS['TCA']['tt_content']['columns']['tx_test_typed_children'] = [
+            'config' => [
+                'type'                => 'inline',
+                'foreign_table'       => 'tt_content',
+                'foreign_field'       => 'tx_test_typed_parent',
+                'foreign_table_field' => 'tx_test_typed_table',
+            ],
+        ];
+        $GLOBALS['TCA']['tt_content']['types']['test_typed'] = ['showitem' => 'tx_test_typed_children'];
 
         // This relation exists for one type only, the column itself is none
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_override_children'] = [
