@@ -82,5 +82,5 @@ When the access to a record or to a page tree changes, the documents of the reco
     after access restrictions were set without the backend, for example by
     an import.
 
-The option does not cover files. An indexing service that is hidden is not reached when documents are removed. A removal the search engine did not accept is logged. A removal because a record became restricted is not queued again, so the document stays until the record is saved again or the index is rebuilt. Where the record still has a queue item, the worker checks it again when it reaches the item and removes the document then. The retry of removals that follow a deletion or a save is described in the indexer chapter.
+The option does not cover files. An indexing service that is hidden is not reached when documents are removed. A removal the search engine did not accept is logged. A removal because a record became restricted is not queued again, so the document stays until the record is saved again or the index is rebuilt. Where the record is still queued for indexing, the worker checks it again when it reaches the item and removes the document then. The retry of removals that follow a deletion or a save is described in the indexer chapter.
 

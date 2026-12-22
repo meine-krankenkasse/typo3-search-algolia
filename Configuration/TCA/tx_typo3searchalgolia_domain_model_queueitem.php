@@ -50,5 +50,10 @@ return [
                 'type' => 'passthrough',
             ],
         ],
+        'action' => [
+            'config' => [
+                'type' => 'passthrough',
+            ],
+        ],
     ],
 ];

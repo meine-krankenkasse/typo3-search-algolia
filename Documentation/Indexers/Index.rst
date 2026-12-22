@@ -148,17 +148,9 @@ Records are indexed through the indexing queue:
     deletion. The documents are removed in blocks, and a block that fails
     does not stop the next one.
 
-    A search engine that fails on consecutive blocks ends that removal, and
-    what was not sent is logged. An unreachable search engine therefore costs
-    the request of the editor a few failed removal calls for each table and
-    indexing service of the deletion, and not one for every block. The
-    removal of a document that failed or was not sent is not retried by
-    the same deletion. A record that cannot be read, because it is deleted, hidden, not started yet or expired, is queued again for that indexing service instead, and the queue worker repeats the removal until the search engine takes it. The worker takes the newest queue items first, so it reaches such an item in a run that newer items do not fill. The item shows in the Queue module while the removal is open. A removal cannot reach an indexing service that is hidden or deleted. The document can then stay in the index of that service, whether its queue item stays or the worker drops it with a warning. To remove such documents, show a hidden service again and rebuild the index as described in :ref:`the chapter on restricted content <configuration-restricted-content>`. For a deleted service, rebuild the index the same way. Clearing it removes these documents too, as long as a search engine record that is not hidden still names that index. Otherwise clear the index in the Algolia dashboard. A record that can still be read, for
-    example one that moved to another site, is not queued, because the worker
-    would index it again, and its document is removed by the next move or by
-    the next save of a field that counts, which rejects the record. A removal for an indexing service whose search
-    engine record is gone is not queued either, and its document stays in the
-    index until the index is cleared and built again.
+    A search engine that fails on consecutive blocks ends that removal, and what was not sent is logged. An unreachable search engine therefore costs the request of the editor a few failed removal calls for each table and indexing service of the deletion, and not one for every block. A record whose document was not removed is queued as a removal for that indexing service, also when the record still exists, for example after a move to another site. The queue worker does not index such an item. It repeats the open removals at the start of every run, those of one indexing service together, until the search engine takes them. The item shows in the Queue module while the removal is open, and queueing the indexing service again keeps it. Deleting the entries of a table there drops its open removals too. When the record is accepted by that indexing service again, it is indexed and its open removal is gone. The removal of a record that became restricted is not queued again, see :ref:`the chapter on restricted content <configuration-restricted-content>`.
+
+    A removal cannot reach an indexing service that is hidden or deleted. The document can then stay in the index of that service, whether its queue item stays or the worker drops it with a warning. To remove such documents, show a hidden service again and rebuild the index as described in :ref:`the chapter on restricted content <configuration-restricted-content>`. For a deleted service, rebuild the index the same way. Clearing it removes these documents too, as long as a search engine record that is not hidden still names that index. Otherwise clear the index in the Algolia dashboard. A removal for an indexing service whose search engine record is gone is not queued, and its document stays in the index until the index is cleared and built again. If several indexing services of a table write to the same index, an open removal of one of them can remove a document that another one has written since. Save the record again in this case.
 
     A record with a start time in the future or an end time in the past, for
     example a page or content element, is not accepted by the indexer, so

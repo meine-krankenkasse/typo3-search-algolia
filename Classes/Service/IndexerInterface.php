@@ -101,6 +101,7 @@ interface IndexerInterface extends SingletonInterface
      * This method deletes the queue item for a specific record, effectively
      * removing it from the list of records to be indexed. This is useful when
      * a record has been processed or should no longer be considered for indexing.
+     * An open removal of a record stays in the queue.
      *
      * @param int $recordUid The unique identifier of the record to remove from the queue
      *
@@ -116,6 +117,7 @@ interface IndexerInterface extends SingletonInterface
      * This method deletes the queue items for a set of records, effectively
      * removing them from the list of records to be indexed. This is useful when
      * multiple records have been processed or should no longer be considered for indexing.
+     * An open removal of a record stays in the queue.
      *
      * @param int[] $recordUids An array of record UIDs to remove from the queue
      *
@@ -126,12 +128,11 @@ interface IndexerInterface extends SingletonInterface
     public function dequeueMultiple(array $recordUids): IndexerInterface;
 
     /**
-     * Removes all records of this indexer's type from the indexing queue.
+     * Removes the records that the current indexing service queued for indexing.
      *
-     * This method deletes all queue items associated with the current
-     * indexing service and table, effectively clearing the queue for
-     * this specific indexer configuration. This is useful when you want
-     * to start fresh with a new indexing run.
+     * This method deletes the queue items of the current indexing service that
+     * index a record. Open removals stay in the queue. This is useful when you
+     * want to start fresh with a new indexing run.
      *
      * @return IndexerInterface The current indexer instance for method chaining
      *
@@ -161,12 +162,10 @@ interface IndexerInterface extends SingletonInterface
     /**
      * Adds records to the indexing queue whose documents have to leave the index.
      *
-     * It is meant for records the search engine did not take the removal of. Only the
-     * records that the queue worker cannot read are queued, which are the deleted, hidden,
-     * not started yet, expired and missing ones, because the worker would index a record
-     * that it can read. The worker removes their documents from the available indexing
-     * services and then the queue items. A record that is already in the queue stays as
-     * it is.
+     * It is meant for records the search engine did not take the removal of. The queue
+     * items carry the action QueueItem::ACTION_REMOVE. The worker does not index such an
+     * item, it removes the document from the index of the indexing service and then the
+     * queue item. A record that is already in the queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed
      *

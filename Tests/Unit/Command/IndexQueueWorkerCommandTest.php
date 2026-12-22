@@ -350,9 +350,8 @@ final class IndexQueueWorkerCommandTest extends TestCase
     }
 
     /**
-     * Tests that the document of a record that does not exist any more is removed from the
-     * index, and its queue item goes, so that a removal the search engine did not take
-     * earlier is done now.
+     * Tests that the document of a record that was queued for indexing and does not exist
+     * any more is removed from the index, and that its queue item goes.
      */
     #[Test]
     public function aMissingRecordIsRemovedFromTheIndexAndTheQueue(): void
@@ -388,6 +387,50 @@ final class IndexQueueWorkerCommandTest extends TestCase
             $handler,
             $logger,
             false,
+        );
+    }
+
+    /**
+     * Tests that the open removals of an indexing service that is not available are dropped
+     * with a warning, because no run can complete them, and that nothing else is dropped.
+     */
+    #[Test]
+    public function openRemovalsOfAnUnavailableServiceAreDroppedWithAWarning(): void
+    {
+        $queueItemRepositoryMock       = $this->createMock(QueueItemRepository::class);
+        $this->queueItemRepositoryMock = $queueItemRepositoryMock;
+
+        $queueItemRepositoryMock
+            ->method('findOpenRemovals')
+            ->willReturn([['tableName' => 'pages', 'serviceUid' => 2, 'recordUids' => [3, 4]]]);
+        $queueItemRepositoryMock
+            ->expects(self::once())
+            ->method('deleteByTableAndRecordUIDs')
+            ->with('pages', [3, 4], 2, QueueItem::ACTION_REMOVE);
+
+        $handler = $this->createMock(RecordHandlerInterface::class);
+        $handler->expects(self::never())->method('removeDocuments');
+        $handler->method('removeClosedRecords')->willReturn(false);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Documents may stay in the index, because their indexing service is not available',
+                [
+                    'tableName'   => 'pages',
+                    'recordCount' => 2,
+                    'serviceUid'  => 2,
+                ],
+            );
+
+        $this->runWithAccess(
+            self::createStub(IndexerInterface::class),
+            self::createStub(AccessRestrictionPolicyInterface::class),
+            $handler,
+            $logger,
+            false,
+            null,
         );
     }
 

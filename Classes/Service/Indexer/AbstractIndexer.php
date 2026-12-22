@@ -16,9 +16,9 @@ use Doctrine\DBAL\Result;
 use MeineKrankenkasse\Typo3SearchAlgolia\Builder\DocumentBuilder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
-use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
@@ -237,6 +237,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      *
      * This method deletes the queue item for a specific record, effectively
      * removing it from the list of records to be indexed.
+     * An open removal of a record stays in the queue.
      *
      * @param int $recordUid The unique identifier of the record to remove from the queue
      *
@@ -259,6 +260,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                     $recordUid,
                 ],
                 (int) $this->indexingService->getUid(),
+                QueueItem::ACTION_INDEX,
             );
 
         return $this;
@@ -269,6 +271,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      *
      * This method deletes the queue items for a set of records, effectively
      * removing them from the list of records to be indexed.
+     * An open removal of a record stays in the queue.
      *
      * @param int[] $recordUids An array of record UIDs to remove from the queue
      *
@@ -289,17 +292,17 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 $this->getTable(),
                 $recordUids,
                 (int) $this->indexingService->getUid(),
+                QueueItem::ACTION_INDEX,
             );
 
         return $this;
     }
 
     /**
-     * Removes all records of this indexer's type from the indexing queue.
+     * Removes the records that the current indexing service queued for indexing.
      *
-     * This method deletes all queue items associated with the current
-     * indexing service and table, effectively clearing the queue for
-     * this specific indexer configuration.
+     * This method deletes the queue items of the current indexing service that
+     * index a record. Open removals stay in the queue.
      *
      * @return IndexerInterface The current indexer instance for method chaining
      *
@@ -357,11 +360,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     /**
      * Adds records to the indexing queue whose documents have to leave the index.
      *
-     * Only records that the queue worker cannot read are queued, which are the deleted,
-     * hidden, not started yet, expired and missing ones, and the worker removes their
-     * documents from the available indexing services. A record that can be read is
-     * left out, because the worker would index it again. A record that is already in
-     * the queue stays as it is.
+     * The queue items are marked as removals, so the worker does not index the records for
+     * this indexing service, also when they still exist. A record that is already in the
+     * queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed
      *
@@ -387,10 +388,9 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
                 'service_uid' => $serviceUid,
                 'changed'     => time(),
                 'priority'    => $this->getPriority(),
+                'action'      => QueueItem::ACTION_REMOVE,
             ],
-            // Built here, so that indexers of other packages keep their constructor call
-            (new RecordRepository($this->connectionPool))
-                ->findUnreadableUids($this->getTable(), $recordUids),
+            $recordUids,
         );
 
         return $this->queueItemRepository

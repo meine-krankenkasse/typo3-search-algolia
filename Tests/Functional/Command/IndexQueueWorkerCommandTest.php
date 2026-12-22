@@ -1,0 +1,282 @@
+<?php
+
+/**
+ * This file is part of the package meine-krankenkasse/typo3-search-algolia.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Command;
+
+use MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use Override;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
+use Symfony\Component\Console\Tester\CommandTester;
+use TYPO3\CMS\Core\Registry;
+use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
+
+/**
+ * Functional tests for the queue worker on a real queue.
+ *
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
+ */
+#[CoversClass(IndexQueueWorkerCommand::class)]
+final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
+{
+    /**
+     * Imports a visible content element and its indexing service.
+     */
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (
+            [
+                'pages',
+                'tt_content',
+                'tx_typo3searchalgolia_domain_model_searchengine',
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+            ] as $table
+        ) {
+            $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/' . $table . '.csv');
+        }
+    }
+
+    /**
+     * Tests that a removal the search engine did not take is repeated for a content element
+     * that still exists, until the search engine takes it, and that it is never indexed.
+     */
+    #[Test]
+    public function aFailedRemovalOfAnExistingRecordIsRepeatedUntilItSucceeds(): void
+    {
+        $failingEngine = $this->createMock(SearchEngineInterface::class);
+        $failingEngine->method('withIndexName')->willReturnSelf();
+        $failingEngine->expects(self::exactly(2))
+            ->method('deleteManyFromIndex')
+            ->willThrowException(new RuntimeException('The search engine cannot be reached'));
+
+        $this->createRecordHandler($failingEngine)->processContentElementsOfPage(2, true, [1]);
+
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+
+        $this->runWorker($this->createRecordHandler($failingEngine));
+
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'), 'The removal stays open');
+
+        $workingEngine = $this->createMock(SearchEngineInterface::class);
+        $workingEngine->method('withIndexName')->willReturnSelf();
+        $workingEngine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $this->runWorker($this->createRecordHandler($workingEngine));
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the open removals of one indexing service are sent in one request, and
+     * those of another indexing service in a request of their own.
+     */
+    #[Test]
+    public function theOpenRemovalsOfAnIndexingServiceAreSentTogether(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
+            ->insert(
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+                ['uid' => 5, 'pid' => 1, 'type' => 'tt_content', 'search_engine' => 1],
+            );
+
+        foreach ([[1, 2], [998, 5], [999, 2]] as [$recordUid, $serviceUid]) {
+            $this->queueRemoval('tt_content', $recordUid, $serviceUid);
+        }
+
+        $removals = [];
+
+        $engine = self::createStub(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->method('deleteManyFromIndex')
+            ->willReturnCallback(static function (string $tableName, array $recordUids) use (&$removals): void {
+                $removals[] = [$tableName, $recordUids];
+            });
+
+        $this->runWorker($this->createRecordHandler($engine));
+
+        self::assertSame([['tt_content', [1, 999]], ['tt_content', [998]]], $removals);
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that a record that is queued for indexing while the search engine handles its
+     * removal is indexed afterwards, so that its document is not lost.
+     */
+    #[Test]
+    public function aRecordQueuedForIndexingDuringItsRemovalIsIndexed(): void
+    {
+        $this->queueRemoval('tt_content', 1, 2);
+
+        $engine = self::createStub(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->method('deleteManyFromIndex')
+            ->willReturnCallback(function (): void {
+                $this->get(QueueItemRepository::class)->insert(
+                    ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+                );
+            });
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === 1),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker($this->createRecordHandler($engine), $indexerFactory);
+    }
+
+    /**
+     * Tests that an open removal stays when the record is saved again without a removal and
+     * its indexing service still rejects it.
+     */
+    #[Test]
+    public function aSaveOfARejectedRecordKeepsItsOpenRemoval(): void
+    {
+        $this->queueRemoval('tt_content', 999, 2);
+
+        $this->createRecordHandler(self::createStub(SearchEngineInterface::class))
+            ->updateRecordsInQueue(1, 'tt_content', [999], false);
+
+        self::assertSame([999], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that an open removal stays with an error in the log, and the run goes on, when
+     * the search engine record of its indexing service is gone.
+     */
+    #[Test]
+    public function anOpenRemovalStaysWithoutASearchEngineRecord(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
+            ->insert(
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+                ['uid' => 5, 'pid' => 1, 'type' => 'tt_content', 'search_engine' => 999],
+            );
+
+        $this->queueRemoval('tt_content', 998, 5);
+        $this->queueRemoval('tt_content', 999, 2);
+
+        $engine = self::createStub(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error');
+
+        $this->runWorker($this->createRecordHandler($engine, $logger));
+
+        self::assertSame([998], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Queues the open removal of a record.
+     *
+     * @param string $tableName  The table of the record
+     * @param int    $recordUid  The record
+     * @param int    $serviceUid The indexing service whose index holds the document
+     */
+    private function queueRemoval(
+        string $tableName,
+        int $recordUid,
+        int $serviceUid,
+    ): void {
+        $this->get(QueueItemRepository::class)->insert(
+            [
+                'table_name'  => $tableName,
+                'record_uid'  => $recordUid,
+                'service_uid' => $serviceUid,
+                'action'      => QueueItem::ACTION_REMOVE,
+            ],
+        );
+    }
+
+    /**
+     * Creates the record handler with the given search engine.
+     *
+     * @param SearchEngineInterface $searchEngine The search engine that is asked for the removals
+     * @param LoggerInterface|null  $logger       The logger of the record handler
+     *
+     * @return RecordHandler The record handler
+     */
+    private function createRecordHandler(
+        SearchEngineInterface $searchEngine,
+        ?LoggerInterface $logger = null,
+    ): RecordHandler {
+        $searchEngineFactory = self::createStub(SearchEngineFactory::class);
+        $searchEngineFactory->method('makeInstanceBySearchEngineModel')->willReturn($searchEngine);
+
+        $connectionPool = $this->getConnectionPool();
+
+        return new RecordHandler(
+            $searchEngineFactory,
+            $this->get(IndexerFactory::class),
+            new PageRepository($connectionPool),
+            $this->get(IndexingServiceRepository::class),
+            new ContentRepository($connectionPool),
+            $logger,
+        );
+    }
+
+    /**
+     * Runs the worker on the queue of the test database.
+     *
+     * @param RecordHandler       $recordHandler  The record handler that removes the documents
+     * @param IndexerFactory|null $indexerFactory The factory of the indexers, the one of the container if omitted
+     */
+    private function runWorker(
+        RecordHandler $recordHandler,
+        ?IndexerFactory $indexerFactory = null,
+    ): void {
+        $command = new IndexQueueWorkerCommand(
+            $this->get(PersistenceManagerInterface::class),
+            $this->get(Registry::class),
+            $this->getConnectionPool(),
+            $this->get(QueueItemRepository::class),
+            $this->get(IndexingServiceRepository::class),
+            $this->get(QueueStatusServiceInterface::class),
+            $indexerFactory ?? $this->get(IndexerFactory::class),
+            recordHandler: $recordHandler,
+        );
+        $command->setName('mkk:queue:index:worker');
+
+        (new CommandTester($command))->execute(['--documentsToIndex' => 10]);
+    }
+}

@@ -29,6 +29,7 @@ use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
 use TYPO3\CMS\Extbase\Persistence\Repository;
 
 use function array_chunk;
+use function array_values;
 use function count;
 
 /**
@@ -101,9 +102,10 @@ class QueueItemRepository extends Repository
     }
 
     /**
-     * Retrieves a limited number of queue items for processing.
+     * Retrieves a limited number of records that are queued for indexing.
      *
-     * This method fetches queue items from the database, limiting the result
+     * This method fetches queue items from the database, without the open removals
+     * that findOpenRemovals() returns, limiting the result
      * to the specified number of items. The items are ordered by their 'changed'
      * timestamp in descending order, ensuring that the most recently changed
      * records are processed first. This prioritization helps keep the search
@@ -118,7 +120,10 @@ class QueueItemRepository extends Repository
      */
     public function findAllLimited(int $limit): QueryResultInterface
     {
-        return $this->createQuery()
+        $query = $this->createQuery();
+
+        return $query
+            ->matching($query->equals('action', QueueItem::ACTION_INDEX))
             ->setLimit($limit)
             ->setOrderings(
                 [
@@ -129,11 +134,56 @@ class QueueItemRepository extends Repository
     }
 
     /**
+     * Returns the open removals of the queue, grouped by table and indexing service.
+     *
+     * @return list<array{tableName: string, serviceUid: int, recordUids: list<int>}> The records whose documents have to leave the index
+     *
+     * @throws Exception If a database error occurs during the query
+     */
+    public function findOpenRemovals(): array
+    {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable(self::TABLE_NAME);
+
+        $rows = $queryBuilder
+            ->select('table_name', 'service_uid', 'record_uid')
+            ->from(self::TABLE_NAME)
+            ->where(
+                $queryBuilder->expr()->eq(
+                    'action',
+                    $queryBuilder->createNamedParameter(QueueItem::ACTION_REMOVE),
+                ),
+            )
+            ->orderBy('uid', 'ASC')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        $removals = [];
+
+        foreach ($rows as $row) {
+            $tableName  = (string) $row['table_name'];
+            $serviceUid = (int) $row['service_uid'];
+            $key        = $tableName . '/' . $serviceUid;
+
+            $removals[$key] ??= [
+                'tableName'  => $tableName,
+                'serviceUid' => $serviceUid,
+                'recordUids' => [],
+            ];
+
+            $removals[$key]['recordUids'][] = (int) $row['record_uid'];
+        }
+
+        return array_values($removals);
+    }
+
+    /**
      * Generates statistics about the current state of the indexing queue.
      *
      * This method performs a direct database query to count the number of queue
      * items grouped by table name. It provides an overview of how many items of
-     * each content type are currently waiting to be indexed, which is useful for:
+     * each content type are currently in the queue, open removals included, which
+     * is useful for:
      * - Displaying queue status information in the backend module
      * - Monitoring the indexing workload
      * - Identifying potential bottlenecks in the indexing process
@@ -240,11 +290,12 @@ class QueueItemRepository extends Repository
      *
      * A record that is already queued for the same table, record and indexing
      * service is skipped instead of failing the whole operation, for example
-     * when two editors save related records at the same moment.
+     * when two editors save related records at the same moment. Only an open removal
+     * is replaced, see insert().
      *
      * @param array<int, array<string, int|string>> $records Array of queue item records, each containing table_name, record_uid, service_uid, etc
      *
-     * @return int The total number of records newly added to the queue
+     * @return int The number of records added to the queue, including those that replaced their open removal
      */
     public function bulkInsert(array $records): int
     {
@@ -272,7 +323,7 @@ class QueueItemRepository extends Repository
                 $insertedCount += count($recordsChunk);
             } catch (UniqueConstraintViolationException) {
                 // The failed statement has inserted nothing of this block, so
-                // add the records one by one and skip the already queued ones.
+                // add the records one by one, insert() decides about the already queued ones.
                 foreach ($recordsChunk as $record) {
                     $insertedCount += $this->insert($record);
                 }
@@ -296,11 +347,12 @@ class QueueItemRepository extends Repository
      *
      * A record that is already queued for the same table, record and indexing
      * service is left as it is, which is the case when a second save of the
-     * same record queued it between a removal and this insert.
+     * same record queued it between a removal and this insert. Only the open removal
+     * of a record gives way, when the record is queued for indexing.
      *
      * @param array<string, int|string> $record Queue item record containing table_name, record_uid, service_uid, etc
      *
-     * @return int The number of added rows (1 if the record was added, 0 if it was already queued)
+     * @return int The number of added rows (1 if the record was added or replaced its open removal, 0 if it was already queued)
      */
     public function insert(array $record): int
     {
@@ -310,18 +362,32 @@ class QueueItemRepository extends Repository
         try {
             return $connection->insert(self::TABLE_NAME, $record);
         } catch (UniqueConstraintViolationException) {
-            return 0;
+            if (($record['action'] ?? QueueItem::ACTION_INDEX) === QueueItem::ACTION_REMOVE) {
+                return 0;
+            }
+
+            return $connection->update(
+                self::TABLE_NAME,
+                [
+                    ...$record,
+                    'action' => QueueItem::ACTION_INDEX,
+                ],
+                [
+                    'table_name'  => $record['table_name'],
+                    'record_uid'  => $record['record_uid'],
+                    'service_uid' => $record['service_uid'],
+                    'action'      => QueueItem::ACTION_REMOVE,
+                ],
+            );
         }
     }
 
     /**
-     * Removes all queue items associated with a specific indexing service.
+     * Removes the queue items of a specific indexing service that index a record.
      *
-     * This method deletes all queue items that were created by a particular
-     * indexing service configuration. It's typically used when:
-     * - An indexing service configuration is deleted or disabled
-     * - The queue needs to be refreshed for a specific indexing service
-     * - All items of a certain type need to be removed from the queue
+     * It is used when the queue is refreshed for an indexing service. The open removals
+     * stay, because the refresh queues only records that belong in the index and would
+     * lose them.
      *
      * The method uses a direct database operation with transaction handling
      * to ensure that the deletion is performed atomically, preventing partial
@@ -347,6 +413,10 @@ class QueueItemRepository extends Repository
                         $indexingService->getUid(),
                         Connection::PARAM_INT,
                     ),
+                ),
+                $queryBuilder->expr()->eq(
+                    'action',
+                    $queryBuilder->createNamedParameter(QueueItem::ACTION_INDEX),
                 ),
             );
 
@@ -380,6 +450,7 @@ class QueueItemRepository extends Repository
      * @param string $tableName  The database table name to filter queue items by
      * @param int[]  $recordUids Optional array of record UIDs to remove (if empty, all records of the table are removed)
      * @param int    $serviceUid Optional indexing service UID to filter by (if 0, items from all services are removed)
+     * @param string $action     Optional action to filter by, one of the ACTION constants of the queue item (if empty, items of every action are removed)
      *
      * @return void
      *
@@ -389,6 +460,7 @@ class QueueItemRepository extends Repository
         string $tableName,
         array $recordUids = [],
         int $serviceUid = 0,
+        string $action = '',
     ): void {
         // An empty list means every record of the table, a list is deleted in blocks
         // because of the number of placeholders a statement may carry
@@ -427,6 +499,15 @@ class QueueItemRepository extends Repository
                             $serviceUid,
                             Connection::PARAM_INT,
                         ),
+                    ),
+                );
+            }
+
+            if ($action !== '') {
+                $queryBuilder->andWhere(
+                    $queryBuilder->expr()->eq(
+                        'action',
+                        $queryBuilder->createNamedParameter($action),
                     ),
                 );
             }
