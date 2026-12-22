@@ -15,8 +15,10 @@ use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
+use function hrtime;
 use function ini_get;
 use function ini_set;
 use function str_repeat;
@@ -207,9 +209,8 @@ final class ContentExtractorTest extends TestCase
     }
 
     /**
-     * Tests that sanitizeContent() handles nested or overlapping script tags gracefully,
-     * ensuring that the content between the outermost <script> opening and closing
-     * tags is fully removed while preserving the text before and after the script block.
+     * Tests that sanitizeContent() removes a script block up to the first closing tag when
+     * its code holds another script tag, and keeps the text before and after it.
      */
     #[Test]
     public function sanitizeContentHandlesNestedScriptTags(): void
@@ -416,6 +417,113 @@ final class ContentExtractorTest extends TestCase
             'Eins Zwei Drei',
             self::sanitizeWithLowBacktrackLimit('<p>Eins</p><p>Zwei</p>' . $comment . '<p>Drei</p>'),
         );
+    }
+
+    /**
+     * Tests that sanitizeContent() keeps the text around a script block that exceeds the
+     * backtrack limit, and still removes a style block.
+     */
+    #[Test]
+    public function sanitizeContentKeepsTheTextAroundAVeryLongScriptBlock(): void
+    {
+        $code = str_repeat('1 < 2; ', 100_000);
+
+        self::assertSame(
+            'Kinder <1 Jahr ' . $code . 'danach',
+            self::sanitizeWithLowBacktrackLimit('Kinder <1 Jahr <style>a > b {}</style><script>' . $code . '</script> danach'),
+        );
+    }
+
+    /**
+     * Provides content with script and style blocks, with and without an end, and the
+     * text that is expected to remain.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function blockProvider(): array
+    {
+        return [
+            'script without an end' => [
+                'Eins <script>var a; <p>Zwei</p>',
+                'Eins var a; Zwei',
+            ],
+            'style without an end' => [
+                'Eins <style>p {} <p>Zwei</p>',
+                'Eins p {} Zwei',
+            ],
+            'closed script in front of an unclosed one' => [
+                'Eins <script>var a;</script> Zwei <script>var b;',
+                'Eins Zwei var b;',
+            ],
+            'closed style behind an unclosed script' => [
+                'Eins <script> Zwei <style>p {}</style> Drei',
+                'Eins Zwei Drei',
+            ],
+            'closed script behind an unclosed style' => [
+                'Eins <style> Zwei <script>var a;</script> Drei',
+                'Eins Zwei Drei',
+            ],
+            'unclosed style in a script' => [
+                'Eins <script>var a = "<style>";</script> Zwei <style>p {}</style> Drei',
+                'Eins Zwei Drei',
+            ],
+            'less-than sign in a script' => [
+                'Eins<script>if (a <b) {} </style></script>Zwei',
+                'Eins Zwei',
+            ],
+            'less-than sign in a style' => [
+                'Eins<style>p {content: "</b> a <b"}</style>Zwei',
+                'Eins Zwei',
+            ],
+            'script with very many less-than signs' => [
+                'Eins <script>' . str_repeat('h += "<li>x</li>";', 2_500) . '</script> Zwei',
+                'Eins Zwei',
+            ],
+            'style with very many less-than signs' => [
+                'Eins <style>' . str_repeat('p {content: "<li>x</li>"}', 2_500) . '</style> Zwei',
+                'Eins Zwei',
+            ],
+            'upper case script' => [
+                'Eins <SCRIPT TYPE="a">var a;</Script> Zwei',
+                'Eins Zwei',
+            ],
+            'upper case style' => [
+                'Eins <STYLE TYPE="a">p {}</Style> Zwei',
+                'Eins Zwei',
+            ],
+        ];
+    }
+
+    /**
+     * Tests that sanitizeContent() removes script and style blocks only up to their
+     * end and keeps the text behind an opening tag without one.
+     *
+     * @param string $content  The content with the blocks
+     * @param string $expected The text that remains
+     */
+    #[Test]
+    #[DataProvider('blockProvider')]
+    public function sanitizeContentRemovesBlocksOnlyUpToTheirEnd(string $content, string $expected): void
+    {
+        self::assertSame($expected, ContentExtractor::sanitizeContent($content));
+    }
+
+    /**
+     * Tests that sanitizeContent() stays fast for content with very many opening
+     * script or style tags without an end.
+     *
+     * @param string $tag The repeated opening tag
+     */
+    #[Test]
+    #[TestWith(['<script>'])]
+    #[TestWith(['<style>'])]
+    public function sanitizeContentIsFastForManyUnclosedBlocks(string $tag): void
+    {
+        $start  = hrtime(true);
+        $result = ContentExtractor::sanitizeContent(str_repeat($tag, 30_000));
+
+        self::assertLessThan(2.0, (hrtime(true) - $start) / 1e9);
+        self::assertSame('', $result);
     }
 
     /**

@@ -63,6 +63,20 @@ class ContentExtractor
     private const int EDGE_LINE_COUNT = 2;
 
     /**
+     * Match a script block and a style block, each up to its end. An opening tag without an
+     * end proves that no later one of its kind has an end either, so "(*COMMIT)" stops the
+     * search there. Without it the run time grows with the square of the number of such tags.
+     *
+     * The order matters, because script code may write a style tag.
+     *
+     * @var list<string>
+     */
+    private const array BLOCK_PATTERNS = [
+        '#<script(*COMMIT)[^>]*+>(?:[^<]++|<(?!/script>))*+</script>#i',
+        '#<style(*COMMIT)[^>]*+>(?:[^<]++|<(?!/style>))*+</style>#i',
+    ];
+
+    /**
      * Matches comments, tags and everything that starts with "<!" or "<?". A tag is closed
      * in front of the next "<", and a quoted attribute value may hold both signs. Every
      * other "<" belongs to the text. A text in the shape of a tag, such as "x<y und z>3",
@@ -91,7 +105,7 @@ class ContentExtractor
      *
      * This method processes HTML content to make it suitable for search indexing by:
      * 1. Removing NUL bytes
-     * 2. Removing JavaScript and CSS style blocks
+     * 2. Replacing JavaScript and CSS style blocks with a space
      * 3. Replacing HTML tags and comments with a space, so that words stay apart
      * 4. Converting non-breaking spaces to regular spaces
      * 5. Converting HTML entities to their corresponding characters
@@ -110,12 +124,11 @@ class ContentExtractor
         // The text of a PDF file can hold NUL bytes between the characters of a word
         $content = str_replace("\0", '', $content);
 
-        // Remove JavaScript and internal CSS styles
-        $content = (string) preg_replace(
-            '#<(script|style)[^>]*?>.*?</\\1>#msi',
-            '',
-            $content,
-        );
+        // Remove JavaScript and internal CSS styles. Each pattern runs on its own, because a
+        // block above the backtrack limit would keep the blocks of the other kind as well.
+        foreach (self::BLOCK_PATTERNS as $pattern) {
+            $content = preg_replace($pattern, ' ', $content) ?? $content;
+        }
 
         // strip_tags() takes a "<" in front of a letter or digit for a tag and drops the text
         // behind it, so it only steps in when a very long comment exceeds the backtrack limit.
