@@ -16,10 +16,12 @@ use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\Resource\AfterFileDeleted
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsInlineChildRelationTrait;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Hook\Fixtures\NestedDeleteHook;
 use Override;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -31,6 +33,7 @@ use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Resource\Event\AfterFileDeletedEvent;
 use TYPO3\CMS\Core\Resource\FileInterface;
 use TYPO3\CMS\Core\Resource\Processing\FileDeletionAspect;
+use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -55,6 +58,8 @@ use function preg_match_all;
 #[CoversNothing]
 final class DeleteWiringTest extends AbstractFunctionalTestCase
 {
+    use AddsInlineChildRelationTrait;
+
     /**
      * Core extensions required for the test. The scheduler is loaded, because one listener
      * of the extension is ordered after a listener of the scheduler.
@@ -162,6 +167,58 @@ final class DeleteWiringTest extends AbstractFunctionalTestCase
         self::assertContains('pages:2', $removed);
         self::assertContains('pages:3', $removed);
         self::assertNotContains('pages:4', $removed);
+    }
+
+    /**
+     * Tests that a delete and a move of a content element through the real DataHandler
+     * also remove the documents of its inline children that name the table of their
+     * parent. The move goes to a page that is restricted to a frontend user group. A
+     * child that names another table with the same UID keeps its document.
+     *
+     * @param array<string, int> $command The command for the parent
+     */
+    #[Test]
+    #[TestWith([['delete' => 1]], 'delete')]
+    #[TestWith([['move' => 3]], 'move to a restricted page')]
+    public function aCommandForAParentRemovesTheChildrenThatNameItsTable(array $command): void
+    {
+        $this->addInlineChildRelation(true);
+        $this->get(TcaSchemaFactory::class)->rebuild($GLOBALS['TCA']);
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('pages')
+            ->update('pages', ['fe_group' => '1'], ['uid' => 3]);
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+
+        foreach ([[10, 0, '', 1], [11, 10, 'tt_content', 0], [12, 10, 'pages', 0]] as [$uid, $parent, $parentTable, $children]) {
+            $connection->insert(
+                'tt_content',
+                [
+                    'uid'                  => $uid,
+                    'pid'                  => 2,
+                    'header'               => 'Element',
+                    'CType'                => 'text',
+                    'tx_test_children'     => $children,
+                    'tx_test_parent'       => $parent,
+                    'tx_test_parent_table' => $parentTable,
+                ],
+            );
+        }
+
+        $removed = [];
+
+        $this->recordRemovedDocuments($removed);
+
+        $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
+
+        $dataHandler->start([], ['tt_content' => [10 => $command]]);
+        $dataHandler->process_cmdmap();
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertContains('tt_content:10', $removed);
+        self::assertContains('tt_content:11', $removed);
+        self::assertNotContains('tt_content:12', $removed);
     }
 
     /**

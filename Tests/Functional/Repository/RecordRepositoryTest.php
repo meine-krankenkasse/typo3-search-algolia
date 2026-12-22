@@ -283,12 +283,51 @@ final class RecordRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that findDependentUids() leaves out a relation whose children name
-     * the table of the parent in a field, because the UID alone does not tell
-     * which parent a child belongs to, and a column that is no inline relation.
+     * Tests that findDependentUids() finds the children that name the record by its UID
+     * and its table, their own children too, and leaves out a child that names a record
+     * of another table with the same UID. Each level is matched with its own table.
      */
     #[Test]
-    public function findDependentUidsLeavesOutRelationsWithAForeignTableFieldAndOtherColumnTypes(): void
+    public function findDependentUidsFindsTheChildrenThatNameTheTableOfTheParent(): void
+    {
+        $this->addInlineChildRelation(true);
+
+        $GLOBALS['TCA']['pages']['columns']['tx_test_children'] = $GLOBALS['TCA']['tt_content']['columns']['tx_test_children'];
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+
+        foreach ([[90, 1, 'tt_content'], [91, 1, 'pages'], [92, 90, 'tt_content'], [93, 1, ''], [94, 91, 'tt_content']] as [$uid, $parent, $parentTable]) {
+            $connection->insert(
+                'tt_content',
+                [
+                    'uid'                  => $uid,
+                    'pid'                  => 2,
+                    'header'               => 'Child',
+                    'CType'                => 'text',
+                    'tx_test_parent'       => $parent,
+                    'tx_test_parent_table' => $parentTable,
+                ],
+            );
+        }
+
+        $dependents = $this->subject->findDependentUids('tt_content', 1, ['tt_content']);
+
+        sort($dependents['tt_content']);
+
+        self::assertSame(['tt_content' => [90, 92]], $dependents);
+
+        $dependents = $this->subject->findDependentUids('pages', 1, ['tt_content']);
+
+        sort($dependents['tt_content']);
+
+        self::assertSame(['pages' => [], 'tt_content' => [91, 94]], $dependents);
+    }
+
+    /**
+     * Tests that findDependentUids() leaves out a column that is no inline relation.
+     */
+    #[Test]
+    public function findDependentUidsLeavesOutOtherColumnTypes(): void
     {
         $this->addInlineChildRelation();
 
@@ -307,15 +346,9 @@ final class RecordRepositoryTest extends AbstractFunctionalTestCase
 
         self::assertSame(['tt_content' => [90]], $this->subject->findDependentUids('tt_content', 1, ['tt_content']));
 
-        $GLOBALS['TCA']['tt_content']['columns']['tx_test_children']['config']['foreign_table_field'] = 'tablenames';
-
-        self::assertSame(['tt_content' => []], $this->subject->findDependentUids('tt_content', 1, ['tt_content']), 'A relation with a foreign table field');
-
-        unset($GLOBALS['TCA']['tt_content']['columns']['tx_test_children']['config']['foreign_table_field']);
-
         $GLOBALS['TCA']['tt_content']['columns']['tx_test_children']['config']['type'] = 'select';
 
-        self::assertSame(['tt_content' => []], $this->subject->findDependentUids('tt_content', 1, ['tt_content']), 'A column that is no inline relation');
+        self::assertSame(['tt_content' => []], $this->subject->findDependentUids('tt_content', 1, ['tt_content']));
     }
 
     /**

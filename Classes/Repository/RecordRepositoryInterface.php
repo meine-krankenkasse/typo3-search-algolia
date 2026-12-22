@@ -97,10 +97,10 @@ interface RecordRepositoryInterface
      * Hidden and time restricted records are included, deleted records and workspace
      * versions are not. A long list of values is asked for in blocks.
      *
-     * @param string             $tableName The database table name of the records
-     * @param string             $field     The name of the field to compare, an integer or string column
-     * @param int[]              $values    The values to look for
-     * @param array<string, int> $equals    Further integer fields that have to equal a value
+     * @param string                    $tableName The database table name of the records
+     * @param string                    $field     The name of the field to compare, an integer or string column
+     * @param int[]                     $values    The values to look for
+     * @param array<string, int|string> $equals    Further fields that have to equal a value of the type of the column
      *
      * @return int[] The UIDs of the records
      */
