@@ -13,8 +13,11 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Unit;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+
+use function str_repeat;
 
 /**
  * Unit tests for ContentExtractor.
@@ -230,6 +233,205 @@ final class ContentExtractorTest extends TestCase
         self::assertSame($plainText, ContentExtractor::sanitizeContent($plainText));
     }
 
+    /**
+     * Provides content with a "<" that belongs to the text or to markup and the
+     * text that is expected to remain.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function lessThanSignProvider(): array
+    {
+        return [
+            'digit in a cell' => [
+                '<td>Kinder <1 Jahr</td><td>zweite Zelle</td><p>Text danach</p>',
+                'Kinder <1 Jahr zweite Zelle Text danach',
+            ],
+            'digit in front of a greater-than sign' => [
+                '<p>unter <1 oder > 5</p>',
+                'unter <1 oder > 5',
+            ],
+            'letter in front of a closing tag' => [
+                '<p>x<y und mehr</p><p>Text danach</p>',
+                'x<y und mehr Text danach',
+            ],
+            'letter in plain text' => [
+                'x<y und mehr',
+                'x<y und mehr',
+            ],
+            'letter in front of a quoted text and a tag with an attribute' => [
+                '<p>x<y und "mehr</p><p class="a">Text danach</p>',
+                'x<y und "mehr Text danach',
+            ],
+            'letter in front of a quoted text that holds a greater-than sign' => [
+                '<p>x<y und z="a>b" und <b>fett</b></p>',
+                'x<y und z="a>b" und fett',
+            ],
+            'letter in front of apostrophes and a greater-than sign' => [
+                "<p>x<y, that's all</p><p>it's > 5</p>",
+                "x<y, that's all it's > 5",
+            ],
+            'apostrophe in a text in the shape of a tag' => [
+                "<p>x<y, that's all, z>3</p><p>Text danach</p>",
+                'x 3 Text danach',
+            ],
+            'stray quote in a tag' => [
+                '<p class="a"">Text</p><p>Text danach</p>',
+                'Text Text danach',
+            ],
+            'unclosed quote in a tag' => [
+                '<p class="a>Text</p><p>Text danach</p>',
+                'Text Text danach',
+            ],
+            'apostrophe in an attribute value without quotes' => [
+                "<p title=it's>Text</p><p>Text danach</p>",
+                'Text Text danach',
+            ],
+            'both signs in a comment' => [
+                'Text<!-- x<y und <p>a -- > b -> c</p> --> danach',
+                'Text danach',
+            ],
+            'namespace tag of a word processor' => [
+                '<p>Eins</p><?xml:namespace prefix = o ns = "urn:schemas-microsoft-com:office:office" /><p>Zwei <o:p></o:p></p><p>Drei</p>',
+                'Eins Zwei Drei',
+            ],
+            'space in front of a greater-than sign' => [
+                'Wert < Grenzwert und Puls > 100 danach',
+                'Wert < Grenzwert und Puls > 100 danach',
+            ],
+            'less-than-or-equal sign in front of a greater-than sign' => [
+                'a <= b und c >= 3 danach',
+                'a <= b und c >= 3 danach',
+            ],
+            'invalid UTF-8 in front of a less-than sign' => [
+                "Fieber \xFF bei <1 Jahr",
+                'Fieber ? bei <1 Jahr',
+            ],
+            'slash behind a less-than sign in the text' => [
+                'Herz </3 und x > 5 danach',
+                'Herz </3 und x > 5 danach',
+            ],
+            'unclosed comment' => [
+                'Text<!-- x > y <p>danach</p>',
+                'Text',
+            ],
+            'less-than sign in a processing instruction' => [
+                'Text<?php if ($a < 1) ?> danach',
+                'Text danach',
+            ],
+            'unclosed processing instruction' => [
+                'Text<?php danach',
+                'Text',
+            ],
+            'unclosed declaration' => [
+                'Text<!DOCTYPE danach',
+                'Text',
+            ],
+            'tag with more attributes than the limit allows' => [
+                '<p' . str_repeat(' a="1"', 101) . '>Text</p>',
+                '<p' . str_repeat(' a="1"', 101) . '>Text',
+            ],
+            'space' => [
+                '<p>x < y</p>',
+                'x < y',
+            ],
+            'entity' => [
+                '<p>x &lt;y</p>',
+                'x <y',
+            ],
+            'attribute value with both signs' => [
+                '<p title="1<2 und 3>2">Text</p>',
+                'Text',
+            ],
+            'attribute value in single quotes' => [
+                "<p title='1<2 und 3>2'>Text</p>",
+                'Text',
+            ],
+            'attribute value without quotes' => [
+                '<p class=a>Text</p>',
+                'Text',
+            ],
+            'attribute value behind a space' => [
+                '<p title = "1<2 und 3>2">Text</p>',
+                'Text',
+            ],
+            'attribute value behind a line break' => [
+                "<p title=\n\"1<2 und 3>2\">Text</p>",
+                'Text',
+            ],
+            'tag with many attributes' => [
+                '<p' . str_repeat(' data-a="1<2"', 100) . '>Text</p>',
+                'Text',
+            ],
+            'tag over several lines' => [
+                "<p\n    class=\"a\"\n>Text</p>",
+                'Text',
+            ],
+            'upper case, self-closing and custom elements' => [
+                'Eins<BR/>Zwei<my-element>Drei</my-element>',
+                'Eins Zwei Drei',
+            ],
+            'comment, doctype and processing instruction' => [
+                '<!DOCTYPE html><?xml version="1.0"?><!-- 1 <2 -->Text',
+                'Text',
+            ],
+        ];
+    }
+
+    /**
+     * Tests that sanitizeContent() keeps the text around a comment that exceeds the
+     * backtrack limit.
+     */
+    #[Test]
+    public function sanitizeContentKeepsTheTextAroundAVeryLongComment(): void
+    {
+        $comment = '<!--' . str_repeat('a>', 2_000_000) . '-->';
+
+        self::assertSame(
+            'Text danach',
+            ContentExtractor::sanitizeContent('Text ' . $comment . ' danach'),
+        );
+    }
+
+    /**
+     * Tests that sanitizeContent() removes the NUL bytes that the text of a PDF file can
+     * hold between the characters of a word, also inside a tag.
+     */
+    #[Test]
+    public function sanitizeContentRemovesNulBytes(): void
+    {
+        self::assertSame(
+            'Versicherung danach',
+            ContentExtractor::sanitizeContent("V\0e\0r\0sicherung<\0p> danach"),
+        );
+    }
+
+    /**
+     * Tests that sanitizeContent() keeps a "<" that starts no tag together with the
+     * text behind it, and removes the markup around it.
+     *
+     * @param string $content  The content with a "<" in the text or in the markup
+     * @param string $expected The text that remains
+     */
+    #[Test]
+    #[DataProvider('lessThanSignProvider')]
+    public function sanitizeContentTellsALessThanSignInTheTextFromMarkup(string $content, string $expected): void
+    {
+        self::assertSame($expected, ContentExtractor::sanitizeContent($content));
+    }
+
+    /**
+     * Tests that sanitizeContent() keeps a long text with many "=" in which no further
+     * "<" follows, such as the text of a large PDF file.
+     */
+    #[Test]
+    public function sanitizeContentKeepsALongTextBehindALessThanSign(): void
+    {
+        // So many "=" that a pattern without a limited repetition exceeds pcre.backtrack_limit
+        $content = 'x<y' . str_repeat(' a=', 1_300_000);
+
+        self::assertSame($content, ContentExtractor::sanitizeContent($content));
+    }
+
     // -----------------------------------------------------------------------
     // UTF-8 sanitization (integrated in sanitizeContent)
     // -----------------------------------------------------------------------
@@ -255,6 +457,8 @@ final class ContentExtractorTest extends TestCase
 
         self::assertTrue(mb_check_encoding($sanitized, 'UTF-8'), 'Output must be valid UTF-8');
         self::assertNotFalse(json_encode($sanitized), 'json_encode must succeed after cleaning');
+        self::assertStringStartsWith('Valid start ', $sanitized);
+        self::assertStringEndsWith(' end', $sanitized);
     }
 
     /**

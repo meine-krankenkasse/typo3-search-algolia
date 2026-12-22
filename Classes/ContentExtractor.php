@@ -63,6 +63,23 @@ class ContentExtractor
     private const int EDGE_LINE_COUNT = 2;
 
     /**
+     * Matches comments, tags and everything that starts with "<!" or "<?". A tag is closed
+     * in front of the next "<", and a quoted attribute value may hold both signs. Every
+     * other "<" belongs to the text. A text in the shape of a tag, such as "x<y und z>3",
+     * counts as a tag. A "<!" or "<?" ends at the next ">", a comment at "-->", and without
+     * that end they reach to the end of the content.
+     *
+     * The repetition in a tag is limited because very many "=" behind a "<" exceed the
+     * backtrack limit otherwise. A tag with more "=" outside of quotes than the limit
+     * allows stays in the text.
+     */
+    private const string MARKUP_PATTERN = '#<(?:'
+        . '!--(?:[^>]++|(?<!--)>)*+>?'
+        . '|[!?][^>]*+>?'
+        . '|/?[a-z](?:[^<>=]++|=(?:\s*+(?:"[^"]*+"|\'[^\']*+\'))?+){0,200}+>'
+        . ')#i';
+
+    /**
      * This class only provides static methods and is never instantiated.
      */
     private function __construct()
@@ -73,14 +90,16 @@ class ContentExtractor
      * Removes all unwanted elements from the given HTML string.
      *
      * This method processes HTML content to make it suitable for search indexing by:
-     * 1. Removing JavaScript and CSS style blocks
-     * 2. Adding spaces around HTML tags to prevent word concatenation
-     * 3. Converting non-breaking spaces to regular spaces
-     * 4. Stripping all HTML tags
+     * 1. Removing NUL bytes
+     * 2. Removing JavaScript and CSS style blocks
+     * 3. Replacing HTML tags and comments with a space
+     * 4. Converting non-breaking spaces to regular spaces
      * 5. Converting HTML entities to their corresponding characters
      * 6. Normalizing whitespace (replacing multiple spaces, line breaks, tabs with a single space)
      * 7. Sanitizing invalid UTF-8 byte sequences to prevent json_encode errors
      * 8. Trimming leading and trailing whitespace
+     *
+     * The result is plain text and may hold "<" and ">", so it has to be escaped on output.
      *
      * @param string $content The HTML content to be cleaned
      *
@@ -88,6 +107,9 @@ class ContentExtractor
      */
     public static function sanitizeContent(string $content): string
     {
+        // The text of a PDF file can hold NUL bytes between the characters of a word
+        $content = str_replace("\0", '', $content);
+
         // Remove JavaScript and internal CSS styles
         $content = (string) preg_replace(
             '#<(script|style)[^>]*?>.*?</\\1>#msi',
@@ -95,14 +117,13 @@ class ContentExtractor
             $content,
         );
 
-        // Prevent word concatenation when HTML tags are subsequently removed
-        $content = str_replace(['<', '>'], [' <', '> '], $content);
+        // strip_tags() takes a "<" in front of a letter or digit for a tag and drops the text
+        // behind it, so it only steps in when a very long comment exceeds the backtrack limit.
+        // The space prevents word concatenation.
+        $content = preg_replace(self::MARKUP_PATTERN, ' ', $content) ?? strip_tags($content);
 
         // Replace "non-breaking space" with a single space
         $content = str_replace('&nbsp;', ' ', $content);
-
-        // Remove HTML tags
-        $content = strip_tags($content);
 
         // Convert HTML entities to their corresponding characters
         $content = html_entity_decode($content, ENT_QUOTES, 'UTF-8');
