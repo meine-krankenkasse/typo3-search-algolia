@@ -101,7 +101,7 @@
             "@ci:cgl --dry-run"
         ],
         "ci:test:php:lint": [
-            "phplint --configuration Build/.phplint.yml"
+            "phplint lint --configuration Build/.phplint.yml"
         ],
         "ci:test:php:unit": [
             "phpunit --configuration Build/UnitTests.xml"
