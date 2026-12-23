@@ -40,6 +40,7 @@ use function array_values;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(RecordUpdateEventListener::class)]
+#[UsesClass(AccessRestrictionException::class)]
 #[UsesClass(DataHandlerRecordUpdateEvent::class)]
 #[UsesClass(PublicationWindow::class)]
 final class RecordUpdateEventListenerAccessTest extends TestCase

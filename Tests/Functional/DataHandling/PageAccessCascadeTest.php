@@ -369,8 +369,12 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
      * @param int    $endtime       The end of the publication window
      * @param string $frontendGroup The frontend groups
      */
-    private function addElement(int $uid, int $pid, int $endtime = 0, string $frontendGroup = ''): void
-    {
+    private function addElement(
+        int $uid,
+        int $pid,
+        int $endtime = 0,
+        string $frontendGroup = '',
+    ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
             ->insert('tt_content', ['uid' => $uid, 'pid' => $pid, 'endtime' => $endtime, 'fe_group' => $frontendGroup]);

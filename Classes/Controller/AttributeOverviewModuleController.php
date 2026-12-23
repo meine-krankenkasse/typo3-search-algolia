@@ -139,8 +139,8 @@ class AttributeOverviewModuleController extends AbstractBaseModuleController
      * The SQL-backed indexers (pages, tt_content, and tx_news_domain_model_news
      * when EXT:news is loaded) push the ORDER BY ... LIMIT to the database. While
      * closed records are left out, which is the case by default and with a listener of
-     * BeforeContentElementIndexedEvent, they read the ordered result in blocks of this size until enough
-     * open records are found, so each statement stays bounded.
+     * BeforeContentElementIndexedEvent, they read the ordered result in blocks of
+     * this size until enough open records are found, so each statement stays bounded.
      * For pages/tt_content specifically, TYPO3 core's own schema carries no
      * index on ctrl.tstamp, so the database still has to filesort the full
      * WHERE-matched (pre-LIMIT) set server-side, on a large recursive

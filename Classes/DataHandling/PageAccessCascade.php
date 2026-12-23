@@ -128,7 +128,7 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
         } catch (AccessRestrictionException $exception) {
             $this->logUndecidedTree($pageUid, $exception);
 
-            // A failing listener must not keep restricted content in the index
+            // A failing listener must not keep content in the index that is known to be closed
             $this->recordHandler->removeClosedRecords('tt_content', $exception->getClosedRecordUids());
 
             return;

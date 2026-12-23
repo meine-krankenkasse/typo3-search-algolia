@@ -42,6 +42,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(UpdateAssembledPageDocumentEventListener::class)]
+#[UsesClass(AccessRestrictionException::class)]
 #[UsesClass(AfterDocumentAssembledEvent::class)]
 #[UsesClass(Document::class)]
 #[UsesClass(AbstractIndexer::class)]
