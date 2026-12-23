@@ -17,6 +17,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
@@ -237,6 +238,39 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
         $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
 
         $this->runWorker($this->createRecordHandler($engine), $indexerFactory);
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the document of a queued content element that is hidden is removed although
+     * a listener fails for it, because no visitor can see the element.
+     */
+    #[Test]
+    public function aHiddenContentElementIsRemovedWhenAListenerFails(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['hidden' => 1], ['uid' => 1]);
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $this->runWorker($this->createRecordHandler($engine));
 
         self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
     }
