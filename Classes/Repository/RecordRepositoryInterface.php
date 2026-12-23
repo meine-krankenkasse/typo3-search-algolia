@@ -112,6 +112,19 @@ interface RecordRepositoryInterface
     ): array;
 
     /**
+     * Returns the start times of the visible live records that started after the given time.
+     *
+     * @param string $tableName The database table name of the records
+     * @param int    $time      The UNIX timestamp after which the records have started
+     *
+     * @return array<int<1, max>, int> The start times by record UID, empty for a table without a start time
+     */
+    public function findStartTimesSince(
+        string $tableName,
+        int $time,
+    ): array;
+
+    /**
      * Returns what DataHandler deletes or moves together with a record without a command of its own.
      *
      * These are the translations of the record, the children of its inline relations and of

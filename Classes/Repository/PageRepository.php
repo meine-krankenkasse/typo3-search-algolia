@@ -166,7 +166,9 @@ readonly class PageRepository implements PageRepositoryInterface
      * @param int[]       $pageIds              A list of page IDs for which the subpages will be recursively determined
      * @param int<0, max> $depth                The recursive iteration depth (0 means no recursion, just the starting pages)
      * @param bool        $includeAncestorPages Set to TRUE to include the given page IDs in the result
-     * @param bool        $excludeHiddenPages   Set to TRUE to exclude hidden subpages from the result
+     * @param bool        $excludeHiddenPages   Set to TRUE to exclude hidden subpages and the pages below a subpage
+     *                                          that is outside of its publication window and extends that state.
+     *                                          The state of the given pages is not checked
      *
      * @return int[] Array of page UIDs that match the criteria
      *
@@ -214,7 +216,9 @@ readonly class PageRepository implements PageRepositoryInterface
      * - Excludes the starting page itself from the results
      * - Filters out system pages (backend user section pages)
      * - Respects workspace and deletion restrictions
-     * - Optionally filters out hidden pages
+     * - Optionally filters out hidden pages and everything below a subpage that is outside of its
+     *   publication window and extends that state to its subpages. The state of the starting
+     *   page is not checked
      *
      * The method is an optimized replacement for TYPO3's deprecated QueryGenerator
      * functionality and is used internally by getPageIdsRecursive() to perform
@@ -222,7 +226,9 @@ readonly class PageRepository implements PageRepositoryInterface
      *
      * @param int         $id                 The UID of the starting page
      * @param int<0, max> $depth              The recursive iteration depth (0 means no recursion)
-     * @param bool        $excludeHiddenPages Set to TRUE to exclude hidden subpages from the result
+     * @param bool        $excludeHiddenPages Set to TRUE to exclude hidden subpages and the pages below a subpage
+     *                                        that is outside of its publication window and extends that state.
+     *                                        The state of the starting page is not checked
      *
      * @return int[] Array of page UIDs that are descendants of the starting page
      *
@@ -249,6 +255,7 @@ readonly class PageRepository implements PageRepositoryInterface
         // parents and not one per page
         $pageIds = [];
         $level   = [$id];
+        $now     = PublicationWindow::now();
 
         for ($currentDepth = 0; ($currentDepth < $depth) && ($level !== []); ++$currentDepth) {
             $nextLevel = [];
@@ -268,7 +275,7 @@ readonly class PageRepository implements PageRepositoryInterface
                 }
 
                 $rows = $queryBuilder
-                    ->select('uid', 'pid')
+                    ->select('uid', 'pid', 'hidden', 'starttime', 'endtime', 'extendToSubpages')
                     ->from('pages')
                     ->where(
                         $queryBuilder->expr()->in(
@@ -299,7 +306,16 @@ readonly class PageRepository implements PageRepositoryInterface
                         continue;
                     }
 
-                    $pageIds[]   = (int) $row['uid'];
+                    $pageIds[] = (int) $row['uid'];
+
+                    // Nothing below a page that hides its subpages can be reached in the frontend
+                    if (
+                        $excludeHiddenPages
+                        && $this->hidesItsSubpages($row, $now)
+                    ) {
+                        continue;
+                    }
+
                     $nextLevel[] = (int) $row['uid'];
                 }
             }

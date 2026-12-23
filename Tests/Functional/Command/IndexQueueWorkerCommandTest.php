@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Command;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand;
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
@@ -34,8 +36,11 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
+use TYPO3\CMS\Core\Console\CommandRegistry;
 use TYPO3\CMS\Core\Registry;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
+
+use function time;
 
 /**
  * Functional tests for the queue worker on a real queue.
@@ -307,6 +312,72 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a content element whose start time was reached since the previous run is
+     * indexed in the same run, without an editor saving it.
+     */
+    #[Test]
+    public function aStartedRecordIsIndexedInTheSameRun(): void
+    {
+        $this->startContentElementSincePreviousRun();
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === 1),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker(
+            $this->createRecordHandler(self::createStub(SearchEngineInterface::class)),
+            $indexerFactory,
+            $this->get(StartedRecordRequeuer::class),
+        );
+    }
+
+    /**
+     * Tests that the registered console command queues the started records.
+     */
+    #[Test]
+    public function theRegisteredCommandQueuesStartedRecords(): void
+    {
+        $this->startContentElementSincePreviousRun();
+
+        // The only item of the run cannot be read, so that nothing is sent to the search engine
+        $this->get(QueueItemRepository::class)->insert(
+            [
+                'table_name'  => 'tx_missing_table',
+                'record_uid'  => 1,
+                'service_uid' => 2,
+                'changed'     => time() + 3600,
+            ],
+        );
+
+        $command = $this->get(CommandRegistry::class)->get('mkk:queue:index:worker');
+
+        (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
+
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Lets a content element start after the previous run of the worker.
+     */
+    private function startContentElementSincePreviousRun(): void
+    {
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['starttime' => time() - 3600], ['uid' => 1]);
+
+        $this->get(Registry::class)
+            ->set(Constants::EXTENSION_NAME, 'started-records-handled-until', time() - 7200);
+    }
+
+    /**
      * Queues the open removal of a record.
      *
      * @param string $tableName  The table of the record
@@ -358,12 +429,14 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     /**
      * Runs the worker on the queue of the test database.
      *
-     * @param RecordHandler       $recordHandler  The record handler that removes the documents
-     * @param IndexerFactory|null $indexerFactory The factory of the indexers, the one of the container if omitted
+     * @param RecordHandler              $recordHandler         The record handler that removes the documents
+     * @param IndexerFactory|null        $indexerFactory        The factory of the indexers, the one of the container if omitted
+     * @param StartedRecordRequeuer|null $startedRecordRequeuer Queues the started records, none if omitted
      */
     private function runWorker(
         RecordHandler $recordHandler,
         ?IndexerFactory $indexerFactory = null,
+        ?StartedRecordRequeuer $startedRecordRequeuer = null,
     ): void {
         $command = new IndexQueueWorkerCommand(
             $this->get(PersistenceManagerInterface::class),
@@ -375,6 +448,7 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             $indexerFactory ?? $this->get(IndexerFactory::class),
             accessRestrictionPolicy: $this->get(AccessRestrictionPolicyInterface::class),
             recordHandler: $recordHandler,
+            startedRecordRequeuer: $startedRecordRequeuer,
         );
         $command->setName('mkk:queue:index:worker');
 

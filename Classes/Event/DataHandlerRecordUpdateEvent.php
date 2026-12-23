@@ -19,6 +19,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * - Which record was created or updated (table name and record UID)
  * - What fields were changed (if available)
  *
+ * The queue worker dispatches it as well for a record whose start time was reached since
+ * its previous run, with the start time as the changed field.
+ *
  * Event listeners can use this information to perform related actions, such as:
  * - Adding or updating the record in search indices
  * - Updating related records that might be affected by the changes

@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Command;
 use Algolia\AlgoliaSearch\Exceptions\BadRequestException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
@@ -90,6 +91,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records,
      *                                                                         of records that cannot be read and
      *                                                                         of open removals
+     * @param StartedRecordRequeuer|null            $startedRecordRequeuer     Queues the records whose start time was
+     *                                                                         reached, none if omitted
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -101,6 +104,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         private IndexerFactory $indexerFactory,
         private ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
         private ?RecordHandlerInterface $recordHandler = null,
+        private ?StartedRecordRequeuer $startedRecordRequeuer = null,
     ) {
         parent::__construct();
     }
@@ -145,8 +149,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 2. Displays the command title for better user experience
      * 3. Retrieves the number of documents to index from command options
      * 4. Repeats the open removals of the queue
-     * 5. Calls the indexItems() method to process the specified number of queue items
-     * 6. Returns a success status code upon completion
+     * 5. Queues the records whose start time was reached since the previous run
+     * 6. Calls the indexItems() method to process the specified number of queue items
+     * 7. Returns a success status code upon completion
      *
      * The method handles the high-level execution flow while delegating the actual
      * indexing work to the indexItems() method.
@@ -163,6 +168,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         $this->io->title($this->getName() ?? '');
 
         $this->repeatOpenRemovals();
+        $this->startedRecordRequeuer?->requeue();
 
         $this->indexItems(
             (int) $input->getOption('documentsToIndex'),

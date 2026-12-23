@@ -71,7 +71,9 @@ interface PageRepositoryInterface
      * @param int[]       $pageIds              A list of page IDs for which the subpages will be recursively determined
      * @param int<0, max> $depth                The recursive iteration depth
      * @param bool        $includeAncestorPages Set to TRUE to include the given page IDs in the result
-     * @param bool        $excludeHiddenPages   Set to TRUE to exclude hidden subpages from the result
+     * @param bool        $excludeHiddenPages   Set to TRUE to exclude hidden subpages and the pages below a subpage
+     *                                          that is outside of its publication window and extends that state.
+     *                                          The state of the given pages is not checked
      *
      * @return int[] Array of page UIDs that match the criteria
      *

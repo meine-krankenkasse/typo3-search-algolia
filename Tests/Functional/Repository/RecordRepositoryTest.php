@@ -537,4 +537,31 @@ final class RecordRepositoryTest extends AbstractFunctionalTestCase
         self::assertSame([30, 31], $siteRootIds);
         self::assertSame([], $this->subject->findUidsWhere('pages', 'uid', [], ['is_siteroot' => 1]));
     }
+
+    /**
+     * Tests that findStartTimesSince() returns the records that started after the given time
+     * by their UID, and neither one that started at that time nor a deleted one.
+     */
+    #[Test]
+    public function findStartTimesSinceReturnsTheRecordsThatStartedAfterTheTime(): void
+    {
+        $content = $this->getConnectionPool()->getConnectionForTable('tt_content');
+
+        $content->update('tt_content', ['starttime' => 1000], ['uid' => 1]);
+        $content->update('tt_content', ['starttime' => 1001], ['uid' => 2]);
+        $content->update('tt_content', ['starttime' => 1001, 'deleted' => 1], ['uid' => 3]);
+
+        self::assertSame([2 => 1001], $this->subject->findStartTimesSince('tt_content', 1000));
+    }
+
+    /**
+     * Tests that findStartTimesSince() returns no record of a table without a start time.
+     */
+    #[Test]
+    public function findStartTimesSinceReturnsNothingForATableWithoutAStartTime(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/sys_file_metadata.csv');
+
+        self::assertSame([], $this->subject->findStartTimesSince('sys_file_metadata', 0));
+    }
 }
