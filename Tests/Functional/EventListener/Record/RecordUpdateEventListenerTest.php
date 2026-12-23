@@ -34,8 +34,8 @@ final class RecordUpdateEventListenerTest extends AbstractFunctionalTestCase
     use RegistersContentElementListenerTrait;
 
     /**
-     * Imports content elements and the indexing services, whose search engine is one no
-     * request is sent to.
+     * Imports content elements and the indexing services. Their search engine is set to one
+     * that receives no request.
      */
     #[Override]
     protected function setUp(): void

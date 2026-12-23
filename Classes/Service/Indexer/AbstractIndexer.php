@@ -130,9 +130,8 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      * @param SearchEngineFactory                   $searchEngineFactory     Factory for creating search engine instances
      * @param QueueItemRepository                   $queueItemRepository     Repository for managing indexing queue items
      * @param DocumentBuilder                       $documentBuilder         Builder for creating document objects
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
-     *                                                                       anonymous visitors, taken from the
-     *                                                                       container if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed, taken
+     *                                                                       from the container if omitted
      */
     public function __construct(
         protected ConnectionPool $connectionPool,
@@ -693,7 +692,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     }
 
     /**
-     * Leaves out the records that are closed to anonymous visitors. The closed pages are
+     * Leaves out the records that are closed. The closed pages are
      * read once per queue run.
      *
      * @param array<int, array<string, int|string>> $records The records found for the queue
@@ -735,7 +734,7 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
     }
 
     /**
-     * Returns the policy that decides which records are closed to anonymous visitors.
+     * Returns the policy that decides which records are closed.
      *
      * An indexer that was built without it, for example by a subclass of another
      * package, asks the container, so that no indexer queues closed records.

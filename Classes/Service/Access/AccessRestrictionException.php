@@ -14,7 +14,8 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Access;
 use RuntimeException;
 
 /**
- * Thrown when it cannot be decided which records are closed to anonymous visitors.
+ * Thrown when it cannot be decided which records must stay out of the index, because the
+ * records cannot be read or a listener fails.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de

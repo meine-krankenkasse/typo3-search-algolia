@@ -28,7 +28,6 @@ use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
-use function array_values;
 use function is_string;
 
 /**
@@ -90,8 +89,7 @@ class RecordUpdateEventListener
      * @param RecordRepositoryInterface             $recordRepository        The repository for accessing generic database records
      * @param PageRepositoryInterface               $pageRepository          The repository for page-related operations
      * @param PageAccessCascadeInterface|null       $pageAccessCascade       Carries a changed page access over to the page tree, none if omitted
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
-     *                                                                       anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed, none if omitted
      * @param LoggerInterface|null                  $logger                  Logger for failures that must not abort the editor's action
      */
     public function __construct(
@@ -453,11 +451,9 @@ class RecordUpdateEventListener
             ->updateRecordsInQueue(
                 $rootPageId,
                 ContentIndexer::TABLE,
-                array_values(
-                    array_diff(
-                        $this->recordRepository->findUidsByPids(ContentIndexer::TABLE, [$pageId]),
-                        [$this->event->getRecordUid()],
-                    ),
+                array_diff(
+                    $this->recordRepository->findUidsByPids(ContentIndexer::TABLE, [$pageId]),
+                    [$this->event->getRecordUid()],
                 ),
                 false,
             );
@@ -597,8 +593,8 @@ class RecordUpdateEventListener
      *
      * 1. If the records are enabled (not hidden, deleted, excluded from the search, outside
      *    of its publication window or below a hidden page that extends its state):
-     *    - Removes them from the indexing queue and adds those that are open to anonymous
-     *      visitors back for re-indexing with their updated content, see
+     *    - Removes them from the indexing queue and adds those that are not closed
+     *      back for re-indexing with their updated content, see
      *      RecordHandlerInterface::updateRecordsInQueue(). That
      *      method also removes the documents from each search index in which no consulted
      *      indexer accepts a record, unless the caller asks for no removal.

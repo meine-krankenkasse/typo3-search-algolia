@@ -53,7 +53,7 @@ included in page records.
 Keeping an element out of the index
 ===================================
 
-A site can keep content elements out of the index by a rule of its own, for example by a field that hides an element in the frontend. Each time it is decided whether a content element may be in the index, the event ``MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent`` is dispatched for it. A listener reads the full row of the element with ``getElement()`` and calls ``exclude()`` to keep it out. The element then gets no document of its own, an existing document is removed, and its text is left out of the ``content`` field of the page document.
+A site can keep content elements out of the index by a rule of its own, for example by a field that hides an element in the frontend. Before a content element is taken into the index, the event ``MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent`` is dispatched for it. A listener reads the full row of the element with ``getElement()`` and calls ``exclude()`` to keep it out. The element then gets no document of its own, an existing document is removed, and its text is left out of the ``content`` field of the page document.
 
 ..  code-block:: php
     :caption: EXT:my_site_package/Classes/EventListener/KeepMembersOnlyContentOut.php
@@ -80,6 +80,6 @@ These rules apply:
 *   The event is also dispatched while :ref:`restricted content <configuration-restricted-content>` is indexed. While it is kept out, a restricted element is left out without the event.
 *   When a content element is saved, the other content elements of the same page are decided again, because the answer of the listener can depend on the saved element. This puts more entries into the queue. Without a listener the other elements are not touched.
 *   A change of anything else the listener reads, such as an element on another page or a record of another table, and the deletion or the move of a content element do not decide the dependent elements again. Save an element of their page afterwards or rebuild the index.
-*   If a listener throws an exception, the error is logged. An element that is not in the index yet stays out, its entry stays in the queue, documents that are in the index stay as they are, and a page that is indexed meanwhile gets no ``content``.
+*   If a listener throws an exception or cannot be created, no element is indexed on an unknown answer, and documents of elements that are in the index stay as they are. The queue worker logs the error and keeps the entry. A page that is indexed meanwhile gets no ``content``, and the error is logged. When an element is saved, the error is logged and nothing is queued, so save the element again once the listener works.
 
-After a listener was added, changed or removed, rebuild the index. Stop the queue worker, queue every indexing service again in the Queue module, clear every index in the administration module and start the queue worker.
+After a listener was added, changed or removed, rebuild the index. Stop the queue worker, queue every indexing service again in the Queue module, clear every index in the administration module and start the queue worker. If the Queue module shows an error for an indexing service, its entries for indexing are gone and nothing was queued. Do not clear the index then, correct the listener and queue the service again first.

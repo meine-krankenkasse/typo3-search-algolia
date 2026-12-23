@@ -53,7 +53,7 @@ interface RecordHandlerInterface
      * is only kept when a service of one of them accepts the record or when a service of a third
      * site writes to the same index.
      *
-     * Records that are closed to anonymous visitors are decided first. Their documents are
+     * Records that are closed are decided first. Their documents are
      * removed from every available index of their table, whatever the caller passes for
      * $removeRejectedDocuments, and they are not queued. When it cannot be decided which
      * records are closed, nothing in the queue or in the index changes. A database failure
@@ -94,7 +94,7 @@ interface RecordHandlerInterface
      * Manages the indexing status of all content elements on a specific page.
      *
      * @param int        $pageId                    The unique identifier of the page containing the content elements
-     * @param bool       $removePageContentElements Whether to remove elements from queue and index (true) or add those that are open to anonymous visitors to the queue (false)
+     * @param bool       $removePageContentElements Whether to remove elements from queue and index (true) or add those that are not closed to the queue (false)
      * @param int[]|null $contentElementUids        The UIDs of the content elements, or NULL to look them up on the page
      *
      * @return void
@@ -167,7 +167,7 @@ interface RecordHandlerInterface
     ): void;
 
     /**
-     * Removes records that are closed to anonymous visitors, or that cannot be read,
+     * Removes records that are closed, or that cannot be read,
      * from the index of every available indexing service of their table.
      *
      * @param string $tableName  The database table name of the records

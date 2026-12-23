@@ -56,7 +56,7 @@ use function is_string;
 final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyInterface
 {
     /**
-     * The key of the extension configuration that switches the policy off.
+     * The key of the extension configuration that lets restricted records into the index.
      */
     private const string OPTION = 'excludeRestrictedContent';
 
@@ -231,7 +231,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
         return [
             ...$closed,
-            ...$this->findExcludedContentUids(array_values(array_diff($recordUids, $closed))),
+            ...$this->findExcludedContentUids(array_diff($recordUids, $closed)),
         ];
     }
 

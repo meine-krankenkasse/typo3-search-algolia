@@ -13,8 +13,6 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional;
 
 use Closure;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use TYPO3\CMS\Core\EventDispatcher\ListenerProvider;
 
 use function in_array;
 
@@ -28,6 +26,8 @@ use function in_array;
  */
 trait RegistersContentElementListenerTrait
 {
+    use RegistersEventListenerTrait;
+
     /**
      * Registers a listener that keeps the given content elements out of the index.
      *
@@ -51,15 +51,6 @@ trait RegistersContentElementListenerTrait
      */
     private function registerContentElementListener(Closure $listener): void
     {
-        $container = $this->getContainer();
-
-        if (!($container instanceof ContainerInterface)) {
-            self::fail('The test container cannot register a service');
-        }
-
-        $container->set('content-element-listener', $listener);
-
-        $this->get(ListenerProvider::class)
-            ->addListener(BeforeContentElementIndexedEvent::class, 'content-element-listener');
+        $this->registerEventListener(BeforeContentElementIndexedEvent::class, $listener);
     }
 }

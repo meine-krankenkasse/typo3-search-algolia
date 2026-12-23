@@ -30,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_values;
+
 /**
  * Unit tests for the access decisions of RecordUpdateEventListener.
  *
@@ -555,6 +557,36 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $this->createListener(recordRepository: $recordRepository)(
             new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'New']),
         );
+    }
+
+    /**
+     * Tests that the other elements of a page are decided without the saved one, and without
+     * a removal of those the indexer rejects.
+     */
+    #[Test]
+    public function theOtherElementsOfAPageAreDecidedWithoutTheSavedOne(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->policyStub->method('hasContentElementListener')
+            ->willReturn(true);
+        $this->recordRepositoryStub->method('findPid')
+            ->willReturn(5);
+        $this->recordRepositoryStub->method('findUidsByPids')
+            ->willReturn([6, 7, 8]);
+
+        $calls = [];
+
+        $this->recordHandlerStub->method('updateRecordsInQueue')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids, bool $remove) use (&$calls): void {
+                    $calls[] = [$table, array_values($uids), $remove];
+                },
+            );
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'New']));
+
+        self::assertContains(['tt_content', [6, 8], false], $calls);
     }
 
     /**
