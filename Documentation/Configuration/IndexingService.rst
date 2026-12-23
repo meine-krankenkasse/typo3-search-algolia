@@ -63,6 +63,13 @@ Options by type
     service is needed. Records can get large this way, so check the record
     size limit of your Algolia plan.
 
+..  confval:: Include files shown in content
+    :name: indexing-service-include-shown-files
+    :type: boolean
+    :Types: Files
+
+    Index the files that public content elements embed or link, see :ref:`indexers-file-shown`. The selected pages limit the content elements. Without a selection the content elements of all pages count.
+
 ..  confval:: Content element types
     :name: indexing-service-content-element-types
     :type: list
@@ -83,16 +90,16 @@ Options by type
 ..  confval:: Single pages
     :name: indexing-service-single-pages
     :type: list of pages
-    :Types: Pages, Content elements, News
+    :Types: Pages, Content elements, News, and Files with files shown in content included
 
-    Pages whose records are indexed, without their subpages.
+    Pages whose records are indexed, without their subpages. For the Files type, the pages whose content elements are searched for files.
 
 ..  confval:: Pages (recursively)
     :name: indexing-service-pages-recursive
     :type: list of pages
-    :Types: Pages, Content elements, News
+    :Types: Pages, Content elements, News, and Files with files shown in content included
 
-    Pages whose records are indexed, including all subpages.
+    Pages whose records are indexed, including all subpages. For the Files type, the pages whose content elements are searched for files.
 
 For the Pages type, pages with :guilabel:`Include in Search` disabled are
 not queued, whichever of these two options selects them. If neither is

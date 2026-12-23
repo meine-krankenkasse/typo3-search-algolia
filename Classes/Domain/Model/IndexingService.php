@@ -116,6 +116,11 @@ class IndexingService extends AbstractEntity
     protected bool $includeContentElements;
 
     /**
+     * Whether a service for files indexes the files that content elements show.
+     */
+    protected bool $includeShownFiles = false;
+
+    /**
      * Comma-separated list of content element types to include in indexing.
      *
      * This property allows filtering which types of content elements (CType)
@@ -450,6 +455,30 @@ class IndexingService extends AbstractEntity
     public function setIncludeContentElements(bool $includeContentElements): IndexingService
     {
         $this->includeContentElements = $includeContentElements;
+
+        return $this;
+    }
+
+    /**
+     * Returns whether a service for files indexes the files that content elements show.
+     *
+     * @return bool TRUE if the shown files are indexed
+     */
+    public function isIncludeShownFiles(): bool
+    {
+        return $this->includeShownFiles;
+    }
+
+    /**
+     * Sets whether a service for files indexes the files that content elements show.
+     *
+     * @param bool $includeShownFiles TRUE to index the shown files
+     *
+     * @return IndexingService The current instance for method chaining
+     */
+    public function setIncludeShownFiles(bool $includeShownFiles): IndexingService
+    {
+        $this->includeShownFiles = $includeShownFiles;
 
         return $this;
     }

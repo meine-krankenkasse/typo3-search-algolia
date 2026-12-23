@@ -1,0 +1,112 @@
+<?php
+
+/**
+ * This file is part of the package meine-krankenkasse/typo3-search-algolia.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
+
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
+use Psr\Log\LoggerInterface;
+use TYPO3\CMS\Core\Registry;
+
+use function array_diff;
+use function is_array;
+
+/**
+ * Queues the files that content shows since the previous call, and removes those that no
+ * content shows any longer.
+ *
+ * Many changes decide whether a file is shown, for example a save, a deletion, a restricted
+ * page or a start time. Comparing the result covers all of them.
+ *
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
+ */
+final readonly class ShownFileRequeuer
+{
+    /**
+     * The start of the registry key of the files an indexing service showed at the previous
+     * call, followed by the UID of the service.
+     */
+    private const string REGISTRY_KEY_PREFIX = 'shown-files-';
+
+    /**
+     * Constructor.
+     *
+     * @param IndexingServiceRepository $indexingServiceRepository The repository of the indexing services
+     * @param ShownFileFinder           $shownFileFinder           Finds the files that content shows
+     * @param RecordHandlerInterface    $recordHandler             Queues the files and removes their documents
+     * @param Registry                  $registry                  The registry that keeps the files of the previous call
+     * @param LoggerInterface           $logger                    The logger for a service that is left out
+     */
+    public function __construct(
+        private IndexingServiceRepository $indexingServiceRepository,
+        private ShownFileFinder $shownFileFinder,
+        private RecordHandlerInterface $recordHandler,
+        private Registry $registry,
+        private LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * Updates the files whose state changed since the previous call.
+     *
+     * The first call for an indexing service queues all of its shown files. A service that no
+     * longer includes shown files counts as one whose content shows none, so their documents
+     * are removed. A service is left out of this call when it cannot be decided which content
+     * elements are public.
+     *
+     * @return void
+     */
+    public function requeue(): void
+    {
+        /** @var IndexingService $indexingService */
+        foreach ($this->indexingServiceRepository->findAllByTableName(FileIndexer::TABLE) as $indexingService) {
+            try {
+                $shown = $this->shownFileFinder->findMetadataUids($indexingService);
+            } catch (AccessRestrictionException $exception) {
+                $this->logger->error(
+                    'The files shown in content could not be determined',
+                    [
+                        'serviceUid' => $indexingService->getUid(),
+                        'exception'  => $exception,
+                    ],
+                );
+
+                continue;
+            }
+
+            $registryKey     = self::REGISTRY_KEY_PREFIX . $indexingService->getUid();
+            $previouslyShown = $this->registry->get(Constants::EXTENSION_NAME, $registryKey);
+
+            if (!is_array($previouslyShown)) {
+                $previouslyShown = [];
+            }
+
+            $changed = [
+                ...array_diff($shown, $previouslyShown),
+                ...array_diff($previouslyShown, $shown),
+            ];
+
+            if ($changed === []) {
+                continue;
+            }
+
+            // Files belong to no page, so no root page is named
+            $this->recordHandler->updateRecordsInQueue(0, FileIndexer::TABLE, $changed);
+            $this->registry->set(Constants::EXTENSION_NAME, $registryKey, $shown);
+        }
+    }
+}

@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Command;
 use Algolia\AlgoliaSearch\Exceptions\BadRequestException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\ShownFileRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
@@ -93,6 +94,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *                                                                         of open removals
      * @param StartedRecordRequeuer|null            $startedRecordRequeuer     Queues the records whose start time was
      *                                                                         reached, none if omitted
+     * @param ShownFileRequeuer|null                $shownFileRequeuer         Updates the files that content started or
+     *                                                                         stopped showing, none if omitted
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -105,6 +108,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         private ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
         private ?RecordHandlerInterface $recordHandler = null,
         private ?StartedRecordRequeuer $startedRecordRequeuer = null,
+        private ?ShownFileRequeuer $shownFileRequeuer = null,
     ) {
         parent::__construct();
     }
@@ -150,8 +154,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 3. Retrieves the number of documents to index from command options
      * 4. Repeats the open removals of the queue
      * 5. Queues the records whose start time was reached since the previous run
-     * 6. Calls the indexItems() method to process the specified number of queue items
-     * 7. Returns a success status code upon completion
+     * 6. Updates the files that content started or stopped showing since the previous run
+     * 7. Calls the indexItems() method to process the specified number of queue items
+     * 8. Returns a success status code upon completion
      *
      * The method handles the high-level execution flow while delegating the actual
      * indexing work to the indexItems() method.
@@ -169,6 +174,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         $this->repeatOpenRemovals();
         $this->startedRecordRequeuer?->requeue();
+        $this->shownFileRequeuer?->requeue();
 
         $this->indexItems(
             (int) $input->getOption('documentsToIndex'),

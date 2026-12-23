@@ -85,7 +85,7 @@
                 <source>The content item indexer indexes all content items on individually selectable pages or entire page trees. Content items are stored in the index as individual records and have a URL that points directly to the respective content item.</source>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.type.sys_file_metadata">
-                <source>The file indexer indexes files that are provided via one or more file collections.</source>
+                <source>The file indexer indexes files that are provided via one or more file collections or shown in content elements.</source>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.search_engine">
                 <source>Search Engine</source>
@@ -98,6 +98,12 @@
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_content_elements.description">
                 <source>Enable this option to index the page's content elements in addition to the page properties. Alternatively, you can use the content element indexer, especially if the search engine has a record size limit.</source>
+            </trans-unit>
+            <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files">
+                <source>Include files shown in content</source>
+            </trans-unit>
+            <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files.description">
+                <source>Enable this option to index the files that public content elements embed or link. The pages selected below limit the content elements, without a selection all pages count. The files of the selected file collections are indexed in addition.</source>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.content_element_types">
                 <source>Content element types</source>

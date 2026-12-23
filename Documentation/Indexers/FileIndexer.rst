@@ -6,8 +6,24 @@
 File indexer
 ============
 
-The file indexer indexes files from the file collections selected in the
-indexing service. For PDF files it also extracts the text content.
+The file indexer indexes files from the file collections selected in the indexing service, and the files that content elements show if :guilabel:`Include files shown in content` is enabled there. For PDF files it also extracts the text content.
+
+..  _indexers-file-shown:
+
+Files shown in content
+======================
+
+With :guilabel:`Include files shown in content` enabled, a file is indexed as long as at least one public content element on the selected pages embeds or links it. Whether a content element is public is decided as for the content element indexer, so an element that is hidden, outside of its start and end time, restricted or on such a page does not count. The type of the content element does not matter. Files of the selected file collections are indexed in addition, whether or not content shows them. Without a selected collection only the shown files are indexed.
+
+The queue worker compares the shown files with those of its previous run. It queues a file that content shows since then, and removes the document of a file that no content shows any longer, unless a selected file collection holds the file. The changes of an editor therefore reach the index with the next run of the worker, see :ref:`indexers-queue`. The first run queues all shown files.
+
+Keep the following in mind:
+
+*   Links are taken from the reference index of TYPO3. It is kept up to date when an editor saves a record. After an import that writes to the database directly, run ``vendor/bin/typo3 referenceindex:update``.
+*   Only a link that an editor set with the link browser is found, not the address of a file typed by hand.
+*   Files that only a page, a news record or a plugin shows do not count, and neither do the files of a file collection that a content element shows.
+*   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and the files of that indexing service stay as they are until the next run.
+*   After the option was disabled, the next run of the worker removes the documents of the shown files, except those of the selected file collections.
 
 ..  _indexers-file-exclude:
 

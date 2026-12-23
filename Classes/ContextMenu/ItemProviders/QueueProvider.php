@@ -15,6 +15,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\FileCollectionService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Traits\FileEligibilityTrait;
 use Override;
@@ -90,6 +91,7 @@ class QueueProvider extends AbstractProvider
         private readonly TypoScriptService $typoScriptService,
         private readonly FileCollectionService $fileCollectionService,
         private readonly IndexingServiceRepository $indexingServiceRepository,
+        private readonly ShownFileFinder $shownFileFinder,
     ) {
         parent::__construct();
     }
@@ -201,7 +203,8 @@ class QueueProvider extends AbstractProvider
      * - The file must not lie in a recycler folder or below one
      * - The user must have permission to modify the sys_file_metadata table
      * - The user must have access to the default language
-     * - The file must be part of a file collection that is configured for indexing
+     * - The file must be part of a file collection that is configured for indexing, or be
+     *   shown in content whose files are indexed
      *
      * Only if all these conditions are met will the "Enqueue for indexing" option
      * be displayed in the context menu.
@@ -233,7 +236,14 @@ class QueueProvider extends AbstractProvider
                 true,
             );
 
-            if ($this->fileCollectionService->isInAnyCollection($this->record, $collectionIds)) {
+            if (
+                $this->fileCollectionService->isInAnyCollection($this->record, $collectionIds)
+                || in_array(
+                    (int) $this->record->getMetaData()->offsetGet('uid'),
+                    $this->shownFileFinder->findMetadataUids($indexingService),
+                    true,
+                )
+            ) {
                 return true;
             }
         }

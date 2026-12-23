@@ -84,6 +84,12 @@
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_content_elements.description">
                 <target>Aktivieren Sie diese Option, um zusätzlich zu den Seiteneigenschaften auch die Inhaltselemente der Seite zu indexieren. Alternativ können Sie den Inhaltselement-Indexer verwenden, insbesondere wenn die Suchmaschine eine Datensatzgrößenbeschränkung hat.</target>
             </trans-unit>
+            <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files">
+                <target>In Inhalten gezeigte Dateien einbeziehen</target>
+            </trans-unit>
+            <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files.description">
+                <target>Aktivieren Sie diese Option, um die Dateien zu indexieren, die öffentliche Inhaltselemente einbinden oder verlinken. Die unten ausgewählten Seiten grenzen die Inhaltselemente ein, ohne Auswahl zählen alle Seiten. Die Dateien der ausgewählten Dateisammlungen werden zusätzlich indexiert.</target>
+            </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.content_element_types">
                 <target>Inhaltselementtypen</target>
             </trans-unit>
@@ -103,7 +109,7 @@
                 <target>Der Inhaltselement-Indexer indiziert alle Inhaltselemente auf einzeln auswählbaren Seiten oder ganzen Seitenbäumen. Inhaltselemente werden im Index als einzelne Datensätze gespeichert und verfügen über eine URL, die direkt auf das jeweilige Inhaltselement verweist.</target>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.type.sys_file_metadata">
-                <target>Der Dateiindexer indiziert Dateien, die über eine oder mehrere Dateisammlungen bereitgestellt werden.</target>
+                <target>Der Dateiindexer indiziert Dateien, die über eine oder mehrere Dateisammlungen bereitgestellt oder in Inhaltselementen gezeigt werden.</target>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.pages_doktype">
                 <target>Seitentyp</target>

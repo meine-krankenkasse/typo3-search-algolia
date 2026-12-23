@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer;
 
 use Doctrine\DBAL\Exception;
+use Generator;
 use MeineKrankenkasse\Typo3SearchAlgolia\Builder\DocumentBuilder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
@@ -20,6 +21,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\FileRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\FileCollectionService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Traits\FileEligibilityTrait;
 use Override;
@@ -36,13 +38,15 @@ use function array_keys;
 use function array_slice;
 use function array_unique;
 use function array_values;
+use function in_array;
 use function uasort;
 
 /**
  * Indexer for TYPO3 files and their metadata.
  *
  * This indexer is responsible for retrieving and processing files
- * from TYPO3 file collections for indexing in search engines. It handles:
+ * from TYPO3 file collections, and those that content elements show, for indexing
+ * in search engines. It handles:
  * - Filtering files by extension
  * - Checking if files are marked for indexing
  * - Processing file metadata
@@ -68,6 +72,14 @@ class FileIndexer extends AbstractIndexer
     public const string TABLE = 'sys_file_metadata';
 
     /**
+     * The metadata of the files shown in content while a list of files is queued, null
+     * otherwise.
+     *
+     * @var int[]|null
+     */
+    private ?array $shownFilesOfQueueRun = null;
+
+    /**
      * Constructor for the file indexer.
      *
      * Initializes the indexer with all required dependencies for database access,
@@ -84,6 +96,7 @@ class FileIndexer extends AbstractIndexer
      * @param FileRepository           $fileRepository           Repository for file operations
      * @param TypoScriptService        $typoScriptService        Service for TypoScript configuration access
      * @param FileCollectionService    $fileCollectionService    Service for file collection operations
+     * @param ShownFileFinder|null     $shownFileFinder          Finds the files that content shows, none if omitted
      */
     public function __construct(
         ConnectionPool $connectionPool,
@@ -97,6 +110,7 @@ class FileIndexer extends AbstractIndexer
         private readonly FileRepository $fileRepository,
         private readonly TypoScriptService $typoScriptService,
         private readonly FileCollectionService $fileCollectionService,
+        private readonly ?ShownFileFinder $shownFileFinder = null,
     ) {
         parent::__construct(
             $connectionPool,
@@ -127,8 +141,8 @@ class FileIndexer extends AbstractIndexer
      * Returns the constraints used to query pages.
      *
      * This method overrides the parent implementation to return an empty array
-     * because file indexing is not based on pages but on file collections.
-     * Therefore, no page constraints are needed for this indexer.
+     * because files belong to no page. The selected pages only limit the content
+     * elements whose files are indexed.
      *
      * @param QueryBuilder $queryBuilder The query builder to use for creating expressions
      *
@@ -148,7 +162,7 @@ class FileIndexer extends AbstractIndexer
      * enqueued for processing. The evaluation includes checks on file indexing
      * status, extension allowances, metadata existence, the no-search flag, a
      * location outside of any recycler folder and belonging to specific file
-     * collections.
+     * collections or being shown in content.
      *
      * @param int $recordUid The UID of the metadata record to initialize
      *
@@ -174,7 +188,10 @@ class FileIndexer extends AbstractIndexer
             true,
         );
 
-        if (!$this->fileCollectionService->isInAnyCollection($file, $collectionIds)) {
+        if (
+            !$this->fileCollectionService->isInAnyCollection($file, $collectionIds)
+            && !in_array((int) $file->getMetaData()->offsetGet('uid'), $this->findShownFiles(), true)
+        ) {
             return false;
         }
 
@@ -185,6 +202,24 @@ class FileIndexer extends AbstractIndexer
             'changed'     => (int) $file->getMetaData()->offsetGet('tstamp'),
             'priority'    => $this->getPriority(),
         ];
+    }
+
+    /**
+     * Returns the files that content shows on the pages of the indexing service.
+     *
+     * @return int[] The UIDs of the file metadata
+     */
+    private function findShownFiles(): array
+    {
+        if ($this->shownFilesOfQueueRun !== null) {
+            return $this->shownFilesOfQueueRun;
+        }
+
+        if (!($this->indexingService instanceof IndexingService)) {
+            return [];
+        }
+
+        return $this->shownFileFinder?->findMetadataUids($this->indexingService) ?? [];
     }
 
     /**
@@ -229,9 +264,9 @@ class FileIndexer extends AbstractIndexer
      * Adds those of the given file metadata records that this indexer accepts to
      * the indexing queue.
      *
-     * Overrides the parent implementation, because initQueueItemRecords() collects the files
-     * of the file collections of the indexing service and cannot be narrowed to a list of
-     * records. Each record runs through the checks of enqueueOne().
+     * Overrides the parent implementation, because initQueueItemRecords() collects all files
+     * of the indexing service and cannot be narrowed to a list of records. Each record runs
+     * through the checks of enqueueOne().
      * A record is accepted when it resolves to an eligible file, which includes a
      * workspace version or translation that resolves to the live metadata record of
      * an eligible file, so the answer holds the given UIDs and not the resolved ones.
@@ -254,16 +289,23 @@ class FileIndexer extends AbstractIndexer
         $acceptedUids     = [];
         $queueItemRecords = [];
 
-        foreach (array_unique($recordUids) as $recordUid) {
-            $queueItemRecord = $this->initQueueItemRecord($recordUid);
+        // The shown files are read once for the whole list
+        $this->shownFilesOfQueueRun = $this->findShownFiles();
 
-            if ($queueItemRecord === false) {
-                continue;
+        try {
+            foreach (array_unique($recordUids) as $recordUid) {
+                $queueItemRecord = $this->initQueueItemRecord($recordUid);
+
+                if ($queueItemRecord === false) {
+                    continue;
+                }
+
+                $acceptedUids[] = $recordUid;
+
+                $queueItemRecords[(int) $queueItemRecord['record_uid']] = $queueItemRecord;
             }
-
-            $acceptedUids[] = $recordUid;
-
-            $queueItemRecords[(int) $queueItemRecord['record_uid']] = $queueItemRecord;
+        } finally {
+            $this->shownFilesOfQueueRun = null;
         }
 
         if ($queueItemRecords === []) {
@@ -283,8 +325,8 @@ class FileIndexer extends AbstractIndexer
      *
      * This method overrides the parent implementation to handle the specific
      * requirements of file indexing. Instead of querying a database table directly,
-     * it retrieves files from file collections, filters them by extension and
-     * indexability, and prepares them for indexing.
+     * it retrieves files from file collections and content elements, filters them by
+     * extension and indexability, and prepares them for indexing.
      *
      * When queueItemRecordLimit is positive, the collected candidates are ordered by
      * the sys_file_metadata record's own tstamp descending (record_uid
@@ -327,52 +369,42 @@ class FileIndexer extends AbstractIndexer
             true,
         );
 
-        $collections = $this
-            ->fileCollectionRepository
-            ->findAllByCollectionUids($collectionIds);
-
         $serviceUid            = $this->indexingService?->getUid() ?? 0;
         $allowedFileExtensions = $this->typoScriptService->getAllowedFileExtensions();
         $items                 = [];
         $tstampsByRecordUid    = [];
 
-        foreach ($collections as $collection) {
-            // Load content of the collection
-            $collection->loadContents();
+        foreach ($this->collectFiles($collectionIds) as $file) {
+            if (!$this->isEligible($file, $allowedFileExtensions)) {
+                continue;
+            }
 
-            /** @var File $file */
-            foreach ($collection as $file) {
-                if (!$this->isEligible($file, $allowedFileExtensions)) {
-                    continue;
-                }
+            $metadataUid = $file->getMetaData()->offsetGet('uid');
 
-                $metadataUid = $file->getMetaData()->offsetGet('uid');
+            // See UNIQUE column key in ext_tables.sql => table_name, record_uid, service_uid
+            $uniqueKey = $this->getTable() . '-' . $metadataUid . '-' . $serviceUid;
 
-                // See UNIQUE column key in ext_tables.sql => table_name, record_uid, service_uid
-                $uniqueKey = $this->getTable() . '-' . $metadataUid . '-' . $serviceUid;
+            // It's possible that a file appears multiple times in one or more collections. However,
+            // the records are unique, so we don't need to add it again if it's already been queued.
+            if (isset($items[$uniqueKey])) {
+                continue;
+            }
 
-                // It's possible that a file appears multiple times in one or more collections. However,
-                // the records are unique, so we don't need to add it again if it's already been queued.
-                if (isset($items[$uniqueKey])) {
-                    continue;
-                }
+            $changed = (int) $file->getMetaData()->offsetGet('tstamp');
 
-                $changed = (int) $file->getMetaData()->offsetGet('tstamp');
+            $items[$uniqueKey] = [
+                'table_name'  => $this->getTable(),
+                'record_uid'  => $metadataUid,
+                'service_uid' => $serviceUid,
+                'changed'     => $changed,
+                'priority'    => $this->getPriority(),
+            ];
 
-                $items[$uniqueKey] = [
-                    'table_name'  => $this->getTable(),
-                    'record_uid'  => $metadataUid,
-                    'service_uid' => $serviceUid,
-                    'changed'     => $changed,
-                    'priority'    => $this->getPriority(),
-                ];
-
-                // Only needed when capping (see this method's docblock), the
-                // metadata is already loaded at this point via the offsetGet('uid')
-                // call above, so reading its tstamp here adds no extra query.
-                if ($limit > 0) {
-                    $tstampsByRecordUid[$metadataUid] = $changed;
-                }
+            // Only needed when capping (see this method's docblock), the
+            // metadata is already loaded at this point via the offsetGet('uid')
+            // call above, so reading its tstamp here adds no extra query.
+            if ($limit > 0) {
+                $tstampsByRecordUid[$metadataUid] = $changed;
             }
         }
 
@@ -397,5 +429,40 @@ class FileIndexer extends AbstractIndexer
         }
 
         return array_values($items);
+    }
+
+    /**
+     * Yields the files of the given file collections and then the files shown in content. A
+     * file can occur more than once.
+     *
+     * @param int[] $collectionIds The file collections
+     *
+     * @return Generator<int, File> The files
+     */
+    private function collectFiles(array $collectionIds): Generator
+    {
+        // The repository answers an empty selection with every collection, which would index
+        // more than the shown files
+        $collections = (($collectionIds === []) && ($this->indexingService?->isIncludeShownFiles() === true))
+            ? []
+            : $this->fileCollectionRepository->findAllByCollectionUids($collectionIds);
+
+        foreach ($collections as $collection) {
+            // Load content of the collection
+            $collection->loadContents();
+
+            /** @var File $file */
+            foreach ($collection as $file) {
+                yield $file;
+            }
+        }
+
+        foreach ($this->findShownFiles() as $metadataUid) {
+            $file = $this->resolveFile($metadataUid);
+
+            if ($file instanceof File) {
+                yield $file;
+            }
+        }
     }
 }

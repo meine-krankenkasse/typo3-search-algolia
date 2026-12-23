@@ -111,7 +111,7 @@ Records are indexed through the indexing queue:
     is logged. A file whose extension is no longer in the allowed list is
     rejected like any other file, so renaming or replacing a file with one
     of another extension removes its document. A file indexing service
-    without a file collection, or with hidden ones only, rejects every file.
+    without a file collection, or with hidden ones only, rejects every file that it does not index as a :ref:`file shown in content <indexers-file-shown>`.
     If it is the only service that writes to its index and the extensions
     are configured, saving the metadata of a file with an allowed extension
     removes its document when the save changes a field that counts. A failure while removing the document of a rejected record is

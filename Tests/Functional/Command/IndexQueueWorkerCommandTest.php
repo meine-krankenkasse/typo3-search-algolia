@@ -30,6 +30,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ShowsFilesInContentTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -53,6 +54,7 @@ use function time;
 final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 {
     use RegistersContentElementListenerTrait;
+    use ShowsFilesInContentTrait;
 
     /**
      * Imports a visible content element and its indexing service.
@@ -362,6 +364,35 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
         (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
 
         self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the registered console command indexes a file that content shows in the same
+     * run, before anybody saves the file.
+     */
+    #[Test]
+    public function theRegisteredCommandQueuesShownFiles(): void
+    {
+        $this->includeShownFiles();
+
+        $file = $this->createFile('shown.pdf');
+        $this->embedFile($file, 1);
+
+        // The only item of the run cannot be read, so that nothing is sent to the search engine
+        $this->get(QueueItemRepository::class)->insert(
+            [
+                'table_name'  => 'tx_missing_table',
+                'record_uid'  => 1,
+                'service_uid' => 2,
+                'changed'     => time() + 3600,
+            ],
+        );
+
+        $command = $this->get(CommandRegistry::class)->get('mkk:queue:index:worker');
+
+        (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
+
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
     }
 
     /**
