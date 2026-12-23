@@ -23,8 +23,8 @@ Keep the following in mind:
 *   In a text, only a link set with the link browser is found, not the address of a file typed by hand.
 *   Files that only a page, a news record or a plugin shows do not count, and neither do the files of a file collection that a content element shows.
 *   A file that TYPO3 has marked as missing does not count, although content still shows it.
-*   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and the documents of all files stay as they are. The files in the queue wait for a run in which it can be decided. This applies to the files of every indexing service.
-*   After the option was disabled, the next run of the worker removes the documents of the shown files, except those of the selected file collections. This covers the files that an earlier run of the worker has seen. If you disable the option before the worker ran, queue the indexing service again in the Queue module, which replaces its entries in the queue.
+*   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and the worker does not update the shown files. The files in the queue wait for a run in which it can be decided. This applies to the files of every indexing service.
+*   After the option was disabled, the next run of the worker removes the documents of the shown files, except those of the selected file collections. This covers the files that an earlier run of the worker has seen. If you disable the option before the worker ran, queue the indexing service again in the Queue module, which replaces its entries in the queue. Without a selected file collection this queues the files of every collection.
 
 ..  _indexers-file-exclude:
 

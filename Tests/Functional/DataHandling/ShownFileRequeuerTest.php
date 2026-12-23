@@ -55,9 +55,9 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     use ShowsFilesInContentTrait;
 
     /**
-     * The file removals the search engine was asked for.
+     * The removals the search engine was asked for, grouped by table.
      *
-     * @var list<int[]>
+     * @var array<string, list<int[]>>
      */
     private array $removals = [];
 
@@ -112,12 +112,12 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->changeRecord('tt_content', 2, ['hidden' => 1]);
         $this->requeue();
 
-        self::assertSame([[$this->getMetadataUid($file)]], $this->removals);
+        self::assertSame(['sys_file_metadata' => [[$this->getMetadataUid($file)]]], $this->removals);
         self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
 
         $this->requeue();
 
-        self::assertCount(1, $this->removals, 'The removal is not repeated');
+        self::assertCount(1, $this->removals['sys_file_metadata'], 'The removal is not repeated');
     }
 
     /**
@@ -159,7 +159,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame(
-            [[$this->getMetadataUid($gone), $this->getMetadataUid($withdrawn)]],
+            ['sys_file_metadata' => [[$this->getMetadataUid($gone), $this->getMetadataUid($withdrawn)]]],
             $this->removals,
         );
     }
@@ -178,7 +178,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 4, ['include_shown_files' => 0]);
         $this->requeue();
 
-        self::assertSame([[$this->getMetadataUid($file)]], $this->removals);
+        self::assertSame(['sys_file_metadata' => [[$this->getMetadataUid($file)]]], $this->removals);
         self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
 
         $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 4, ['include_shown_files' => 1]);
@@ -259,7 +259,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $failingContentUid = 0;
 
         self::assertTrue($this->requeue());
-        self::assertSame([[$this->getMetadataUid($withdrawn)]], $this->removals);
+        self::assertSame(['sys_file_metadata' => [[$this->getMetadataUid($withdrawn)]]], $this->removals);
         self::assertSame(
             [$this->getMetadataUid($added)],
             array_values(array_unique($this->fetchQueuedRecordUids('sys_file_metadata'))),
@@ -331,7 +331,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
-        self::assertSame([[999]], $this->removals);
+        self::assertSame(['sys_file_metadata' => [[999]]], $this->removals);
     }
 
     /**
@@ -345,6 +345,26 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->createFolderCollection(true);
         $this->createIndexingServicesOfTwoPages();
         $this->requeue();
+        $this->enqueueAll();
+
+        $this->requeue();
+
+        self::assertCount(1, $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
+     * Tests that a waiting file that content still shows is not offered to another indexing
+     * service, which has its document already.
+     */
+    #[Test]
+    public function aWaitingShownFileIsNotQueuedForAnotherIndexingService(): void
+    {
+        $file = $this->createFile('shown.pdf');
+        $this->createIndexingServicesOfTwoPages();
+        $this->embedFile($file, 1);
+        $this->embedFile($file, 3);
+        $this->requeue();
+        $this->emptyQueue();
         $this->enqueueAll();
 
         $this->requeue();
@@ -555,9 +575,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $searchEngine->method('withIndexName')->willReturnSelf();
         $searchEngine->method('deleteManyFromIndex')
             ->willReturnCallback(function (string $tableName, array $recordUids): void {
-                self::assertSame('sys_file_metadata', $tableName);
-
-                $this->removals[] = $recordUids;
+                $this->removals[$tableName][] = $recordUids;
             });
 
         $searchEngineFactory = self::createStub(SearchEngineFactory::class);

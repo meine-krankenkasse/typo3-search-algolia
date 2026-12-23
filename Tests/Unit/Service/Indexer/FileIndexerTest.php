@@ -1042,10 +1042,8 @@ final class FileIndexerTest extends TestCase
      *
      * A real indexing service can configure MULTIPLE file collections (see
      * getFileCollections()'s comma-separated list handling). A test with a
-     * single collection would not notice a regression that ends the loop over
-     * the collected files in initQueueItemRecords() once the limit is reached,
-     * silently dropping every candidate from any collection processed AFTER
-     * the first one.
+     * single collection would not notice a regression that stops after the
+     * first collection and silently drops every candidate of the later ones.
      *
      * Here two collections are stubbed: the first ("A") holds three
      * lower-tstamp files, already enough on its own to reach the limit of
