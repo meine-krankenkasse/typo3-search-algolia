@@ -792,8 +792,8 @@ readonly class RecordHandler implements RecordHandlerInterface
      *
      * A search engine that fails is logged as an error and does not abort the
      * action of the editor. The records are dequeued before the engine is asked.
-     * Where the engine does not take a removal, the records that the worker cannot
-     * read are queued again, so that the worker repeats it.
+     * Where the engine does not take a removal, the records are queued as removals, so
+     * that the worker repeats it.
      *
      * @param IndexingService  $indexingService The indexing service configuration to use
      * @param IndexerInterface $indexerInstance The indexer instance for the records' type
@@ -886,8 +886,8 @@ readonly class RecordHandler implements RecordHandlerInterface
     /**
      * Removes records that are closed to anonymous visitors, or that cannot be read,
      * from the index of every available indexing service of their table, also of services of
-     * other page trees, which may write to the same index. The queue item of a service is
-     * removed once its documents are gone.
+     * other page trees, which may write to the same index. The item that queues a record for
+     * indexing is removed once its documents are gone, an open removal stays in the queue.
      *
      * @param string $tableName  The database table name of the records
      * @param int[]  $recordUids The unique identifiers of the records
@@ -946,6 +946,42 @@ readonly class RecordHandler implements RecordHandlerInterface
         }
 
         return $removed;
+    }
+
+    /**
+     * Removes the documents of records from the index of one indexing service. The queue
+     * is left as it is, and a removal that failed is logged.
+     *
+     * @param IndexingService $indexingService The indexing service whose index holds the documents
+     * @param string          $tableName       The database table name of the records
+     * @param int[]           $recordUids      The unique identifiers of the records
+     *
+     * @return bool FALSE if a document was not removed
+     */
+    #[Override]
+    public function removeDocuments(
+        IndexingService $indexingService,
+        string $tableName,
+        array $recordUids,
+    ): bool {
+        try {
+            return $this->deleteRecordsFromSearchEngine(
+                $indexingService->getSearchEngine(),
+                $tableName,
+                $recordUids,
+            );
+        } catch (Throwable $exception) {
+            $this->logger?->error(
+                'Documents of records could not be removed from the index',
+                [
+                    'tableName' => $tableName,
+                    ...$this->describeRecordUids($recordUids),
+                    'exception' => $exception,
+                ],
+            );
+
+            return false;
+        }
     }
 
     /**

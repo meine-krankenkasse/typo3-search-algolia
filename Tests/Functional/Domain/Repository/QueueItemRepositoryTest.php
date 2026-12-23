@@ -13,12 +13,14 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Domain\Repositor
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
+use function array_column;
 use function array_diff;
 use function array_map;
 use function array_values;
@@ -455,7 +457,7 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that deleteByIndexingService() removes all queue records
+     * Tests that deleteByIndexingService() removes all records queued for indexing
      * associated with the given indexing service UID.
      */
     #[Test]
@@ -481,6 +483,114 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
 
         self::assertCount(1, $remaining);
         self::assertSame(2, (int) $remaining[0]['service_uid']);
+    }
+
+    /**
+     * Tests that deleteByIndexingService() keeps the open removals of the indexing service,
+     * so that a refresh of the queue does not lose them.
+     */
+    #[Test]
+    public function deleteByIndexingServiceKeepsOpenRemovals(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+
+        $indexingService = self::createStub(IndexingService::class);
+        $indexingService
+            ->method('getUid')
+            ->willReturn(1);
+
+        $this->subject->deleteByIndexingService($indexingService);
+
+        self::assertSame([2 => QueueItem::ACTION_REMOVE], $this->fetchActions());
+    }
+
+    /**
+     * Tests that a record that is queued for indexing replaces its open removal with the
+     * new values, and only that of the same table, record and indexing service.
+     */
+    #[Test]
+    public function bulkInsertReplacesTheOpenRemovalOfARecord(): void
+    {
+        $removal = $this->queueRow(1, QueueItem::ACTION_REMOVE);
+
+        $this->subject->insert($removal);
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+        $this->subject->insert([...$removal, 'service_uid' => 2]);
+        $this->subject->insert([...$removal, 'table_name' => 'tt_content']);
+
+        self::assertSame(1, $this->subject->bulkInsert([[...$this->queueRow(1), 'changed' => 1700000002]]));
+
+        self::assertSame(
+            [
+                ['tableName' => 'pages', 'serviceUid' => 1, 'recordUids' => [2]],
+                ['tableName' => 'pages', 'serviceUid' => 2, 'recordUids' => [1]],
+                ['tableName' => 'tt_content', 'serviceUid' => 1, 'recordUids' => [1]],
+            ],
+            $this->subject->findOpenRemovals(),
+        );
+
+        $queued = $this->subject->findAllLimited(10)->toArray();
+
+        self::assertCount(1, $queued);
+        self::assertSame(1, $queued[0]->getRecordUid());
+        self::assertSame(1700000002, $queued[0]->getChanged()->getTimestamp());
+    }
+
+    /**
+     * Tests that deleteByTableAndRecordUIDs() removes only the items of the given action.
+     */
+    #[Test]
+    public function deleteByTableAndRecordUidsKeepsTheItemsOfAnotherAction(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+
+        $this->subject->deleteByTableAndRecordUIDs('pages', [1, 2], 1, QueueItem::ACTION_REMOVE);
+
+        self::assertSame([1 => QueueItem::ACTION_INDEX], $this->fetchActions());
+    }
+
+    /**
+     * Tests that deleteByTableAndRecordUIDs() removes the open removals of a table too when
+     * no action is given.
+     */
+    #[Test]
+    public function deleteByTableAndRecordUidsWithoutAnActionRemovesOpenRemovals(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+
+        $this->subject->deleteByTableAndRecordUIDs('pages');
+
+        self::assertSame([], $this->fetchActions());
+    }
+
+    /**
+     * Tests that getStatistics() counts the open removals of a table.
+     */
+    #[Test]
+    public function getStatisticsCountsOpenRemovals(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+
+        $statistics = $this->subject->getStatistics();
+
+        self::assertCount(1, $statistics);
+        self::assertSame(2, (int) $statistics[0]['count']);
+    }
+
+    /**
+     * Tests that a removal does not replace the item of a record that is queued for indexing.
+     */
+    #[Test]
+    public function insertOfARemovalKeepsTheItemThatIsQueuedForIndexing(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+
+        self::assertSame(0, $this->subject->insert($this->queueRow(1, QueueItem::ACTION_REMOVE)));
+        self::assertSame([1 => QueueItem::ACTION_INDEX], $this->fetchActions());
     }
 
     /**
@@ -532,5 +642,43 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
 
         self::assertCount(1, $remaining);
         self::assertSame(2, (int) $remaining[0]['service_uid']);
+    }
+
+    /**
+     * Returns a queue row of a page for the first indexing service.
+     *
+     * @param int         $recordUid The page
+     * @param string|null $action    The action, or NULL to leave the column out
+     *
+     * @return array<string, int|string> The queue row
+     */
+    private function queueRow(int $recordUid, ?string $action = null): array
+    {
+        $row = [
+            'table_name'  => 'pages',
+            'record_uid'  => $recordUid,
+            'service_uid' => 1,
+            'changed'     => 1700000001,
+            'priority'    => 0,
+        ];
+
+        return ($action === null) ? $row : [...$row, 'action' => $action];
+    }
+
+    /**
+     * Returns the actions of all queue items by record UID.
+     *
+     * @return array<int, string> The actions
+     */
+    private function fetchActions(): array
+    {
+        $rows = $this->getQueryBuilderWithoutRestrictions(self::TABLE_NAME)
+            ->select('record_uid', 'action')
+            ->from(self::TABLE_NAME)
+            ->orderBy('record_uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        return array_column($rows, 'action', 'record_uid');
     }
 }

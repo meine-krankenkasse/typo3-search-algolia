@@ -286,7 +286,7 @@ final class NewsIndexerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that dequeueAll() removes all queue items associated with
+     * Tests that dequeueAll() removes all records queued for indexing by
      * the indexing service, regardless of individual record UIDs.
      */
     #[Test]

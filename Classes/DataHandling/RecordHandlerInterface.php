@@ -179,4 +179,20 @@ interface RecordHandlerInterface
         string $tableName,
         array $recordUids,
     ): bool;
+
+    /**
+     * Removes the documents of records from the index of one indexing service. The queue
+     * is left as it is.
+     *
+     * @param IndexingService $indexingService The indexing service whose index holds the documents
+     * @param string          $tableName       The database table name of the records
+     * @param int[]           $recordUids      The unique identifiers of the records
+     *
+     * @return bool FALSE if a document was not removed
+     */
+    public function removeDocuments(
+        IndexingService $indexingService,
+        string $tableName,
+        array $recordUids,
+    ): bool;
 }

@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Indexer;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Builder\DocumentBuilder;
-use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
@@ -27,9 +27,7 @@ use RuntimeException;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 use function array_map;
-use function count;
 use function preg_quote;
-use function range;
 use function sort;
 
 /**
@@ -144,67 +142,41 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that enqueueForRemoval() leaves a record alone that still exists and is visible,
-     * because the worker would index it again instead of removing its document.
+     * Tests that enqueueForRemoval() marks the queue items as removals, also the one of a
+     * record that still exists, so that the worker does not index it.
      */
     #[Test]
-    public function enqueueForRemovalLeavesARecordAloneThatCanStillBeRead(): void
+    public function enqueueForRemovalMarksTheQueueItemsAsRemovals(): void
     {
         $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
 
-        self::assertSame(1, $indexer->enqueueForRemoval([1, 999]));
+        self::assertSame(2, $indexer->enqueueForRemoval([1, 999]));
 
-        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
-        self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 999));
+        foreach ([1, 999] as $recordUid) {
+            $row = $this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', $recordUid);
+
+            self::assertNotFalse($row);
+            self::assertSame(QueueItem::ACTION_REMOVE, $row['action']);
+        }
     }
 
     /**
-     * Tests that enqueueForRemoval() keeps a readable record out of the queue when the
-     * list is longer than one block of the query, so that the blocks do not forget each other.
+     * Tests that dequeueOne() and dequeueMultiple() keep an open removal, so that the search
+     * engine is still asked for it.
      */
     #[Test]
-    public function enqueueForRemovalLeavesAReadableRecordOutAcrossBlocks(): void
+    public function dequeueingARecordKeepsItsOpenRemoval(): void
     {
-        $unreadableUids = range(5000, 5000 + Constants::IN_LIST_BLOCK_SIZE);
-        $recordUids     = [1, ...$unreadableUids];
-
-        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($recordUids));
-
         $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+        $indexer->enqueueForRemoval([1]);
 
-        self::assertSame(count($unreadableUids), $indexer->enqueueForRemoval($recordUids));
-        self::assertFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
-    }
+        $indexer->dequeueOne(1);
 
-    /**
-     * Tests that enqueueForRemoval() queues a record that is hidden or deleted, which the
-     * worker cannot read, so that it removes the document.
-     */
-    #[Test]
-    public function enqueueForRemovalQueuesHiddenAndDeletedRecords(): void
-    {
-        $this->insertContentElement(70, 2, 1, 0);
-        $this->insertContentElement(71, 2, 0, 1);
+        self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
 
-        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
+        $indexer->dequeueMultiple([1]);
 
-        self::assertSame(2, $indexer->enqueueForRemoval([70, 71]));
-    }
-
-    /**
-     * Tests that enqueueForRemoval() queues a record whose end time has passed, which the
-     * worker cannot read any more.
-     */
-    #[Test]
-    public function enqueueForRemovalQueuesAnExpiredRecord(): void
-    {
-        $this->getConnectionPool()
-            ->getConnectionForTable('tt_content')
-            ->insert('tt_content', ['uid' => 73, 'pid' => 2, 'header' => 'Expired', 'endtime' => 1000]);
-
-        $indexer = $this->contentIndexer->withIndexingService($this->indexingService);
-
-        self::assertSame(1, $indexer->enqueueForRemoval([73]));
+        self::assertNotFalse($this->fetchFirstRowByFieldValue(self::QUEUE_TABLE, 'record_uid', 1));
     }
 
     /**
@@ -252,31 +224,25 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     /**
      * Adds a content element to a page.
      *
-     * @param int $uid     The UID of the content element
-     * @param int $pid     The UID of the page
-     * @param int $hidden  Whether the content element is hidden
-     * @param int $deleted Whether the content element is deleted
+     * @param int $uid The UID of the content element
+     * @param int $pid The UID of the page
      *
      * @return void
      */
     private function insertContentElement(
         int $uid,
         int $pid,
-        int $hidden = 0,
-        int $deleted = 0,
     ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
             ->insert(
                 'tt_content',
                 [
-                    'uid'     => $uid,
-                    'pid'     => $pid,
-                    'header'  => 'Content ' . $uid,
-                    'CType'   => 'text',
-                    'deleted' => $deleted,
-                    'hidden'  => $hidden,
-                    'colPos'  => 0,
+                    'uid'    => $uid,
+                    'pid'    => $pid,
+                    'header' => 'Content ' . $uid,
+                    'CType'  => 'text',
+                    'colPos' => 0,
                 ],
             );
     }
@@ -521,7 +487,7 @@ final class ContentIndexerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that dequeueAll() removes all queue items associated with
+     * Tests that dequeueAll() removes all records queued for indexing by
      * the indexing service, regardless of individual record UIDs.
      */
     #[Test]

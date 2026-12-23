@@ -19,12 +19,13 @@ use TYPO3\CMS\Extbase\DomainObject\AbstractEntity;
  *
  * This class represents an item in the indexing queue that is waiting to be
  * processed by the indexing system. Each queue item contains:
- * - A reference to the database record that needs to be indexed (table name and UID)
+ * - A reference to the database record that is indexed or whose document is removed (table name and UID)
  * - A reference to the indexing service that should process this item
  * - Metadata like when the record was last changed and its processing priority
  *
- * Queue items are created when content is added or modified in TYPO3 and are
- * processed by scheduled tasks that send the content to search engines for indexing.
+ * Queue items are created when content is added or modified in TYPO3, or when the search
+ * engine did not take the removal of a document. Scheduled tasks process them according
+ * to their action.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de
@@ -33,18 +34,28 @@ use TYPO3\CMS\Extbase\DomainObject\AbstractEntity;
 class QueueItem extends AbstractEntity
 {
     /**
-     * Database table name of the record to be indexed.
+     * The record is indexed, which is the default of the database column.
+     */
+    public const string ACTION_INDEX = 'index';
+
+    /**
+     * The document of the record is removed from the index of the indexing service.
+     */
+    public const string ACTION_REMOVE = 'remove';
+
+    /**
+     * Database table name of the record of this queue item.
      *
      * This property stores the name of the database table (e.g., "pages", "tt_content",
-     * "sys_file_metadata") that contains the record that needs to be indexed.
+     * "sys_file_metadata") that contains the record of this queue item.
      * Together with recordUid, it uniquely identifies the record in the TYPO3 database.
      */
     protected string $tableName = '';
 
     /**
-     * Unique identifier of the record to be indexed.
+     * Unique identifier of the record of this queue item.
      *
-     * This property stores the UID of the database record that needs to be indexed.
+     * This property stores the UID of the database record of this queue item.
      * Together with tableName, it uniquely identifies the record in the TYPO3 database.
      */
     protected int $recordUid = 0;
@@ -70,17 +81,16 @@ class QueueItem extends AbstractEntity
     /**
      * Processing priority of the queue item.
      *
-     * The indexer sets it. The queue is not ordered by it, the worker takes the items
-     * by the time of their last change.
+     * The indexer sets it. The queue is not ordered by it.
      */
     protected int $priority = 0;
 
     /**
-     * Returns the database table name of the record to be indexed.
+     * Returns the database table name of the record of this queue item.
      *
      * This getter method provides access to the name of the database table
      * (e.g., "pages", "tt_content", "sys_file_metadata") that contains the
-     * record that needs to be indexed. Together with recordUid, this value
+     * record of this queue item. Together with recordUid, this value
      * uniquely identifies the record in the TYPO3 database.
      *
      * @return string The database table name
@@ -91,10 +101,10 @@ class QueueItem extends AbstractEntity
     }
 
     /**
-     * Sets the database table name of the record to be indexed.
+     * Sets the database table name of the record of this queue item.
      *
      * This setter method allows specifying which database table contains the
-     * record that needs to be indexed. The table name determines which indexer
+     * record of this queue item. The table name determines which indexer
      * implementation will be used to process this queue item.
      *
      * @param string $tableName The database table name (e.g., "pages", "tt_content")
@@ -109,10 +119,10 @@ class QueueItem extends AbstractEntity
     }
 
     /**
-     * Returns the unique identifier of the record to be indexed.
+     * Returns the unique identifier of the record of this queue item.
      *
      * This getter method provides access to the UID of the database record
-     * that needs to be indexed. Together with tableName, this value uniquely
+     * of this queue item. Together with tableName, this value uniquely
      * identifies the record in the TYPO3 database that will be processed
      * when this queue item is executed.
      *
@@ -124,11 +134,11 @@ class QueueItem extends AbstractEntity
     }
 
     /**
-     * Sets the unique identifier of the record to be indexed.
+     * Sets the unique identifier of the record of this queue item.
      *
-     * This setter method allows specifying which database record should be
-     * indexed when this queue item is processed. The record UID, combined with
-     * the table name, uniquely identifies the content to be indexed.
+     * This setter method allows specifying the database record that this queue
+     * item is about. The record UID, combined with the table name, uniquely
+     * identifies the record in the TYPO3 database.
      *
      * @param int $recordUid The record UID
      *

@@ -35,6 +35,8 @@ use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Registry;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 
+use function count;
+
 /**
  * Command for processing the search indexing queue.
  *
@@ -86,8 +88,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param IndexerFactory                        $indexerFactory            Factory for creating indexer instances
      * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
      *                                                                         anonymous visitors, none if omitted
-     * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records
-     *                                                                         and of records that cannot be read
+     * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records,
+     *                                                                         of records that cannot be read and
+     *                                                                         of open removals
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -110,10 +113,11 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * - A descriptive text explaining the command's purpose
      * - Command-line options that control the command's behavior
      *
-     * The 'documentsToIndex' option allows users to specify how many documents
-     * should be processed in a single execution, with a default of 100. This
+     * The 'documentsToIndex' option allows users to specify how many queued
+     * records are indexed in a single execution, with a default of 100. This
      * helps control resource usage and execution time, especially important
-     * for scheduled tasks.
+     * for scheduled tasks. The open removals are repeated in every run and do
+     * not count towards it.
      *
      * @return void
      */
@@ -141,8 +145,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 1. Sets up the Symfony I/O helper for formatted console output
      * 2. Displays the command title for better user experience
      * 3. Retrieves the number of documents to index from command options
-     * 4. Calls the indexItems() method to process the specified number of queue items
-     * 5. Returns a success status code upon completion
+     * 4. Repeats the open removals of the queue
+     * 5. Calls the indexItems() method to process the specified number of queue items
+     * 6. Returns a success status code upon completion
      *
      * The method handles the high-level execution flow while delegating the actual
      * indexing work to the indexItems() method.
@@ -158,11 +163,61 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         $this->io = new SymfonyStyle($input, $output);
         $this->io->title($this->getName() ?? '');
 
+        $this->repeatOpenRemovals();
+
         $this->indexItems(
             (int) $input->getOption('documentsToIndex'),
         );
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Repeats the removals the search engine did not take earlier.
+     *
+     * The removals of an indexing service are sent together, before anything is indexed,
+     * so that a search engine that cannot be reached costs a few failed requests and not
+     * one for every record. A removal that failed stays in the queue. Only the removals are
+     * taken from the queue, because a record can be queued for indexing in the meantime.
+     *
+     * @return void
+     */
+    private function repeatOpenRemovals(): void
+    {
+        if (!($this->recordHandler instanceof RecordHandlerInterface)) {
+            return;
+        }
+
+        foreach ($this->queueItemRepository->findOpenRemovals() as $removals) {
+            $indexingService = $this->indexingServiceRepository
+                ->findByUid($removals['serviceUid']);
+
+            if (!($indexingService instanceof IndexingService)) {
+                $this->logger?->warning(
+                    'Documents may stay in the index, because their indexing service is not available',
+                    [
+                        'tableName'   => $removals['tableName'],
+                        'recordCount' => count($removals['recordUids']),
+                        'serviceUid'  => $removals['serviceUid'],
+                    ],
+                );
+            } elseif (
+                !$this->recordHandler->removeDocuments(
+                    $indexingService,
+                    $removals['tableName'],
+                    $removals['recordUids'],
+                )
+            ) {
+                continue;
+            }
+
+            $this->queueItemRepository->deleteByTableAndRecordUIDs(
+                $removals['tableName'],
+                $removals['recordUids'],
+                $removals['serviceUid'],
+                QueueItem::ACTION_REMOVE,
+            );
+        }
     }
 
     /**
@@ -189,8 +244,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * queue and is handled again by a later run that reaches it. A record that
      * cannot be read, because it is deleted, hidden, not started yet, expired or
      * missing, is not indexed either. Its document is removed from every available
-     * indexing service, which also completes a removal that the search engine did
-     * not take earlier, and its queue item goes once no such removal failed.
+     * indexing service, and its queue item goes once no such removal failed.
      *
      * @param int $documentsToIndex The maximum number of documents to process in this batch
      *
@@ -350,8 +404,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
     }
 
     /**
-     * Removes the document of a record that cannot be read from the index, which also
-     * completes a removal the search engine did not take earlier.
+     * Removes the document of a record that cannot be read from the index.
      *
      * @param QueueItem $item The queue item of the record
      *

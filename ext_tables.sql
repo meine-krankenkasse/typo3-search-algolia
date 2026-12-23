@@ -50,6 +50,7 @@ CREATE TABLE tx_typo3searchalgolia_domain_model_queueitem
     service_uid int(11)              DEFAULT '0' NOT NULL,
     changed     int(11) unsigned     DEFAULT '0' NOT NULL,
     priority    smallint(5) unsigned DEFAULT '0' NOT NULL,
+    action      varchar(10)          DEFAULT 'index' NOT NULL,
 
     PRIMARY KEY (uid),
     KEY parent (pid),
