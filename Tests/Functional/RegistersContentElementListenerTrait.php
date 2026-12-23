@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional;
 
-use Closure;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 
 use function in_array;
@@ -35,22 +34,13 @@ trait RegistersContentElementListenerTrait
      */
     private function excludeContentElements(array $excludedUids): void
     {
-        $this->registerContentElementListener(
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
             static function (BeforeContentElementIndexedEvent $event) use ($excludedUids): void {
                 if (in_array((int) $event->getElement()['uid'], $excludedUids, true)) {
                     $event->exclude();
                 }
             },
         );
-    }
-
-    /**
-     * Registers a listener of the event.
-     *
-     * @param Closure(BeforeContentElementIndexedEvent): void $listener The listener
-     */
-    private function registerContentElementListener(Closure $listener): void
-    {
-        $this->registerEventListener(BeforeContentElementIndexedEvent::class, $listener);
     }
 }

@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
-use RuntimeException;
+use TypeError;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\EventDispatcher\ListenerProvider;
 
@@ -191,9 +191,12 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     {
         $headers = [];
 
-        $this->registerContentElementListener(
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
             static function (BeforeContentElementIndexedEvent $event) use (&$headers): void {
                 $element = $event->getElement();
+
+                self::assertArrayHasKey('CType', $element);
 
                 $headers[(int) $element['uid']][] = $element['header'];
 
@@ -243,23 +246,25 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that a listener that fails leaves the decision open, as a failing query does, and
-     * that its own error is kept for the log.
+     * Tests that a listener that fails leaves the decision open, that its own error is kept
+     * for the log, and that the restricted elements are reported all the same.
      */
     #[Test]
     public function aFailingListenerThrowsTheExceptionOfThePolicy(): void
     {
-        $this->registerContentElementListener(
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
             static function (): never {
-                throw new RuntimeException('The rule cannot be read');
+                throw new TypeError('The rule cannot be read');
             },
         );
 
         try {
-            $this->subject->findClosedRecordUids('tt_content', [1], []);
+            $this->subject->findClosedRecordUids('tt_content', [1, 2], []);
             self::fail('The failing listener was not reported');
         } catch (AccessRestrictionException $exception) {
-            self::assertInstanceOf(RuntimeException::class, $exception->getPrevious());
+            self::assertInstanceOf(TypeError::class, $exception->getPrevious());
+            self::assertSame([2], $exception->getClosedRecordUids());
         }
     }
 

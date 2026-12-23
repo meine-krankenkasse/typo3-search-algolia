@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Access;
 
 use RuntimeException;
+use Throwable;
 
 /**
  * Thrown when it cannot be decided which records must stay out of the index, because the
@@ -23,4 +24,31 @@ use RuntimeException;
  */
 final class AccessRestrictionException extends RuntimeException
 {
+    /**
+     * Constructor.
+     *
+     * @param string         $message          The message
+     * @param int            $code             The code
+     * @param Throwable|null $previous         The error behind the failure
+     * @param int[]          $closedRecordUids The records that are closed whatever the open part of the decision is
+     */
+    public function __construct(
+        string $message = '',
+        int $code = 0,
+        ?Throwable $previous = null,
+        private readonly array $closedRecordUids = [],
+    ) {
+        parent::__construct($message, $code, $previous);
+    }
+
+    /**
+     * Returns the records that were already found to be closed when the decision failed, so
+     * that a caller can remove their documents all the same.
+     *
+     * @return int[] The closed records, empty if none were decided
+     */
+    public function getClosedRecordUids(): array
+    {
+        return $this->closedRecordUids;
+    }
 }

@@ -194,7 +194,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * elements that a listener excludes.
      *
      * A record is closed by its own frontend groups or by those of its default language
-     * record. A content element is closed on a closed page as well, and inside a closed
+     * record. A content element is closed on a closed page as well, and inside a restricted
      * parent, which is a container or a record that holds it by an inline relation. A page
      * that holds it is closed by the pages above it as well. Files are never closed. A
      * listener is asked about each content element that is not closed already, also while
@@ -231,7 +231,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
 
         return [
             ...$closed,
-            ...$this->findExcludedContentUids(array_diff($recordUids, $closed)),
+            ...$this->findExcludedContentUids($recordUids, $closed),
         ];
     }
 
@@ -239,17 +239,20 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * Returns those of the given content elements that a listener excludes.
      *
      * @param int[] $contentUids The content elements to decide
+     * @param int[] $closed      Those of them that are closed already, for which no listener is asked
      *
      * @return int[] The excluded content elements
      *
      * @throws AccessRestrictionException If the content elements cannot be read or a listener fails
      */
-    private function findExcludedContentUids(array $contentUids): array
-    {
+    private function findExcludedContentUids(
+        array $contentUids,
+        array $closed,
+    ): array {
         $excluded = [];
 
         try {
-            foreach (array_chunk($contentUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+            foreach (array_chunk(array_diff($contentUids, $closed), Constants::IN_LIST_BLOCK_SIZE) as $block) {
                 foreach ($this->findRows('tt_content', ['*'], $block) as $row) {
                     $event = new BeforeContentElementIndexedEvent($row);
                     $this->eventDispatcher->dispatch($event);
@@ -264,6 +267,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 'It could not be determined which content elements a listener excludes.',
                 1795000004,
                 $exception,
+                $closed,
             );
         }
 
