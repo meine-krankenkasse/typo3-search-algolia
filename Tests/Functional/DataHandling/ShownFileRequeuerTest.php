@@ -302,6 +302,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     #[TestWith(['queued.pdf', false], 'shown only')]
     #[TestWith(['docs/queued.pdf', true], 'in a selected collection')]
+    #[TestWith(['docs/sub/queued.pdf', false], 'below a collection that is not recursive')]
     public function aQueuedFileThatIsNoLongerShownLeavesTheQueue(
         string $fileName,
         bool $isKept,

@@ -20,7 +20,7 @@ The queue worker compares the shown files with those of its previous run. It que
 Keep the following in mind:
 
 *   Links are taken from the reference index of TYPO3. It is kept up to date when an editor saves a record. After an import that writes to the database directly, run ``vendor/bin/typo3 referenceindex:update``.
-*   In a text, only a link set with the link browser is found, not the address of a file typed by hand.
+*   In a text, a link is found when TYPO3 stores it as a link to the file, as the link browser does. An address that is stored as a plain URL, for example one with the domain, is not found.
 *   Files that only a page, a news record or the output of a plugin shows do not count, and neither do the files of a file collection that a content element shows.
 *   An element inside a hidden container of another extension counts as visible. Hide the element itself to keep its files out of the index.
 *   The files of a static file collection are not queued when the whole indexing service is queued. If the collection is selected, such a file is queued when its metadata is saved or when it is queued from its context menu.

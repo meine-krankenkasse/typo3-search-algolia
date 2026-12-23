@@ -567,6 +567,23 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that findAllLimited() leaves out the open removals of the other tables too when a
+     * table is excluded.
+     */
+    #[Test]
+    public function findAllLimitedWithAnExcludedTableLeavesOutTheOpenRemovals(): void
+    {
+        $this->subject->insert($this->queueRow(1));
+        $this->subject->insert($this->queueRow(2, QueueItem::ACTION_REMOVE));
+        $this->subject->insert([...$this->queueRow(3), 'table_name' => 'sys_file_metadata']);
+
+        $queued = $this->subject->findAllLimited(10, 'sys_file_metadata')->toArray();
+
+        self::assertCount(1, $queued);
+        self::assertSame(1, $queued[0]->getRecordUid());
+    }
+
+    /**
      * Tests that deleteByTableAndRecordUIDs() removes only the items of the given action.
      */
     #[Test]
