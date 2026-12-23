@@ -106,21 +106,7 @@ Records are indexed through the indexing queue:
     warning is logged. The former site of a moved record is the exception,
     see below.
 
-    A file is only treated as no longer accepted when the allowed file
-    extensions are configured. Otherwise its document is kept and a warning
-    is logged. A file whose extension is no longer in the allowed list is
-    rejected like any other file, so renaming or replacing a file with one
-    of another extension removes its document. A file indexing service
-    without a file collection, or with hidden ones only, rejects every file that it does not index as a :ref:`file shown in content <indexers-file-shown>`.
-    If it is the only service that writes to its index and the extensions
-    are configured, saving the metadata of such a rejected file with an allowed extension
-    removes its document when the save changes a field that counts. A failure while removing the document of a rejected record is
-    logged as an error and does not abort the save. An enabled record that
-    the backend creates and a file that is uploaded or copied under a new
-    name normally have no document yet, so nothing is removed for them. A file that
-    is replaced, through an upload with the conflict mode replace or with
-    the replace function of the file list, keeps its metadata record and
-    goes through the check.
+    A file is only treated as no longer accepted when the allowed file extensions are configured. Otherwise its document is kept and a warning is logged. A file whose extension is no longer in the allowed list is rejected like any other file, so renaming or replacing a file with one of another extension removes its document. A file indexing service without a file collection, or with hidden ones only, rejects every file that it does not index as a :ref:`file shown in content <indexers-file-shown>`. If it is the only service that writes to its index and the extensions are configured, saving the metadata of such a rejected file with an allowed extension removes its document when the save changes a field that counts. A failure while removing the document of a rejected record is logged as an error and does not abort the save. An enabled record that the backend creates and a file that is uploaded or copied under a new name normally have no document yet, so nothing is removed for them. A file that is replaced, through an upload with the conflict mode replace or with the replace function of the file list, keeps its metadata record and goes through the check.
 
     Deleting a page also removes its subpages, the content elements on all
     of them, the translations of the pages and the records of other indexed

@@ -543,6 +543,50 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a service that is left alone does not keep the services behind it from
+     * queueing their shown files.
+     */
+    #[Test]
+    public function aServiceBehindOneThatIsLeftAloneQueuesItsShownFiles(): void
+    {
+        $file = $this->createFile('shown.pdf');
+        $this->embedFile($file, 1);
+        $this->createServiceWithoutTheOption();
+        $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 4, ['include_shown_files' => 0]);
+        $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 14, ['include_shown_files' => 1]);
+
+        $this->requeue();
+
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
+     * Tests that the translated metadata of a shown file queues the metadata of the default
+     * language.
+     */
+    #[Test]
+    public function theTranslatedMetadataOfAShownFileQueuesTheFile(): void
+    {
+        $file        = $this->createFile('shown.pdf');
+        $metadataUid = $this->getMetadataUid($file);
+        $this->embedFile($file, 1);
+        $this->getConnectionPool()
+            ->getConnectionForTable('sys_file_metadata')
+            ->insert(
+                'sys_file_metadata',
+                ['uid' => 500, 'file' => $file->getUid(), 'sys_language_uid' => 1, 'l10n_parent' => $metadataUid],
+            );
+
+        $acceptedUids = $this->get(IndexerFactory::class)
+            ->makeInstanceByType('sys_file_metadata')
+            ?->withIndexingService($this->getFileIndexingService())
+            ->enqueueEligible([500]);
+
+        self::assertSame([500], $acceptedUids);
+        self::assertSame([$metadataUid], $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
      * Tests that the document of a restricted file leaves an index that a service without the
      * option and without a selected file collection shares.
      */
