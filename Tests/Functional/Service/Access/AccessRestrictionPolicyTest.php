@@ -308,10 +308,10 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
                 ['uid', 'pid'],
             );
 
-        $this->excludeContentElements([$lastUid]);
+        $this->excludeContentElements([5000, $lastUid]);
 
         self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($uids));
-        self::assertSame([$lastUid], $this->subject->findClosedRecordUids('tt_content', $uids, []));
+        self::assertSame([5000, $lastUid], $this->subject->findClosedRecordUids('tt_content', $uids, []));
     }
 
     /**
