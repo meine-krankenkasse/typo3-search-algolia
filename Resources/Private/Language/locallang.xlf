@@ -103,7 +103,7 @@
                 <source>Include files shown in content</source>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files.description">
-                <source>Enable this option to index the files that public content elements embed or link. The pages selected below limit the content elements. Without a selection all pages count. The files of the selected file collections are indexed in addition.</source>
+                <source>Enable this option to index the files that public content elements embed or link. The pages selected below limit the content elements. Without a selection all pages count. The files of the selected file collections are indexed in addition. The text of the files becomes searchable, also for files of a non-public storage.</source>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.content_element_types">
                 <source>Content element types</source>

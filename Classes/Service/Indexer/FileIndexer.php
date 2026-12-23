@@ -383,6 +383,8 @@ class FileIndexer extends AbstractIndexer
      * @param int[] $recordUids Unused parameter, kept for compatibility with the parent method
      *
      * @return array<array-key, array<string, int|string>> Array of prepared file records
+     *
+     * @throws AccessRestrictionException If it cannot be decided which content is public
      */
     #[Override]
     protected function initQueueItemRecords(array $recordUids = []): array
@@ -460,6 +462,8 @@ class FileIndexer extends AbstractIndexer
      * @param int[] $collectionIds The file collections
      *
      * @return Generator<int, File> The files
+     *
+     * @throws AccessRestrictionException If it cannot be decided which content is public
      */
     private function collectFiles(array $collectionIds): Generator
     {

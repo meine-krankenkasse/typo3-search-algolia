@@ -67,6 +67,7 @@ interface RecordHandlerInterface
      * @param int[]    $recordUids              The unique identifiers of the records to update in the queue
      * @param bool     $removeRejectedDocuments Whether to remove the documents of records that no indexer accepts
      * @param int|null $previousRootPageId      The root page UID of the former site of moved records
+     * @param int[]    $unaffectedServiceUids   The indexing services that keep their queue entries and accept no record
      *
      * @return void
      *
@@ -78,6 +79,7 @@ interface RecordHandlerInterface
         array $recordUids,
         bool $removeRejectedDocuments = true,
         ?int $previousRootPageId = null,
+        array $unaffectedServiceUids = [],
     ): void;
 
     /**

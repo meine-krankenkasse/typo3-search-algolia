@@ -181,6 +181,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      * @param int[]    $recordUids              The unique identifiers of the records to update in the queue
      * @param bool     $removeRejectedDocuments Whether to remove the documents of records that no indexer accepts
      * @param int|null $previousRootPageId      The root page UID of the former site of moved records
+     * @param int[]    $unaffectedServiceUids   The indexing services that keep their queue entries and accept no record
      *
      * @return void
      *
@@ -193,6 +194,7 @@ readonly class RecordHandler implements RecordHandlerInterface
         array $recordUids,
         bool $removeRejectedDocuments = true,
         ?int $previousRootPageId = null,
+        array $unaffectedServiceUids = [],
     ): void {
         $recordUids = array_values(array_unique($recordUids));
 
@@ -234,6 +236,11 @@ readonly class RecordHandler implements RecordHandlerInterface
 
         foreach ($consultedIndexers as $indexingService => $indexerInstance) {
             $consultedServiceUids[] = (int) $indexingService->getUid();
+
+            // It counts as consulted, so it does not keep a rejected document in a shared index
+            if (in_array((int) $indexingService->getUid(), $unaffectedServiceUids, true)) {
+                continue;
+            }
 
             // The indexer rejects a record it no longer accepts, for example a page
             // that moved out of the selected page tree

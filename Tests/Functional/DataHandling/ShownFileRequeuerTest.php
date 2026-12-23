@@ -491,6 +491,70 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a file indexing service that uses neither the option nor a selected file
+     * collection keeps its queue entries and its documents when another service shows a file.
+     */
+    #[Test]
+    public function aServiceWithoutTheOptionAndWithoutCollectionsIsLeftAlone(): void
+    {
+        $file = $this->createFile('docs/shown.pdf');
+        $this->embedFile($file, 1);
+        $this->createFolderCollection(false);
+        $this->createServiceWithoutTheOption();
+        $this->get(QueueItemRepository::class)->insert([
+            'table_name'  => 'sys_file_metadata',
+            'record_uid'  => $this->getMetadataUid($file),
+            'service_uid' => 14,
+        ]);
+
+        $this->requeue();
+
+        self::assertCount(
+            2,
+            $this->fetchQueuedRecordUids('sys_file_metadata'),
+            'The file is queued for the service that shows it and stays queued for the other one',
+        );
+        self::assertSame([], $this->removals);
+    }
+
+    /**
+     * Tests that the document of a restricted file leaves an index that a service without the
+     * option and without a selected file collection shares.
+     */
+    #[Test]
+    public function aServiceThatIsLeftAloneDoesNotKeepADocumentInASharedIndex(): void
+    {
+        $file = $this->createFile('shown.pdf');
+        $this->embedFile($file, 1);
+        $this->createServiceWithoutTheOption(false);
+        $this->requeue();
+        $this->changeRecord('tt_content', 1, ['fe_group' => '1']);
+
+        $this->requeue();
+
+        self::assertSame(['sys_file_metadata' => [[$this->getMetadataUid($file)]]], $this->removals);
+    }
+
+    /**
+     * Tests that a file that content no longer shows keeps its document when the selected file
+     * collection of a service without the option holds it in the same index.
+     */
+    #[Test]
+    public function aServiceWithoutTheOptionKeepsTheFilesOfItsCollection(): void
+    {
+        $file = $this->createFile('docs/shown.pdf');
+        $this->embedFile($file, 1);
+        $this->createFolderCollection(false);
+        $this->createServiceWithoutTheOption(false, '1');
+        $this->requeue();
+        $this->changeRecord('tt_content', 1, ['hidden' => 1]);
+
+        $this->requeue();
+
+        self::assertSame([], $this->removals);
+    }
+
+    /**
      * Limits the file indexing service to one page, and adds a second one for another page.
      */
     private function createIndexingServicesOfTwoPages(): void
@@ -501,19 +565,71 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
             ['pages_recursive' => '', 'pages_single' => '2'],
         );
 
-        $connection = $this->getConnectionPool()
-            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice');
+        $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
+            ->insert(
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+                [
+                    ...$this->fetchRow('tx_typo3searchalgolia_domain_model_indexingservice', 4),
+                    'uid'          => 14,
+                    'pages_single' => '3',
+                ],
+            );
+    }
 
-        $row = $connection
-            ->select(['*'], 'tx_typo3searchalgolia_domain_model_indexingservice', ['uid' => 4])
+    /**
+     * Creates a second file indexing service that does not use the option.
+     *
+     * @param bool   $hasOwnIndex     Whether the service writes to an index of its own
+     * @param string $fileCollections The selected file collections
+     */
+    private function createServiceWithoutTheOption(
+        bool $hasOwnIndex = true,
+        string $fileCollections = '',
+    ): void {
+        $service      = $this->fetchRow('tx_typo3searchalgolia_domain_model_indexingservice', 4);
+        $searchEngine = $this->fetchRow(
+            'tx_typo3searchalgolia_domain_model_searchengine',
+            (int) $service['search_engine'],
+        );
+
+        if ($hasOwnIndex) {
+            $this->getConnectionPool()
+                ->getConnectionForTable('tx_typo3searchalgolia_domain_model_searchengine')
+                ->insert(
+                    'tx_typo3searchalgolia_domain_model_searchengine',
+                    [...$searchEngine, 'uid' => 99, 'index_name' => 'other'],
+                );
+
+            $service['search_engine'] = 99;
+        }
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
+            ->insert(
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+                [...$service, 'uid' => 14, 'include_shown_files' => 0, 'file_collections' => $fileCollections],
+            );
+    }
+
+    /**
+     * Returns a row.
+     *
+     * @param string $tableName The table
+     * @param int    $uid       The UID of the row
+     *
+     * @return array<string, mixed>
+     */
+    private function fetchRow(string $tableName, int $uid): array
+    {
+        $row = $this->getConnectionPool()
+            ->getConnectionForTable($tableName)
+            ->select(['*'], $tableName, ['uid' => $uid])
             ->fetchAssociative();
 
         self::assertIsArray($row);
 
-        $connection->insert(
-            'tx_typo3searchalgolia_domain_model_indexingservice',
-            [...$row, 'uid' => 14, 'pages_single' => '3'],
-        );
+        return $row;
     }
 
     /**

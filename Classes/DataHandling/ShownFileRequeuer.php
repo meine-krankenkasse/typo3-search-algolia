@@ -75,8 +75,12 @@ final readonly class ShownFileRequeuer
      * longer includes shown files counts as one whose content shows none, so the documents of
      * the files of the previous call that it does not accept otherwise are removed.
      *
+     * A service that neither includes shown files nor has a selected file collection is left
+     * alone. Queued as a whole it takes the files of every collection, but it accepts none of
+     * them on its own, so its documents would be removed.
+     *
      * Nothing changes for any file when the shown files cannot be determined for one of the
-     * services, because a changed file is offered to all of them. The files that wait in the
+     * services, because a changed file is offered to all others. The files that wait in the
      * queue must not be indexed then, because their content can be restricted by now.
      *
      * @return bool TRUE if the shown files of every indexing service are known
@@ -89,8 +93,9 @@ final readonly class ShownFileRequeuer
             return true;
         }
 
-        $changed    = [];
-        $shownFiles = [];
+        $changed               = [];
+        $shownFiles            = [];
+        $unaffectedServiceUids = [];
 
         /** @var IndexingService $indexingService */
         foreach ($this->indexingServiceRepository->findAllByTableName(FileIndexer::TABLE) as $indexingService) {
@@ -117,6 +122,14 @@ final readonly class ShownFileRequeuer
 
             $shownFiles[$registryKey] = $shown;
 
+            if (
+                !$indexingService->isIncludeShownFiles()
+                && ($previouslyShown === [])
+                && ($indexingService->getFileCollections() === '')
+            ) {
+                $unaffectedServiceUids[] = (int) $indexingService->getUid();
+            }
+
             array_push(
                 $changed,
                 ...array_diff($shown, $previouslyShown),
@@ -130,7 +143,12 @@ final readonly class ShownFileRequeuer
         }
 
         // Files belong to no page, so no root page is named
-        $this->recordHandler->updateRecordsInQueue(0, FileIndexer::TABLE, $changed);
+        $this->recordHandler->updateRecordsInQueue(
+            0,
+            FileIndexer::TABLE,
+            $changed,
+            unaffectedServiceUids: $unaffectedServiceUids,
+        );
 
         foreach ($shownFiles as $registryKey => $shown) {
             $this->registry->set(Constants::EXTENSION_NAME, $registryKey, $shown);

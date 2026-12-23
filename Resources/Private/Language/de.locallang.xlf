@@ -88,7 +88,7 @@
                 <target>In Inhalten gezeigte Dateien einbeziehen</target>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files.description">
-                <target>Aktivieren Sie diese Option, um die Dateien zu indexieren, die öffentliche Inhaltselemente einbinden oder verlinken. Die unten ausgewählten Seiten grenzen die Inhaltselemente ein, ohne Auswahl zählen alle Seiten. Die Dateien der ausgewählten Dateisammlungen werden zusätzlich indexiert.</target>
+                <target>Aktivieren Sie diese Option, um die Dateien zu indexieren, die öffentliche Inhaltselemente einbinden oder verlinken. Die unten ausgewählten Seiten grenzen die Inhaltselemente ein, ohne Auswahl zählen alle Seiten. Die Dateien der ausgewählten Dateisammlungen werden zusätzlich indexiert. Der Text der Dateien wird durchsuchbar, auch bei Dateien aus einem nicht öffentlichen Speicher.</target>
             </trans-unit>
             <trans-unit id="tx_typo3searchalgolia_domain_model_indexingservice.content_element_types">
                 <target>Inhaltselementtypen</target>

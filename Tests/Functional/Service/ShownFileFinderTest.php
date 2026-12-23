@@ -77,6 +77,27 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a file that only a closed content element links is not found.
+     *
+     * @param string     $field The field that closes the content element
+     * @param int|string $value Its new value
+     */
+    #[Test]
+    #[TestWith(['hidden', 1], 'hidden element')]
+    #[TestWith(['fe_group', '1'], 'restricted element')]
+    public function aFileLinkedInAClosedElementIsNotFound(string $field, int|string $value): void
+    {
+        $file = $this->createFile('linked.pdf');
+        $this->linkFile($file, 3);
+
+        self::assertSame([$this->getMetadataUid($file)], $this->findMetadataUids());
+
+        $this->changeRecord('tt_content', 3, [$field => $value]);
+
+        self::assertSame([], $this->findMetadataUids());
+    }
+
+    /**
      * Tests that a link to another record with the UID of a file does not count, and neither
      * does a file that a record of another table links.
      */

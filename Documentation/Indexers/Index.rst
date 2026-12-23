@@ -113,7 +113,7 @@ Records are indexed through the indexing queue:
     of another extension removes its document. A file indexing service
     without a file collection, or with hidden ones only, rejects every file that it does not index as a :ref:`file shown in content <indexers-file-shown>`.
     If it is the only service that writes to its index and the extensions
-    are configured, saving the metadata of a file with an allowed extension
+    are configured, saving the metadata of such a rejected file with an allowed extension
     removes its document when the save changes a field that counts. A failure while removing the document of a rejected record is
     logged as an error and does not abort the save. An enabled record that
     the backend creates and a file that is uploaded or copied under a new
