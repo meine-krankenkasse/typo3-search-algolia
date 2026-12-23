@@ -533,6 +533,31 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
     }
 
     /**
+     * Tests that the save of a content element on a page that a hidden page above it hides
+     * does not decide the other elements of the page.
+     */
+    #[Test]
+    public function theOtherElementsOfAPageBelowAHiddenPageAreNotDecided(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->pageRepositoryStub->method('hasHidingAncestor')
+            ->willReturn(true);
+        $this->policyStub->method('hasContentElementListener')
+            ->willReturn(true);
+
+        $recordRepository = $this->createMock(RecordRepositoryInterface::class);
+        $recordRepository->method('findPid')
+            ->willReturn(5);
+        $recordRepository->expects(self::never())
+            ->method('findUidsByPids');
+
+        $this->createListener(recordRepository: $recordRepository)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'New']),
+        );
+    }
+
+    /**
      * Creates the listener, with the stubs of the test for every collaborator that is not given.
      *
      * @param PageAccessCascadeInterface|null       $cascade          The cascade

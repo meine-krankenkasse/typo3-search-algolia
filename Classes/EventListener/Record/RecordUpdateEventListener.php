@@ -23,10 +23,12 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Psr\Log\LoggerInterface;
 
+use function array_diff;
 use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
+use function array_values;
 use function is_string;
 
 /**
@@ -116,7 +118,9 @@ class RecordUpdateEventListener
      * 4. Updates an enabled record in the indexing queue to ensure it will be re-indexed with its
      *    new content, and removes a record that is not enabled from the queue and the index
      * 5. For content elements, also processes the page that contains the element
-     *    to ensure that page's index entry is updated to reflect the changes to the content
+     *    to ensure that page's index entry is updated to reflect the changes to the content,
+     *    and decides the other elements of the page again while a listener decides about
+     *    content elements
      * 6. For pages, also processes the content elements on the page and, when the state that
      *    the page passes on to its subpages changed, the subpages, to ensure that the page tree
      *    is properly indexed
@@ -199,6 +203,8 @@ class RecordUpdateEventListener
             if ($pageId !== false) {
                 $this->recordHandler
                     ->processPageOfContentElement($rootPageId, $pageId);
+
+                $this->decideOtherContentOfPage($rootPageId, $pageId, $isBelowHidingPage);
             }
         }
 
@@ -418,6 +424,43 @@ class RecordUpdateEventListener
         }
 
         $this->removeOrQueue($rootPageId, ContentIndexer::TABLE, $containedUids, $isBelowHidingPage);
+    }
+
+    /**
+     * Decides the other content elements of the page of a saved content element while a
+     * listener decides about content elements, because its answer can depend on the saved one.
+     *
+     * @param int  $rootPageId        The root page of the saved content element
+     * @param int  $pageId            The page of the saved content element
+     * @param bool $isBelowHidingPage Whether a hidden page above the page hides it, in which case no
+     *                                element of the page is in the index
+     *
+     * @return void
+     */
+    private function decideOtherContentOfPage(
+        int $rootPageId,
+        int $pageId,
+        bool $isBelowHidingPage,
+    ): void {
+        if (
+            $isBelowHidingPage
+            || ($this->accessRestrictionPolicy?->hasContentElementListener() !== true)
+        ) {
+            return;
+        }
+
+        $this->recordHandler
+            ->updateRecordsInQueue(
+                $rootPageId,
+                ContentIndexer::TABLE,
+                array_values(
+                    array_diff(
+                        $this->recordRepository->findUidsByPids(ContentIndexer::TABLE, [$pageId]),
+                        [$this->event->getRecordUid()],
+                    ),
+                ),
+                false,
+            );
     }
 
     /**

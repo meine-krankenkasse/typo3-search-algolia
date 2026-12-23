@@ -11,14 +11,18 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Access;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use RuntimeException;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 use function array_keys;
@@ -33,8 +37,11 @@ use function sort;
  */
 #[CoversClass(AccessRestrictionPolicy::class)]
 #[CoversClass(AccessRestrictionException::class)]
+#[UsesClass(BeforeContentElementIndexedEvent::class)]
 final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
 {
+    use RegistersContentElementListenerTrait;
+
     /**
      * The policy as the container builds it.
      */
@@ -168,6 +175,83 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         sort($closed);
 
         self::assertSame([2, 3], $closed);
+    }
+
+    /**
+     * Tests that a content element is closed when a listener excludes it, next to those that
+     * are restricted, and that the listener gets the full row of each other element once.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentElementsAListenerExcludes(): void
+    {
+        $headers = [];
+
+        $this->registerContentElementListener(
+            static function (BeforeContentElementIndexedEvent $event) use (&$headers): void {
+                $element = $event->getElement();
+
+                $headers[(int) $element['uid']][] = $element['header'];
+
+                if ((int) $element['uid'] === 7) {
+                    $event->exclude();
+                }
+            },
+        );
+
+        $closed = $this->subject->findClosedRecordUids('tt_content', [1, 2, 7], []);
+        sort($closed);
+
+        self::assertSame([2, 7], $closed);
+        self::assertSame([1 => ['Open'], 7 => ['Translation of a missing element']], $headers);
+    }
+
+    /**
+     * Tests that a listener decides about content elements while restricted records are
+     * indexed, and that such records stay open then.
+     */
+    #[Test]
+    public function aListenerDecidesWhileTheOptionIsDisabled(): void
+    {
+        $this->addContainerParentField();
+        $this->insertContent(20, '', 2);
+        $this->setOption('0');
+        $this->excludeContentElements([1]);
+
+        self::assertTrue($this->subject->isEnabled());
+        self::assertSame([], $this->subject->findClosedPageUids());
+        self::assertSame([], $this->subject->findContainedContentUids('tt_content', [2]));
+        self::assertSame([1], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('pages', [1, 2], [2 => true]));
+    }
+
+    /**
+     * Tests that the policy tells whether a listener decides about content elements.
+     */
+    #[Test]
+    public function hasContentElementListenerTellsWhetherAListenerIsRegistered(): void
+    {
+        self::assertFalse($this->subject->hasContentElementListener());
+
+        $this->excludeContentElements([]);
+
+        self::assertTrue($this->subject->hasContentElementListener());
+    }
+
+    /**
+     * Tests that a listener that fails leaves the decision open, as a failing query does.
+     */
+    #[Test]
+    public function aFailingListenerThrowsTheExceptionOfThePolicy(): void
+    {
+        $this->registerContentElementListener(
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->expectException(AccessRestrictionException::class);
+
+        $this->subject->findClosedRecordUids('tt_content', [1], []);
     }
 
     /**

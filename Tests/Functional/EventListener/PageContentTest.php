@@ -14,11 +14,13 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\EventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\ContentExtractor;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\AfterDocumentAssembledEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeInlineChildrenFollowedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\EventListener\UpdateAssembledPageDocumentEventListener;
 use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\InlineChildFields;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Content\PageContentElementResolver;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\AbstractIndexer;
@@ -26,13 +28,13 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\PageIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AddsContentElementTypesTrait;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
@@ -47,6 +49,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 #[UsesClass(AbstractIndexer::class)]
 #[UsesClass(AccessRestrictionPolicy::class)]
 #[UsesClass(AfterDocumentAssembledEvent::class)]
+#[UsesClass(BeforeContentElementIndexedEvent::class)]
 #[UsesClass(BeforeInlineChildrenFollowedEvent::class)]
 #[UsesClass(ContentExtractor::class)]
 #[UsesClass(ContentRepository::class)]
@@ -56,6 +59,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 final class PageContentTest extends AbstractFunctionalTestCase
 {
     use AddsContentElementTypesTrait;
+    use RegistersContentElementListenerTrait;
 
     /**
      * Adds the content element types with inline children.
@@ -300,6 +304,38 @@ final class PageContentTest extends AbstractFunctionalTestCase
     {
         $this->insertElements($rows);
 
+        $this->assertContentOfThePageRecord($expected, $selectedTypes);
+    }
+
+    /**
+     * Tests that the text of a content element that a listener excludes is left out, while
+     * the element it holds is decided on its own.
+     */
+    #[Test]
+    public function invokeLeavesOutTheElementsAListenerExcludes(): void
+    {
+        $this->insertElements(
+            [
+                10 => ['CType' => 'test_accordion'],
+                11 => ['colPos' => self::EXCLUDED, 'tx_test_parent' => 10],
+                12 => [],
+            ],
+        );
+        $this->excludeContentElements([10]);
+
+        $this->assertContentOfThePageRecord('Element 11 Element 12', '');
+    }
+
+    /**
+     * Assembles the document of the page and compares its content.
+     *
+     * @param string|null $expected      The content of the page record
+     * @param string      $selectedTypes The selected content element types, all if empty
+     */
+    private function assertContentOfThePageRecord(
+        ?string $expected,
+        string $selectedTypes,
+    ): void {
         $typoScriptService = self::createStub(TypoScriptServiceInterface::class);
         $typoScriptService->method('getFieldMappingByType')
             ->willReturn(['header' => 'title', 'tx_test_no_column' => 'other', 'bodytext' => 'content']);
@@ -324,10 +360,7 @@ final class PageContentTest extends AbstractFunctionalTestCase
                 $this->get(EventDispatcherInterface::class),
             ),
             $typoScriptService,
-            new AccessRestrictionPolicy(
-                $this->getConnectionPool(),
-                $this->get(ExtensionConfiguration::class),
-            ),
+            $this->get(AccessRestrictionPolicyInterface::class),
         );
 
         $listener(new AfterDocumentAssembledEvent($document, $indexer, $indexingService, $record));

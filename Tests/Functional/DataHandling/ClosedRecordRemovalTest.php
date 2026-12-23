@@ -21,6 +21,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionExcepti
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,6 +37,8 @@ use RuntimeException;
 #[CoversClass(RecordHandler::class)]
 final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 {
+    use RegistersContentElementListenerTrait;
+
     /**
      * The table of the indexing queue.
      */
@@ -72,6 +75,21 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
         self::assertSame([['tt_content', [2]]], $this->removals);
         self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that an update removes a content element that a listener excludes from the index
+     * and queues the others.
+     */
+    #[Test]
+    public function updateRecordsInQueueRemovesTheContentElementsAListenerExcludes(): void
+    {
+        $this->excludeContentElements([1]);
+
+        $this->subject()->updateRecordsInQueue(1, 'tt_content', [1, 7]);
+
+        self::assertSame([['tt_content', [1]]], $this->removals);
+        self::assertSame([7], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**

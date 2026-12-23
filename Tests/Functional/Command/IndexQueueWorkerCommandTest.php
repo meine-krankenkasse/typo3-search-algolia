@@ -21,10 +21,12 @@ use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -44,6 +46,8 @@ use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 #[CoversClass(IndexQueueWorkerCommand::class)]
 final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 {
+    use RegistersContentElementListenerTrait;
+
     /**
      * Imports a visible content element and its indexing service.
      */
@@ -207,6 +211,37 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a queued content element that a listener excludes is not indexed, and that
+     * its document is removed.
+     */
+    #[Test]
+    public function aQueuedContentElementThatAListenerExcludesIsRemoved(): void
+    {
+        $this->excludeContentElements([1]);
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())
+            ->method('indexRecord');
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker($this->createRecordHandler($engine), $indexerFactory);
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
      * Queues the open removal of a record.
      *
      * @param string $tableName  The table of the record
@@ -273,6 +308,7 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             $this->get(IndexingServiceRepository::class),
             $this->get(QueueStatusServiceInterface::class),
             $indexerFactory ?? $this->get(IndexerFactory::class),
+            accessRestrictionPolicy: $this->get(AccessRestrictionPolicyInterface::class),
             recordHandler: $recordHandler,
         );
         $command->setName('mkk:queue:index:worker');

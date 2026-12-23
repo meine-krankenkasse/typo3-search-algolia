@@ -14,9 +14,12 @@ services:
     MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService:
         public: true
 
-    # Public, because indexers built outside of the container ask for the policy by name
+    # Public, because indexers built outside of the container ask for the policy by name. The
+    # listener provider is named, because autowiring finds no service for its interface.
     MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy:
         public: true
+        arguments:
+            $listenerProvider: '@TYPO3\CMS\Core\EventDispatcher\ListenerProvider'
 
     MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface:
         alias: MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy
