@@ -119,7 +119,13 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
         $listeners = $this->listenerProvider
             ->getListenersForEvent(new BeforeContentElementIndexedEvent([]));
 
-        foreach ($listeners as $ignored) {
+        try {
+            foreach ($listeners as $ignored) {
+                return true;
+            }
+        } catch (Throwable) {
+            // The loop builds the listener. One that cannot be built is registered all the
+            // same, and the dispatch reports its failure.
             return true;
         }
 

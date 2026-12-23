@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Access;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy;
@@ -24,8 +25,12 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use RuntimeException;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\EventDispatcher\ListenerProvider;
 
 use function array_keys;
+use function array_map;
+use function count;
+use function range;
 use function sort;
 
 /**
@@ -238,7 +243,8 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that a listener that fails leaves the decision open, as a failing query does.
+     * Tests that a listener that fails leaves the decision open, as a failing query does, and
+     * that its own error is kept for the log.
      */
     #[Test]
     public function aFailingListenerThrowsTheExceptionOfThePolicy(): void
@@ -249,9 +255,54 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
             },
         );
 
+        try {
+            $this->subject->findClosedRecordUids('tt_content', [1], []);
+            self::fail('The failing listener was not reported');
+        } catch (AccessRestrictionException $exception) {
+            self::assertInstanceOf(RuntimeException::class, $exception->getPrevious());
+        }
+    }
+
+    /**
+     * Tests that a listener that cannot be built counts as a registered one that fails.
+     */
+    #[Test]
+    public function aListenerThatCannotBeBuiltCountsAsAFailingOne(): void
+    {
+        $this->setOption('0');
+        $this->get(ListenerProvider::class)
+            ->addListener(BeforeContentElementIndexedEvent::class, 'missing-listener');
+
+        self::assertTrue($this->subject->isEnabled());
+        self::assertTrue($this->subject->hasContentElementListener());
+
         $this->expectException(AccessRestrictionException::class);
 
         $this->subject->findClosedRecordUids('tt_content', [1], []);
+    }
+
+    /**
+     * Tests that a listener is asked about the content elements behind the first block that is
+     * read as well.
+     */
+    #[Test]
+    public function findClosedRecordUidsAsksTheListenerBehindTheFirstBlock(): void
+    {
+        $lastUid = 5000 + Constants::IN_LIST_BLOCK_SIZE;
+        $uids    = range(5000, $lastUid);
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->bulkInsert(
+                'tt_content',
+                array_map(static fn (int $uid): array => [$uid, 1], $uids),
+                ['uid', 'pid'],
+            );
+
+        $this->excludeContentElements([$lastUid]);
+
+        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($uids));
+        self::assertSame([$lastUid], $this->subject->findClosedRecordUids('tt_content', $uids, []));
     }
 
     /**
