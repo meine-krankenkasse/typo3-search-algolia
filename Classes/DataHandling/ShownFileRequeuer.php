@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
@@ -21,11 +22,13 @@ use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Registry;
 
 use function array_diff;
+use function array_push;
 use function is_array;
 
 /**
- * Queues the files that content shows since the previous call, and removes those that no
- * content shows any longer.
+ * Queues the files that content started to show since the previous call, and removes the
+ * documents of those that no content shows any longer, unless an indexing service still
+ * accepts the file, for example through a file collection.
  *
  * Many changes decide whether a file is shown, for example a save, a deletion, a restricted
  * page or a start time. Comparing the result covers all of them.
@@ -47,13 +50,15 @@ final readonly class ShownFileRequeuer
      *
      * @param IndexingServiceRepository $indexingServiceRepository The repository of the indexing services
      * @param ShownFileFinder           $shownFileFinder           Finds the files that content shows
+     * @param QueueItemRepository       $queueItemRepository       The repository of the queued files
      * @param RecordHandlerInterface    $recordHandler             Queues the files and removes their documents
      * @param Registry                  $registry                  The registry that keeps the files of the previous call
-     * @param LoggerInterface           $logger                    The logger for a service that is left out
+     * @param LoggerInterface           $logger                    The logger for a call that changes nothing
      */
     public function __construct(
         private IndexingServiceRepository $indexingServiceRepository,
         private ShownFileFinder $shownFileFinder,
+        private QueueItemRepository $queueItemRepository,
         private RecordHandlerInterface $recordHandler,
         private Registry $registry,
         private LoggerInterface $logger,
@@ -64,14 +69,19 @@ final readonly class ShownFileRequeuer
      * Updates the files whose state changed since the previous call.
      *
      * The first call for an indexing service queues all of its shown files. A service that no
-     * longer includes shown files counts as one whose content shows none, so their documents
-     * are removed. A service is left out of this call when it cannot be decided which content
-     * elements are public.
+     * longer includes shown files counts as one whose content shows none, so the documents of
+     * the files that it does not accept otherwise are removed.
+     *
+     * Nothing changes for any file when it cannot be decided for one of the services which
+     * content elements are public, because a changed file is offered to all of them.
      *
      * @return void
      */
     public function requeue(): void
     {
+        $changed    = [];
+        $shownFiles = [];
+
         /** @var IndexingService $indexingService */
         foreach ($this->indexingServiceRepository->findAllByTableName(FileIndexer::TABLE) as $indexingService) {
             try {
@@ -85,7 +95,7 @@ final readonly class ShownFileRequeuer
                     ],
                 );
 
-                continue;
+                return;
             }
 
             $registryKey     = self::REGISTRY_KEY_PREFIX . $indexingService->getUid();
@@ -95,17 +105,29 @@ final readonly class ShownFileRequeuer
                 $previouslyShown = [];
             }
 
-            $changed = [
+            // A file can be queued by hand and lose its content before the next call, so that
+            // it is part of neither list
+            $queued = $indexingService->isIncludeShownFiles()
+                ? $this->queueItemRepository->findRecordUidsToIndex($indexingService, FileIndexer::TABLE)
+                : [];
+
+            $shownFiles[$registryKey] = $shown;
+
+            array_push(
+                $changed,
                 ...array_diff($shown, $previouslyShown),
-                ...array_diff($previouslyShown, $shown),
-            ];
+                ...array_diff([...$previouslyShown, ...$queued], $shown),
+            );
+        }
 
-            if ($changed === []) {
-                continue;
-            }
+        if ($changed === []) {
+            return;
+        }
 
-            // Files belong to no page, so no root page is named
-            $this->recordHandler->updateRecordsInQueue(0, FileIndexer::TABLE, $changed);
+        // Files belong to no page, so no root page is named
+        $this->recordHandler->updateRecordsInQueue(0, FileIndexer::TABLE, $changed);
+
+        foreach ($shownFiles as $registryKey => $shown) {
             $this->registry->set(Constants::EXTENSION_NAME, $registryKey, $shown);
         }
     }

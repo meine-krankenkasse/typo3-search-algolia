@@ -102,6 +102,46 @@ class QueueItemRepository extends Repository
     }
 
     /**
+     * Returns the records of a table that an indexing service still has to index.
+     *
+     * @param IndexingService $indexingService The indexing service
+     * @param string          $tableName       The table of the records
+     *
+     * @return int[] The UIDs of the records
+     *
+     * @throws Exception If a database error occurs during the query
+     */
+    public function findRecordUidsToIndex(
+        IndexingService $indexingService,
+        string $tableName,
+    ): array {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable(self::TABLE_NAME);
+
+        $recordUids = $queryBuilder
+            ->select('record_uid')
+            ->from(self::TABLE_NAME)
+            ->where(
+                $queryBuilder->expr()->eq(
+                    'table_name',
+                    $queryBuilder->createNamedParameter($tableName),
+                ),
+                $queryBuilder->expr()->eq(
+                    'service_uid',
+                    $queryBuilder->createNamedParameter($indexingService->getUid(), Connection::PARAM_INT),
+                ),
+                $queryBuilder->expr()->eq(
+                    'action',
+                    $queryBuilder->createNamedParameter(QueueItem::ACTION_INDEX),
+                ),
+            )
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return array_map(intval(...), $recordUids);
+    }
+
+    /**
      * Retrieves a limited number of records that are queued for indexing.
      *
      * This method fetches queue items from the database, without the open removals

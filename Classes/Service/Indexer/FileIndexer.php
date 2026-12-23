@@ -342,17 +342,15 @@ class FileIndexer extends AbstractIndexer
      * the SQL level (ORDER BY ... LIMIT), so the database itself discards
      * the excess rows and never materializes more than the limit in
      * PHP. This override has no equivalent SQL-level hook to delegate to,
-     * files come from FAL's FileCollection/File API (loadContents() plus
-     * iteration), which exposes no ordering or capping primitive of its
-     * own. Ordering therefore requires first materializing every eligible
-     * candidate across all configured file collections (no more early
-     * break-2 exit once a limit is set), then sorting that full in-memory
-     * set, then slicing to the limit. For a very large collection this is a real,
-     * accepted cost of correctness over the previous unordered early-exit
-     * behavior, only paid with a positive limit. The unbounded case (no limit,
-     * used by enqueueAll() and enqueueEligible() for the real indexing
-     * pipeline) is unaffected, it already had to materialize every eligible
-     * file regardless.
+     * because the files of a collection come from FAL's FileCollection/File
+     * API (loadContents() plus iteration), which exposes no ordering or
+     * capping primitive of its own, and the files shown in content are added
+     * to them. Ordering therefore requires first materializing every eligible
+     * candidate of all sources, then sorting that full in-memory set, then
+     * slicing to the limit. For a very large set this is a real, accepted
+     * cost of correctness, only paid with a positive limit. The unbounded
+     * case (no limit, used by enqueueAll()) has to materialize every
+     * eligible file regardless.
      *
      * @param int[] $recordUids Unused parameter, kept for compatibility with the parent method
      *

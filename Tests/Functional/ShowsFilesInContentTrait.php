@@ -31,6 +31,26 @@ use function file_put_contents;
 trait ShowsFilesInContentTrait
 {
     /**
+     * Imports the pages, the content elements and the indexing services, and lets the file
+     * indexing service index the files shown in the content.
+     */
+    private function importContentAndIncludeShownFiles(): void
+    {
+        foreach (
+            [
+                'pages',
+                'tt_content',
+                'tx_typo3searchalgolia_domain_model_searchengine',
+                'tx_typo3searchalgolia_domain_model_indexingservice',
+            ] as $table
+        ) {
+            $this->importCSVDataSet(__DIR__ . '/Fixtures/Database/' . $table . '.csv');
+        }
+
+        $this->includeShownFiles();
+    }
+
+    /**
      * Lets the file indexing service index the files shown in the content of the page tree, and
      * creates the storage of the files.
      */
@@ -41,7 +61,7 @@ trait ShowsFilesInContentTrait
             4,
             [
                 'include_shown_files' => 1,
-                // The default that the backend stores although the field is not offered for files
+                // The backend stores a selection of types although the field is not offered for files
                 'content_element_types' => 'header,text',
             ],
         );
@@ -105,14 +125,12 @@ trait ShowsFilesInContentTrait
     /**
      * Embeds a file in a record.
      *
-     * @param File                      $file       The file
-     * @param int                       $foreignUid The record that shows the file
-     * @param array<string, int|string> $fields     Further fields of the file reference
+     * @param File $file       The file
+     * @param int  $foreignUid The record that shows the file
      */
     private function embedFile(
         File $file,
         int $foreignUid,
-        array $fields = [],
     ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('sys_file_reference')
@@ -123,7 +141,6 @@ trait ShowsFilesInContentTrait
                     'uid_foreign' => $foreignUid,
                     'tablenames'  => 'tt_content',
                     'fieldname'   => 'media',
-                    ...$fields,
                 ],
             );
     }

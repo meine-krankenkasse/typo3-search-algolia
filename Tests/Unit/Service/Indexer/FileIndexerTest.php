@@ -1044,9 +1044,8 @@ final class FileIndexerTest extends TestCase
      * getFileCollections()'s comma-separated list handling), and every other
      * capping test in this class stubs findAllByCollectionUids() to return
      * exactly ONE collection, so none of them would notice a regression that
-     * reintroduces an early "break 2" exit inside the outer
-     * "foreach ($collections as $collection)" loop in initQueueItemRecords()
-     * once the limit is reached, silently dropping every candidate from any
+     * ends the loop over the collected files in initQueueItemRecords() once
+     * the limit is reached, silently dropping every candidate from any
      * collection processed AFTER the first one.
      *
      * Here two collections are stubbed: the first ("A") holds three

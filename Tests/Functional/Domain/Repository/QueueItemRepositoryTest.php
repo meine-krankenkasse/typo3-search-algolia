@@ -175,6 +175,35 @@ final class QueueItemRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that the records to index are those of the table and the indexing service, without
+     * the open removals.
+     */
+    #[Test]
+    public function findRecordUidsToIndexReturnsTheRecordsOfTheServiceAndTable(): void
+    {
+        foreach (
+            [
+                ['table_name' => 'sys_file_metadata', 'record_uid' => 1, 'service_uid' => 4],
+                ['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 4],
+                ['table_name' => 'sys_file_metadata', 'record_uid' => 3, 'service_uid' => 5],
+                [
+                    'table_name'  => 'sys_file_metadata',
+                    'record_uid'  => 6,
+                    'service_uid' => 4,
+                    'action'      => QueueItem::ACTION_REMOVE,
+                ],
+            ] as $record
+        ) {
+            $this->subject->insert($record);
+        }
+
+        $indexingService = self::createStub(IndexingService::class);
+        $indexingService->method('getUid')->willReturn(4);
+
+        self::assertSame([1], $this->subject->findRecordUidsToIndex($indexingService, 'sys_file_metadata'));
+    }
+
+    /**
      * Tests that insert() does not fail and keeps a single row when the
      * record is already queued, for example because a second save of the
      * same record put it into the queue between a dequeue and the insert.

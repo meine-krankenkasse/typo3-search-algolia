@@ -19,6 +19,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 
 use function sort;
 use function time;
@@ -44,23 +45,12 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
     {
         parent::setUp();
 
-        foreach (
-            [
-                'pages',
-                'tt_content',
-                'tx_typo3searchalgolia_domain_model_searchengine',
-                'tx_typo3searchalgolia_domain_model_indexingservice',
-            ] as $table
-        ) {
-            $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/' . $table . '.csv');
-        }
-
-        $this->includeShownFiles();
+        $this->importContentAndIncludeShownFiles();
     }
 
     /**
-     * Tests that embedded and linked files are found in content elements of every type, each
-     * file once, and files of other types are not.
+     * Tests that embedded and linked files are found, each file once, and files with an
+     * extension that is not allowed are not.
      */
     #[Test]
     public function embeddedAndLinkedFilesAreFound(): void
@@ -158,6 +148,51 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a file on a page that cannot be reached is not found, whichever pages the
+     * indexing service selects.
+     *
+     * @param string $pagesRecursive The pages that are selected with their subpages
+     * @param string $pagesSingle    The pages that are selected on their own
+     */
+    #[Test]
+    #[TestWith(['1', ''], 'page tree')]
+    #[TestWith(['', ''], 'no selection')]
+    #[TestWith(['', '3'], 'the page itself')]
+    #[TestWith(['2', ''], 'the page that hides its subpages')]
+    public function contentBelowAPageThatHidesItsSubpagesDoesNotCount(
+        string $pagesRecursive,
+        string $pagesSingle,
+    ): void {
+        $file = $this->createFile('embedded.pdf');
+        $this->embedFile($file, 3);
+        $this->changeRecord(
+            'tx_typo3searchalgolia_domain_model_indexingservice',
+            4,
+            ['pages_recursive' => $pagesRecursive, 'pages_single' => $pagesSingle],
+        );
+
+        self::assertSame([$this->getMetadataUid($file)], $this->findMetadataUids());
+
+        $this->changeRecord('pages', 2, ['hidden' => 1, 'extendToSubpages' => 1]);
+
+        self::assertSame([], $this->findMetadataUids());
+    }
+
+    /**
+     * Tests that a file below a hidden page is found while that page does not extend its state
+     * to the subpages, because visitors can still reach them.
+     */
+    #[Test]
+    public function contentBelowAHiddenPageThatKeepsItsSubpagesCounts(): void
+    {
+        $file = $this->createFile('embedded.pdf');
+        $this->embedFile($file, 3);
+        $this->changeRecord('pages', 2, ['hidden' => 1]);
+
+        self::assertSame([$this->getMetadataUid($file)], $this->findMetadataUids());
+    }
+
+    /**
      * Tests that a file is not found when no visitor can see the place that shows it.
      *
      * @param string                    $tableName The table of the changed record
@@ -201,7 +236,6 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
             'element that has ended'          => ['tt_content', 3, ['endtime' => -3600]],
             'restricted element'              => ['tt_content', 3, ['fe_group' => '1']],
             'hidden page'                     => ['pages', 3, ['hidden' => 1]],
-            'hidden page above'               => ['pages', 2, ['hidden' => 1, 'extendToSubpages' => 1]],
             'hidden file reference'           => ['sys_file_reference', 1, ['hidden' => 1]],
             'deleted file reference'          => ['sys_file_reference', 1, ['deleted' => 1]],
             'file reference in a workspace'   => ['sys_file_reference', 1, ['t3ver_wsid' => 1]],

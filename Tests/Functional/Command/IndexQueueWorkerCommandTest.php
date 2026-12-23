@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Command;
 use MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\ShownFileRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
@@ -367,8 +368,39 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that the registered console command indexes a file that content shows in the same
-     * run, before anybody saves the file.
+     * Tests that a file that content shows since the previous run is indexed in the same run,
+     * without an editor saving the file.
+     */
+    #[Test]
+    public function aShownFileIsIndexedInTheSameRun(): void
+    {
+        $this->includeShownFiles();
+
+        $file        = $this->createFile('shown.pdf');
+        $metadataUid = $this->getMetadataUid($file);
+        $this->embedFile($file, 1);
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === $metadataUid),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker(
+            $this->createRecordHandler(self::createStub(SearchEngineInterface::class)),
+            $indexerFactory,
+            shownFileRequeuer: $this->get(ShownFileRequeuer::class),
+        );
+    }
+
+    /**
+     * Tests that the registered console command queues the files that content shows.
      */
     #[Test]
     public function theRegisteredCommandQueuesShownFiles(): void
@@ -463,11 +495,13 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
      * @param RecordHandler              $recordHandler         The record handler that removes the documents
      * @param IndexerFactory|null        $indexerFactory        The factory of the indexers, the one of the container if omitted
      * @param StartedRecordRequeuer|null $startedRecordRequeuer Queues the started records, none if omitted
+     * @param ShownFileRequeuer|null     $shownFileRequeuer     Updates the shown files, none if omitted
      */
     private function runWorker(
         RecordHandler $recordHandler,
         ?IndexerFactory $indexerFactory = null,
         ?StartedRecordRequeuer $startedRecordRequeuer = null,
+        ?ShownFileRequeuer $shownFileRequeuer = null,
     ): void {
         $command = new IndexQueueWorkerCommand(
             $this->get(PersistenceManagerInterface::class),
@@ -480,6 +514,7 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             accessRestrictionPolicy: $this->get(AccessRestrictionPolicyInterface::class),
             recordHandler: $recordHandler,
             startedRecordRequeuer: $startedRecordRequeuer,
+            shownFileRequeuer: $shownFileRequeuer,
         );
         $command->setName('mkk:queue:index:worker');
 

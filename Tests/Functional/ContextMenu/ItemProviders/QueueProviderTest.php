@@ -12,11 +12,14 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ContextMenu\ItemProviders;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\ContextMenu\ItemProviders\QueueProvider;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersEventListenerTrait;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ShowsFilesInContentTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Resource\File;
 
@@ -30,6 +33,7 @@ use TYPO3\CMS\Core\Resource\File;
 #[CoversClass(QueueProvider::class)]
 final class QueueProviderTest extends AbstractFunctionalTestCase
 {
+    use RegistersEventListenerTrait;
     use ShowsFilesInContentTrait;
 
     /**
@@ -40,19 +44,8 @@ final class QueueProviderTest extends AbstractFunctionalTestCase
     {
         parent::setUp();
 
-        foreach (
-            [
-                'be_users',
-                'pages',
-                'tt_content',
-                'tx_typo3searchalgolia_domain_model_searchengine',
-                'tx_typo3searchalgolia_domain_model_indexingservice',
-            ] as $table
-        ) {
-            $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/' . $table . '.csv');
-        }
-
-        $this->includeShownFiles();
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Database/be_users.csv');
+        $this->importContentAndIncludeShownFiles();
 
         $GLOBALS['LANG'] = $this->get(LanguageServiceFactory::class)
             ->createFromUserPreferences($this->setUpBackendUser(1));
@@ -72,17 +65,41 @@ final class QueueProviderTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Returns the entries that the provider adds to the context menu of a file.
+     * Tests that only the entry of the extension is missing when a listener fails, and that
+     * the context menu keeps the entries of the other providers.
+     */
+    #[Test]
+    public function theContextMenuStaysWhenAListenerFails(): void
+    {
+        $file = $this->createFile('shown.pdf');
+        $this->embedFile($file, 1);
+
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $items = $this->getItems($file, ['info' => []]);
+
+        self::assertArrayHasKey('info', $items);
+        self::assertArrayNotHasKey('algolia_enqueue_one', $items);
+    }
+
+    /**
+     * Returns the entries of the context menu of a file after the provider added its own.
      *
-     * @param File $file The file
+     * @param File                                          $file  The file
+     * @param array<string, array<string, string|string[]>> $items The entries of the other providers
      *
      * @return array<string, array<string, string|string[]>> The entries by their name
      */
-    private function getItems(File $file): array
+    private function getItems(File $file, array $items = []): array
     {
         $provider = $this->get(QueueProvider::class);
         $provider->setContext('sys_file', $file->getCombinedIdentifier());
 
-        return $provider->addItems([]);
+        return $provider->addItems($items);
     }
 }

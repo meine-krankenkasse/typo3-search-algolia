@@ -346,6 +346,33 @@ final class PageRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that only the live pages below a live page that hides its subpages are returned,
+     * and not that page itself.
+     */
+    #[Test]
+    public function findPageUidsBelowHidingPagesReturnsThePagesNoVisitorReaches(): void
+    {
+        $this->insertPage(['uid' => 20, 'pid' => 3, 'hidden' => 1, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 21, 'pid' => 20]);
+        $this->insertPage(['uid' => 22, 'pid' => 21]);
+        $this->insertPage(['uid' => 30, 'pid' => 3, 'hidden' => 1]);
+        $this->insertPage(['uid' => 31, 'pid' => 30]);
+        $this->insertPage(['uid' => 40, 'pid' => 3, 'endtime' => 1000, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 41, 'pid' => 40]);
+        $this->insertPage(['uid' => 50, 'pid' => 3, 'starttime' => 4102444800, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 51, 'pid' => 50]);
+        $this->insertPage(['uid' => 60, 'pid' => 3, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 61, 'pid' => 60]);
+        $this->insertPage(['uid' => 70, 'pid' => 3, 'hidden' => 1, 'extendToSubpages' => 1, 't3ver_wsid' => 1]);
+        $this->insertPage(['uid' => 71, 'pid' => 70]);
+
+        $pageUids = $this->subject->findPageUidsBelowHidingPages();
+        sort($pageUids);
+
+        self::assertSame([21, 22, 41, 51], $pageUids);
+    }
+
+    /**
      * Tests that hasHidingAncestor() does not count a parent that does not exist or is
      * deleted as a hidden page.
      */

@@ -19,6 +19,17 @@ if (!defined('TYPO3')) {
     exit('Access denied.');
 }
 
+// The pages of a service for files only limit the content whose files are indexed
+$pageSelectionCondition = [
+    'OR' => [
+        'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
+        'AND' => [
+            'FIELD:type:=:' . FileIndexer::TABLE,
+            'FIELD:include_shown_files:REQ:true',
+        ],
+    ],
+];
+
 return [
     'ctrl' => [
         'title'                    => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice',
@@ -197,16 +208,8 @@ return [
             'exclude'     => false,
             'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_single',
             'description' => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_single.description',
-            'displayCond' => [
-                'OR' => [
-                    'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
-                    'AND' => [
-                        'FIELD:type:=:' . FileIndexer::TABLE,
-                        'FIELD:include_shown_files:REQ:true',
-                    ],
-                ],
-            ],
-            'config' => [
+            'displayCond' => $pageSelectionCondition,
+            'config'      => [
                 'type'        => 'group',
                 'allowed'     => 'pages',
                 'size'        => 5,
@@ -219,16 +222,8 @@ return [
             'exclude'     => false,
             'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_recursive',
             'description' => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_recursive.description',
-            'displayCond' => [
-                'OR' => [
-                    'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
-                    'AND' => [
-                        'FIELD:type:=:' . FileIndexer::TABLE,
-                        'FIELD:include_shown_files:REQ:true',
-                    ],
-                ],
-            ],
-            'config' => [
+            'displayCond' => $pageSelectionCondition,
+            'config'      => [
                 'type'        => 'group',
                 'allowed'     => 'pages',
                 'size'        => 5,

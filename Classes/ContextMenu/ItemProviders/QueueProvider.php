@@ -13,6 +13,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\ContextMenu\ItemProviders;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\FileCollectionService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
@@ -238,17 +239,33 @@ class QueueProvider extends AbstractProvider
 
             if (
                 $this->fileCollectionService->isInAnyCollection($this->record, $collectionIds)
-                || in_array(
-                    (int) $this->record->getMetaData()->offsetGet('uid'),
-                    $this->shownFileFinder->findMetadataUids($indexingService),
-                    true,
-                )
+                || $this->isShown($this->record, $indexingService)
             ) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Tells whether content on the pages of an indexing service shows a file.
+     *
+     * @param File            $file            The file
+     * @param IndexingService $indexingService The file indexing service
+     *
+     * @return bool True if content shows the file, false if not or if that cannot be decided
+     */
+    private function isShown(File $file, IndexingService $indexingService): bool
+    {
+        try {
+            $shownFiles = $this->shownFileFinder->findMetadataUids($indexingService);
+        } catch (AccessRestrictionException) {
+            // An exception would take away the whole context menu, the queue worker logs the failure
+            return false;
+        }
+
+        return in_array((int) $file->getMetaData()->offsetGet('uid'), $shownFiles, true);
     }
 
     /**

@@ -15,6 +15,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\ShownFileRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
@@ -28,11 +29,16 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ShowsFilesInContentTra
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use TYPO3\CMS\Core\Registry;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
+
+use function array_unique;
+use function array_values;
+use function in_array;
 
 /**
  * Functional tests for ShownFileRequeuer.
@@ -62,18 +68,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     {
         parent::setUp();
 
-        foreach (
-            [
-                'pages',
-                'tt_content',
-                'tx_typo3searchalgolia_domain_model_searchengine',
-                'tx_typo3searchalgolia_domain_model_indexingservice',
-            ] as $table
-        ) {
-            $this->importCSVDataSet(__DIR__ . '/../Fixtures/Database/' . $table . '.csv');
-        }
-
-        $this->includeShownFiles();
+        $this->importContentAndIncludeShownFiles();
     }
 
     /**
@@ -191,19 +186,36 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that nothing is removed when it cannot be decided which content is public, and
-     * that the failure is logged.
+     * Tests that nothing changes for any file while it cannot be decided for one indexing
+     * service which content is public, that the failure is logged, and that the changes follow
+     * once it can be decided.
+     *
+     * @param int $failingContentUid The content element a listener fails for
      */
     #[Test]
-    public function nothingChangesWhenTheAccessCannotBeDecided(): void
+    #[TestWith([1], 'first indexing service')]
+    #[TestWith([3], 'second indexing service')]
+    public function nothingChangesWhileTheAccessCannotBeDecided(int $failingContentUid): void
     {
-        $this->embedFile($this->createFile('embedded.pdf'), 1);
+        $this->createIndexingServicesOfTwoPages();
+        $this->embedFile($this->createFile('first.pdf'), 1);
+        $this->embedFile($this->createFile('second.pdf'), 3);
+        $withdrawn = $this->createFile('withdrawn.pdf');
+        $this->embedFile($withdrawn, 2);
         $this->requeue();
+        $this->emptyQueue();
+
+        $this->changeRecord('tt_content', 2, ['hidden' => 1]);
+        $added = $this->createFile('added.pdf');
+        $this->embedFile($added, 1);
+        $this->embedFile($added, 3);
 
         $this->registerEventListener(
             BeforeContentElementIndexedEvent::class,
-            static function (): never {
-                throw new RuntimeException('The rule cannot be read');
+            static function (BeforeContentElementIndexedEvent $event) use (&$failingContentUid): void {
+                if ((int) $event->getElement()['uid'] === $failingContentUid) {
+                    throw new RuntimeException('The rule cannot be read');
+                }
             },
         );
 
@@ -214,6 +226,70 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue($logger);
 
         self::assertSame([], $this->removals);
+        self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
+
+        // The rule can be read again
+        $failingContentUid = 0;
+        $this->requeue();
+
+        self::assertSame([[$this->getMetadataUid($withdrawn)]], $this->removals);
+        self::assertSame(
+            [$this->getMetadataUid($added)],
+            array_values(array_unique($this->fetchQueuedRecordUids('sys_file_metadata'))),
+        );
+    }
+
+    /**
+     * Tests that the shown files are compared for each indexing service on its own.
+     */
+    #[Test]
+    public function everyIndexingServiceHasItsOwnShownFiles(): void
+    {
+        $this->createIndexingServicesOfTwoPages();
+        $this->embedFile($this->createFile('first.pdf'), 1);
+        $this->embedFile($this->createFile('second.pdf'), 3);
+        $this->requeue();
+        $this->emptyQueue();
+
+        $this->requeue();
+
+        self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
+
+        $added = $this->createFile('added.pdf');
+        $this->embedFile($added, 3);
+        $this->requeue();
+
+        self::assertSame([$this->getMetadataUid($added)], $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
+     * Tests that a file that was queued by hand is taken from the queue when its content is
+     * restricted before the next call, unless a selected collection holds the file.
+     *
+     * @param string $fileName The name of the file, with its folder
+     * @param bool   $isKept   Whether the file stays in the queue
+     */
+    #[Test]
+    #[TestWith(['queued.pdf', false], 'shown only')]
+    #[TestWith(['docs/queued.pdf', true], 'in a selected collection')]
+    public function aQueuedFileThatIsNoLongerShownLeavesTheQueue(
+        string $fileName,
+        bool $isKept,
+    ): void {
+        $file        = $this->createFile($fileName);
+        $metadataUid = $this->getMetadataUid($file);
+        $this->createFile('docs/other.pdf');
+        $this->createFolderCollection(true);
+        $this->requeue();
+
+        $this->embedFile($file, 1);
+        $this->enqueueAll();
+        self::assertContains($metadataUid, $this->fetchQueuedRecordUids('sys_file_metadata'));
+
+        $this->changeRecord('tt_content', 1, ['fe_group' => '1']);
+        $this->requeue();
+
+        self::assertSame($isKept, in_array($metadataUid, $this->fetchQueuedRecordUids('sys_file_metadata'), true));
     }
 
     /**
@@ -317,6 +393,32 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Limits the file indexing service to one page, and adds a second one for another page.
+     */
+    private function createIndexingServicesOfTwoPages(): void
+    {
+        $this->changeRecord(
+            'tx_typo3searchalgolia_domain_model_indexingservice',
+            4,
+            ['pages_recursive' => '', 'pages_single' => '2'],
+        );
+
+        $connection = $this->getConnectionPool()
+            ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice');
+
+        $row = $connection
+            ->select(['*'], 'tx_typo3searchalgolia_domain_model_indexingservice', ['uid' => 4])
+            ->fetchAssociative();
+
+        self::assertIsArray($row);
+
+        $connection->insert(
+            'tx_typo3searchalgolia_domain_model_indexingservice',
+            [...$row, 'uid' => 14, 'pages_single' => '3'],
+        );
+    }
+
+    /**
      * Creates a file collection of the folder "docs".
      *
      * @param bool $isSelected Whether the file indexing service uses the collection
@@ -392,6 +494,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         (new ShownFileRequeuer(
             $this->get(IndexingServiceRepository::class),
             $this->get(ShownFileFinder::class),
+            $this->get(QueueItemRepository::class),
             $recordHandler,
             $this->get(Registry::class),
             $logger,
