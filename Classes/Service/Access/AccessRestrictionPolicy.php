@@ -267,7 +267,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 'It could not be determined which content elements a listener excludes.',
                 1795000004,
                 $exception,
-                $closed,
+                [...$closed, ...$excluded],
             );
         }
 
