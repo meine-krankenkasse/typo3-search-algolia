@@ -76,8 +76,9 @@ final readonly class ShownFileRequeuer
      * the files of the previous call that it does not accept otherwise are removed.
      *
      * A service that neither includes shown files nor has a selected file collection is left
-     * alone. Queued as a whole it takes the files of every collection, but it accepts none of
-     * them on its own, so its documents would be removed.
+     * alone, once the files of its previous call are handled. Queued as a whole it takes the
+     * files of every collection, but it accepts none of them on its own, so its documents would
+     * be removed.
      *
      * Nothing changes for any file when the shown files cannot be determined for one of the
      * services, because a changed file is offered to all others. The files that wait in the

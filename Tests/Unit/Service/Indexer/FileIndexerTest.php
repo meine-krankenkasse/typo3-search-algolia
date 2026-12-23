@@ -1053,7 +1053,7 @@ final class FileIndexerTest extends TestCase
      * before ever visiting collection B, so file 604 (tstamp 604, the
      * highest) would never even be considered, let alone included. The
      * implementation has to materialize every candidate across both
-     * collections first and then to sort by tstamp descending, so 604 must win
+     * collections first and then sort by tstamp descending, so 604 must win
      * the top slot.
      */
     #[Test]

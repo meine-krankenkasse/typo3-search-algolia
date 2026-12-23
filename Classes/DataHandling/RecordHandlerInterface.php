@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
 use Doctrine\DBAL\Exception;
 use Generator;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 
 /**
@@ -71,7 +72,8 @@ interface RecordHandlerInterface
      *
      * @return void
      *
-     * @throws Exception If a database error occurs during the queue operations
+     * @throws Exception                  If a database error occurs during the queue operations
+     * @throws AccessRestrictionException If a listener fails for the content that shows the files
      */
     public function updateRecordsInQueue(
         int $rootPageId,

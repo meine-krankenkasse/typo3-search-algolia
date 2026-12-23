@@ -70,7 +70,7 @@ trait ShowsFilesInContentTrait
         GeneralUtility::rmdir($this->instancePath . '/fileadmin/docs', true);
 
         $this->get(StorageRepository::class)
-            ->createLocalStorage('fileadmin', 'fileadmin', 'relative', '', true);
+            ->createLocalStorage('fileadmin', 'fileadmin', 'relative', default: true);
     }
 
     /**
