@@ -110,15 +110,9 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
                     $pageUids,
                     $closedPageUids,
                 );
-        } catch (AccessRestrictionException $exception) {
-            $this->logUndecidedTree($pageUid, $exception);
 
-            return;
-        }
+            $this->recordHandler->removeClosedRecords('pages', $closedPages);
 
-        $this->recordHandler->removeClosedRecords('pages', $closedPages);
-
-        try {
             $closedContent = $this->accessRestrictionPolicy
                 ->findClosedRecordUids(
                     'tt_content',
@@ -126,7 +120,13 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
                     $closedPageUids,
                 );
         } catch (AccessRestrictionException $exception) {
-            $this->logUndecidedTree($pageUid, $exception);
+            $this->logger?->error(
+                'A page tree was not decided, because the access to its records is unknown',
+                [
+                    'pageUid'   => $pageUid,
+                    'exception' => $exception,
+                ],
+            );
 
             // A failing listener must not keep content in the index that is known to be closed
             $this->recordHandler->removeClosedRecords('tt_content', $exception->getClosedRecordUids());
@@ -215,27 +215,6 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
         ) {
             $this->apply($pageUid, $rootPageId);
         }
-    }
-
-    /**
-     * Logs that the records of a page tree could not all be decided.
-     *
-     * @param int                        $pageUid   The page whose tree was to be decided
-     * @param AccessRestrictionException $exception The failure
-     *
-     * @return void
-     */
-    private function logUndecidedTree(
-        int $pageUid,
-        AccessRestrictionException $exception,
-    ): void {
-        $this->logger?->error(
-            'A page tree was not decided, because the access to its records is unknown',
-            [
-                'pageUid'   => $pageUid,
-                'exception' => $exception,
-            ],
-        );
     }
 
     /**

@@ -23,6 +23,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 use function sort;
@@ -287,7 +288,8 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
 
     /**
      * Tests that a listener that fails for an open element does not keep the restricted
-     * records in the index, on the closed page or beside the open element.
+     * records in the index, on the closed page or beside the open element, and that the
+     * failure is logged.
      */
     #[Test]
     public function applyRemovesTheRestrictedRecordsWhenAListenerFails(): void
@@ -301,7 +303,18 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
             },
         );
 
-        $this->subject()->apply(2, 1);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(
+                self::anything(),
+                self::callback(
+                    static fn (array $context): bool => ($context['pageUid'] === 2)
+                        && ($context['exception'] instanceof AccessRestrictionException),
+                ),
+            );
+
+        $this->subject(null, $logger)->apply(2, 1);
 
         self::assertSame([2, 15], $this->removed['pages']);
         self::assertSame([3, 41], $this->removed['tt_content']);
@@ -312,9 +325,12 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
      * Creates the cascade with a recording record handler.
      *
      * @param AccessRestrictionPolicyInterface|null $policy The policy, the one of the container if omitted
+     * @param LoggerInterface|null                  $logger The logger, none if omitted
      */
-    private function subject(?AccessRestrictionPolicyInterface $policy = null): PageAccessCascade
-    {
+    private function subject(
+        ?AccessRestrictionPolicyInterface $policy = null,
+        ?LoggerInterface $logger = null,
+    ): PageAccessCascade {
         $recordHandler = self::createStub(RecordHandlerInterface::class);
         $recordHandler->method('removeClosedRecords')
             ->willReturnCallback(
@@ -344,6 +360,7 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
             $recordHandler,
             $this->get(RecordRepositoryInterface::class),
             $this->getConnectionPool(),
+            $logger,
         );
     }
 
