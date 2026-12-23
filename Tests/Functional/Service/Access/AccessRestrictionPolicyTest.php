@@ -233,6 +233,24 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that no listener is asked about a content element that no visitor can see.
+     */
+    #[Test]
+    public function findClosedRecordUidsAsksNoListenerAboutAnInvisibleElement(): void
+    {
+        $this->setOption('0');
+        $this->excludeContentElements([1, 2, 3, 4, 7]);
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+        $connection->update('tt_content', ['hidden' => 1], ['uid' => 1]);
+        $connection->update('tt_content', ['deleted' => 1], ['uid' => 2]);
+        $connection->update('tt_content', ['starttime' => 4102444800], ['uid' => 3]);
+        $connection->update('tt_content', ['endtime' => 1000], ['uid' => 4]);
+
+        self::assertSame([7], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3, 4, 7], []));
+    }
+
+    /**
      * Tests that the policy tells whether a listener decides about content elements.
      */
     #[Test]
