@@ -246,6 +246,30 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that an element that was excluded is reported as closed although a listener
+     * fails for the same element afterwards.
+     */
+    #[Test]
+    public function anExclusionIsKeptWhenAListenerFailsForTheSameElement(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): never {
+                $event->exclude();
+
+                throw new TypeError('The rule cannot be read');
+            },
+        );
+
+        try {
+            $this->subject->findClosedRecordUids('tt_content', [1, 7], []);
+            self::fail('The failing listener left no exception.');
+        } catch (AccessRestrictionException $exception) {
+            self::assertSame([1], $exception->getClosedRecordUids());
+        }
+    }
+
+    /**
      * Tests that a listener that fails leaves the decision open, that its own error is kept
      * for the log, and that the elements known to be closed by then are reported all the same.
      */

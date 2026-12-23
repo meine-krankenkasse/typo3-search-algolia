@@ -255,10 +255,14 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             foreach (array_chunk(array_diff($contentUids, $closed), Constants::IN_LIST_BLOCK_SIZE) as $block) {
                 foreach ($this->findRows('tt_content', ['*'], $block) as $row) {
                     $event = new BeforeContentElementIndexedEvent($row);
-                    $this->eventDispatcher->dispatch($event);
 
-                    if ($event->isExcluded()) {
-                        $excluded[] = (int) $row['uid'];
+                    try {
+                        $this->eventDispatcher->dispatch($event);
+                    } finally {
+                        // An exclusion is final, also when a listener fails after it
+                        if ($event->isExcluded()) {
+                            $excluded[] = (int) $row['uid'];
+                        }
                     }
                 }
             }
