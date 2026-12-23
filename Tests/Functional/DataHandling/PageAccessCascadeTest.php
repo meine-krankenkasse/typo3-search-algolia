@@ -394,6 +394,14 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
     ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
-            ->insert('tt_content', ['uid' => $uid, 'pid' => $pid, 'endtime' => $endtime, 'fe_group' => $frontendGroup]);
+            ->insert(
+                'tt_content',
+                [
+                    'uid'      => $uid,
+                    'pid'      => $pid,
+                    'endtime'  => $endtime,
+                    'fe_group' => $frontendGroup,
+                ],
+            );
     }
 }
