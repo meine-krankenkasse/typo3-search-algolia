@@ -184,8 +184,8 @@ class RecordUpdateEventListener
         // translation announces
         $translationUids = $this->decideTranslations($rootPageId, $isBelowHidingPage);
 
-        // The content inside a container or a record that holds it is closed or open together
-        // with it, which no save of the content announces
+        // The access to the content inside a container or a record that holds it follows that
+        // record, which no save of the content announces
         $this->decideContainedContent($rootPageId, $isBelowHidingPage, $translationUids);
 
         // Update the page if required
@@ -269,8 +269,8 @@ class RecordUpdateEventListener
     }
 
     /**
-     * Decides the translations of a saved record, which are closed or open together with
-     * it, whether the saved record is enabled or not.
+     * Decides the translations of a saved record, whose access follows it, whether the saved
+     * record is enabled or not.
      *
      * @param int  $rootPageId        The root page of the saved record
      * @param bool $isBelowHidingPage Whether a hidden page above the record hides it, so that
@@ -362,8 +362,7 @@ class RecordUpdateEventListener
     }
 
     /**
-     * Decides the content elements inside a saved record, which are closed or open together
-     * with it.
+     * Decides the content elements inside a saved record, whose access follows it.
      *
      * That is the content of a container and the content that a record holds by an inline
      * relation, as a news record does. The elements are decided when the save names the

@@ -28,7 +28,7 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 /**
- * Functional tests for the removal of records closed to anonymous visitors.
+ * Functional tests for the removal of closed records.
  *
  * @author  Rico Sonntag <rico.sonntag@netresearch.de>
  * @license Netresearch https://www.netresearch.de

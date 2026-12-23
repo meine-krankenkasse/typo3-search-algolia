@@ -525,7 +525,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      * 2. Retrieves all content elements on the specified page
      * 3. Based on the $removePageContentElements parameter:
      *    - If true: Removes all content elements from both the queue and search indices
-     *    - If false: Adds the content elements that are not closed to the queue for indexing
+     *    - If false: Queues the content elements that are not closed for indexing
      *
      * This ensures that content elements are properly synchronized with their
      * parent page's status in the search system.

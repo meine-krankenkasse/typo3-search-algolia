@@ -94,7 +94,7 @@ interface RecordHandlerInterface
      * Manages the indexing status of all content elements on a specific page.
      *
      * @param int        $pageId                    The unique identifier of the page containing the content elements
-     * @param bool       $removePageContentElements Whether to remove elements from queue and index (true) or add those that are not closed to the queue (false)
+     * @param bool       $removePageContentElements Whether to remove elements from queue and index (true) or queue those that are not closed (false)
      * @param int[]|null $contentElementUids        The UIDs of the content elements, or NULL to look them up on the page
      *
      * @return void
