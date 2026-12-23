@@ -141,8 +141,9 @@ final readonly class ShownFileRequeuer
 
     /**
      * Returns the files that wait in the queue of an indexing service although neither content
-     * nor a selected file collection holds them any longer. Such a file was queued by hand and
-     * lost its content before this call, so the comparison with the previous call misses it.
+     * nor a selected file collection holds them. The comparison with the previous call misses
+     * such a file when no call has seen it as shown, for example because it was queued and lost
+     * its content between two calls, or because its collection was deselected.
      *
      * @param IndexingService $indexingService The file indexing service
      * @param FileIndexer     $fileIndexer     The indexer of the files

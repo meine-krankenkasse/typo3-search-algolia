@@ -403,8 +403,8 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 
     /**
      * Tests that a waiting file whose content was restricted is not indexed while a listener
-     * fails, although a page is, and that its document is removed by the first run that can
-     * decide.
+     * fails, that it does not take the place of an older page in the run, and that its
+     * document is removed by the first run that can decide.
      */
     #[Test]
     public function aWaitingFileIsNotIndexedWhileAListenerFails(): void
@@ -422,7 +422,7 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 
         $this->changeRecord('tt_content', 3, ['fe_group' => '1']);
         $this->get(QueueItemRepository::class)
-            ->insert(['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 1]);
+            ->insert(['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 1, 'changed' => 1]);
 
         $failingContentUid = 1;
 
@@ -467,7 +467,12 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             new NullLogger(),
         );
 
-        $this->runWorker($recordHandler, $indexerFactory, shownFileRequeuer: $shownFileRequeuer);
+        $this->runWorker(
+            $recordHandler,
+            $indexerFactory,
+            shownFileRequeuer: $shownFileRequeuer,
+            documentsToIndex: 1,
+        );
 
         self::assertSame([$metadataUid], $this->fetchQueuedRecordUids('sys_file_metadata'));
         self::assertSame([], $this->fetchQueuedRecordUids('pages'));
@@ -578,12 +583,14 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
      * @param IndexerFactory|null        $indexerFactory        The factory of the indexers, the one of the container if omitted
      * @param StartedRecordRequeuer|null $startedRecordRequeuer Queues the started records, none if omitted
      * @param ShownFileRequeuer|null     $shownFileRequeuer     Updates the shown files, none if omitted
+     * @param int                        $documentsToIndex      The limit of the run
      */
     private function runWorker(
         RecordHandler $recordHandler,
         ?IndexerFactory $indexerFactory = null,
         ?StartedRecordRequeuer $startedRecordRequeuer = null,
         ?ShownFileRequeuer $shownFileRequeuer = null,
+        int $documentsToIndex = 10,
     ): void {
         $command = new IndexQueueWorkerCommand(
             $this->get(PersistenceManagerInterface::class),
@@ -600,6 +607,6 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
         );
         $command->setName('mkk:queue:index:worker');
 
-        (new CommandTester($command))->execute(['--documentsToIndex' => 10]);
+        (new CommandTester($command))->execute(['--documentsToIndex' => $documentsToIndex]);
     }
 }

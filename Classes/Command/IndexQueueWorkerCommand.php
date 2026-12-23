@@ -270,21 +270,18 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         $this->io->text('Start indexing');
         $this->io->newLine();
 
+        // The content that showed a waiting file can be restricted by now
         $queueItems = $this->queueItemRepository
-            ->findAllLimited($documentsToIndex);
+            ->findAllLimited(
+                $documentsToIndex,
+                $shownFilesAreKnown ? null : FileIndexer::TABLE,
+            );
 
         $progressBar = $this->io->createProgressBar($queueItems->count());
         $progressBar->start();
 
         /** @var QueueItem $item */
         foreach ($queueItems as $item) {
-            // The content that showed the file can be restricted by now
-            if (!$shownFilesAreKnown && ($item->getTableName() === FileIndexer::TABLE)) {
-                $progressBar->advance();
-
-                continue;
-            }
-
             // A record that was closed after it was queued is removed and never indexed.
             // The check runs by UID, because the record may be hidden or expired as well.
             if ($this->isClosedOrUnknown($item)) {

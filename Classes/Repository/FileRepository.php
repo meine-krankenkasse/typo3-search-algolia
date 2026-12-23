@@ -281,7 +281,7 @@ readonly class FileRepository
     /**
      * Returns the files that the given content elements show, embedded or linked.
      *
-     * Links are taken from the reference index of TYPO3.
+     * Links are taken from the reference index of TYPO3. Files marked as missing are left out.
      *
      * @param int[]    $contentUids       The content elements
      * @param string[] $allowedExtensions The file extensions to return, in lower case
@@ -315,6 +315,7 @@ readonly class FileRepository
                         'f.uid',
                         $queryBuilder->createNamedParameter($block, ArrayParameterType::INTEGER),
                     ),
+                    $queryBuilder->expr()->eq('f.missing', 0),
                     $queryBuilder->expr()->eq('m.sys_language_uid', 0),
                     $queryBuilder->expr()->eq('m.t3ver_wsid', 0),
                 )

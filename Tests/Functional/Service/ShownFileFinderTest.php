@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\FileRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 
+use function array_keys;
 use function sort;
 use function time;
 
@@ -223,7 +225,7 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Provides changes that take the content element or the file reference out of sight.
+     * Provides changes that take the content element, the file reference or the file out of sight.
      *
      * @return array<string, array{string, int, array<string, int|string>}>
      */
@@ -241,7 +243,39 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
             'deleted file reference'          => ['sys_file_reference', 1, ['deleted' => 1]],
             'file reference in a workspace'   => ['sys_file_reference', 1, ['t3ver_wsid' => 1]],
             'file reference of another table' => ['sys_file_reference', 1, ['tablenames' => 'pages']],
+            'file missing on the disk'        => ['sys_file', 1, ['missing' => 1]],
         ];
+    }
+
+    /**
+     * Tests that the files of all content elements are found when there are more content
+     * elements and files than one query takes.
+     */
+    #[Test]
+    public function theFilesOfMoreContentThanOneQueryTakesAreFound(): void
+    {
+        $count = Constants::IN_LIST_BLOCK_SIZE + 1;
+        $rows  = [];
+
+        for ($uid = 1001; $uid < 1001 + $count; ++$uid) {
+            $rows['tt_content'][]         = ['uid' => $uid, 'pid' => 2, 'CType' => 'text'];
+            $rows['sys_file'][]           = ['uid' => $uid, 'storage' => 1, 'extension' => 'pdf'];
+            $rows['sys_file_metadata'][]  = ['uid' => $uid, 'file' => $uid];
+            $rows['sys_file_reference'][] = [
+                'uid_local'   => $uid,
+                'uid_foreign' => $uid,
+                'tablenames'  => 'tt_content',
+                'fieldname'   => 'media',
+            ];
+        }
+
+        foreach ($rows as $tableName => $tableRows) {
+            $this->getConnectionPool()
+                ->getConnectionForTable($tableName)
+                ->bulkInsert($tableName, $tableRows, array_keys($tableRows[0]));
+        }
+
+        self::assertCount($count, $this->findMetadataUids());
     }
 
     /**

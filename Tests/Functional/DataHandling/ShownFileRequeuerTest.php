@@ -34,6 +34,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use TYPO3\CMS\Core\Registry;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 
 use function array_unique;
@@ -85,8 +86,8 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
 
         $this->emptyQueue();
-        $this->requeue();
 
+        self::assertTrue($this->requeue(), 'The shown files are known without a change too');
         self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
         self::assertSame([], $this->removals);
     }
@@ -134,6 +135,33 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame([], $this->removals);
+    }
+
+    /**
+     * Tests that a shown file whose folder is gone from the disk does not end the call, so that
+     * the document of another file that is no longer shown is removed.
+     */
+    #[Test]
+    public function aFileWithoutItsFolderDoesNotEndTheCall(): void
+    {
+        $this->createFile('docs/collected.pdf');
+        $this->createFolderCollection(true);
+
+        $gone      = $this->createFile('old/gone.pdf');
+        $withdrawn = $this->createFile('withdrawn.pdf');
+        $this->embedFile($gone, 1);
+        $this->embedFile($withdrawn, 2);
+        $this->requeue();
+
+        GeneralUtility::rmdir($this->instancePath . '/fileadmin/old', true);
+        $this->changeRecord('tt_content', 1, ['hidden' => 1]);
+        $this->changeRecord('tt_content', 2, ['hidden' => 1]);
+        $this->requeue();
+
+        self::assertSame(
+            [[$this->getMetadataUid($gone), $this->getMetadataUid($withdrawn)]],
+            $this->removals,
+        );
     }
 
     /**
@@ -289,6 +317,21 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame($isKept, in_array($metadataUid, $this->fetchQueuedRecordUids('sys_file_metadata'), true));
+    }
+
+    /**
+     * Tests that a waiting file whose metadata does not exist any more leaves the queue.
+     */
+    #[Test]
+    public function aQueuedFileWithoutMetadataLeavesTheQueue(): void
+    {
+        $this->get(QueueItemRepository::class)
+            ->insert(['table_name' => 'sys_file_metadata', 'record_uid' => 999, 'service_uid' => 4]);
+
+        $this->requeue();
+
+        self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([[999]], $this->removals);
     }
 
     /**

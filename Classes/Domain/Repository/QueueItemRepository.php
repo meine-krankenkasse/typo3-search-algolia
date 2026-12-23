@@ -156,16 +156,27 @@ class QueueItemRepository extends Repository
      * This method is primarily used by the IndexQueueWorkerCommand to retrieve
      * batches of queue items for processing during scheduled indexing runs.
      *
-     * @param int $limit The maximum number of queue items to retrieve
+     * @param int         $limit             The maximum number of queue items to retrieve
+     * @param string|null $excludedTableName The table whose items are left out, none if omitted
      *
      * @return QueryResultInterface<int, QueueItem> Collection of queue items ready for processing
      */
-    public function findAllLimited(int $limit): QueryResultInterface
-    {
-        $query = $this->createQuery();
+    public function findAllLimited(
+        int $limit,
+        ?string $excludedTableName = null,
+    ): QueryResultInterface {
+        $query      = $this->createQuery();
+        $constraint = $query->equals('action', QueueItem::ACTION_INDEX);
+
+        if ($excludedTableName !== null) {
+            $constraint = $query->logicalAnd(
+                $constraint,
+                $query->logicalNot($query->equals('tableName', $excludedTableName)),
+            );
+        }
 
         return $query
-            ->matching($query->equals('action', QueueItem::ACTION_INDEX))
+            ->matching($constraint)
             ->setLimit($limit)
             ->setOrderings(
                 [
