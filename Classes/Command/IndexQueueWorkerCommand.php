@@ -378,7 +378,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(
-                'A queue item was kept, because the access to its record is unknown',
+                'The access to the record of a queue item could not be decided completely',
                 [
                     'tableName' => $item->getTableName(),
                     'recordUid' => $item->getRecordUid(),
@@ -386,7 +386,12 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 ],
             );
 
-            return true;
+            $closed = $exception->getClosedRecordUids();
+
+            // Nothing is known about the record, so its queue item and its document stay
+            if ($closed === []) {
+                return true;
+            }
         }
 
         if ($closed === []) {

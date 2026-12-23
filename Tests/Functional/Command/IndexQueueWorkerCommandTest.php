@@ -276,6 +276,37 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that the document of a queued content element that a listener excluded is removed
+     * although a listener fails for the element afterwards.
+     */
+    #[Test]
+    public function anExcludedContentElementIsRemovedWhenAListenerFailsAfterwards(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): never {
+                $event->exclude();
+
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $this->runWorker($this->createRecordHandler($engine));
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
      * Queues the open removal of a record.
      *
      * @param string $tableName  The table of the record
