@@ -152,11 +152,7 @@ Records are indexed through the indexing queue:
 
     A removal cannot reach an indexing service that is hidden or deleted. The document can then stay in the index of that service, whether its queue item stays or the worker drops it with a warning. To remove such documents, show a hidden service again and rebuild the index as described in :ref:`the chapter on restricted content <configuration-restricted-content>`. For a deleted service, rebuild the index the same way. Clearing it removes these documents too, as long as a search engine record that is not hidden still names that index. Otherwise clear the index in the Algolia dashboard. A removal for an indexing service whose search engine record is gone is not queued, and its document stays in the index until the index is cleared and built again. If several indexing services of a table write to the same index, an open removal of one of them can remove a document that another one has written since. Save the record again in this case.
 
-    A record with a start time in the future or an end time in the past, for
-    example a page or content element, is not accepted by the indexer, so
-    its document is removed when it is saved. It is not queued again when
-    the start time is reached. Save it again or queue the records anew
-    after the start time.
+    A record with a start time in the future or an end time in the past, for example a page or content element, is not accepted by the indexer, so its document is removed when it is saved. The queue worker handles a record whose start time was reached since its previous run like a saved one, so it is queued without an editor doing anything. The first run of the worker only remembers its time. If a record started before that first run, save it again or queue the records anew. Do the same for a record that the log names because the access to it was unknown when it started.
 
     A save that leaves a page enabled removes the document of the saved
     record itself, in the cases named above, and not the ones of the subpages
@@ -234,12 +230,5 @@ Records are indexed through the indexing queue:
     a category in another way, for example through a plain column, by
     listening to the event
     ``MeineKrankenkasse\Typo3SearchAlgolia\Event\CollectCategoryRecordsEvent``.
-*   The :guilabel:`Queue` backend module queues all records of the
-    selected indexing services. It skips hidden subpages of the pages
-    selected in :guilabel:`Pages (recursively)`, together with their
-    subpages and the records on them.
-*   The console command ``mkk:queue:index:worker``, usually run as a
-    scheduler task, processes the queue and sends the records to Algolia.
-    A record that Algolia rejects as too big is logged as a warning and
-    removed from the queue without being indexed, so that it does not fail
-    again on every run.
+*   The :guilabel:`Queue` backend module queues all records of the selected indexing services. It skips hidden subpages of the pages selected in :guilabel:`Pages (recursively)`, together with their subpages and the records on them. It also skips everything below a subpage that is outside of its publication window and has :guilabel:`Extend to Subpages` enabled.
+*   The console command ``mkk:queue:index:worker``, usually run as a scheduler task, queues the records whose start time was reached since its previous run, processes the queue and sends the records to Algolia. A record that Algolia rejects as too big is logged as a warning and removed from the queue without being indexed, so that it does not fail again on every run.

@@ -34,7 +34,8 @@ use function is_string;
  * Event listener for handling record creation and update operations in the search indexing system.
  *
  * This listener responds to DataHandlerRecordUpdateEvent events that are dispatched
- * when records are created or modified in the TYPO3 backend or through the DataHandler API.
+ * when records are created or modified in the TYPO3 backend or through the DataHandler API,
+ * and by the queue worker when the start time of a record was reached.
  * It ensures that the search index is updated to reflect the changes to the record.
  *
  * The listener performs the following tasks:

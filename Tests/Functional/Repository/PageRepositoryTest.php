@@ -149,6 +149,27 @@ final class PageRepositoryTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that getPageIdsRecursive() leaves out what lies below a page that is outside of
+     * its publication window, only if that page extends its state and only on request.
+     */
+    #[Test]
+    public function getPageIdsRecursiveStopsBelowAPageThatHidesItsSubpages(): void
+    {
+        $this->insertPage(['uid' => 50, 'pid' => 0]);
+        $this->insertPage(['uid' => 51, 'pid' => 50, 'endtime' => 1000, 'extendToSubpages' => 1]);
+        $this->insertPage(['uid' => 52, 'pid' => 51]);
+
+        self::assertSame([51], $this->subject->getPageIdsRecursive([50], 99, false, true));
+        self::assertSame([51, 52], $this->subject->getPageIdsRecursive([50], 99, false));
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('pages')
+            ->update('pages', ['extendToSubpages' => 0], ['uid' => 51]);
+
+        self::assertSame([51, 52], $this->subject->getPageIdsRecursive([50], 99, false, true));
+    }
+
+    /**
      * Tests that getPageIdsRecursive() always excludes Backend User
      * Section pages (doktype=6) from the result set.
      */
