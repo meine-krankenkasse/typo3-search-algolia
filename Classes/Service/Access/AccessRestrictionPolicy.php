@@ -12,7 +12,11 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Access;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Override;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\EventDispatcher\ListenerProviderInterface;
 use Throwable;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Database\Connection;
@@ -24,6 +28,7 @@ use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_chunk;
+use function array_diff;
 use function array_filter;
 use function array_flip;
 use function array_intersect;
@@ -39,7 +44,8 @@ use function is_array;
 use function is_string;
 
 /**
- * Decides from the database which records an anonymous frontend visitor cannot see.
+ * Decides from the database which records an anonymous frontend visitor cannot see, and asks
+ * the listeners of a site which content elements it keeps out of the index.
  *
  * No result is kept between two calls, because a save can change the access of a
  * whole page tree at any time.
@@ -51,7 +57,7 @@ use function is_string;
 final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyInterface
 {
     /**
-     * The key of the extension configuration that switches the policy off.
+     * The key of the extension configuration that lets restricted records into the index.
      */
     private const string OPTION = 'excludeRestrictedContent';
 
@@ -77,22 +83,62 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     /**
      * Initializes the policy.
      *
-     * @param ConnectionPool         $connectionPool         The database connection pool
-     * @param ExtensionConfiguration $extensionConfiguration The configuration of the extensions
+     * @param ConnectionPool            $connectionPool         The database connection pool
+     * @param ExtensionConfiguration    $extensionConfiguration The configuration of the extensions
+     * @param EventDispatcherInterface  $eventDispatcher        The dispatcher that lets a site decide per content element
+     * @param ListenerProviderInterface $listenerProvider       The provider that knows whether a site does so
      */
     public function __construct(
         private ConnectionPool $connectionPool,
         private ExtensionConfiguration $extensionConfiguration,
+        private EventDispatcherInterface $eventDispatcher,
+        private ListenerProviderInterface $listenerProvider,
     ) {
     }
 
     /**
-     * Tells whether closed records are kept out of the search index.
+     * Tells whether any records are kept out of the search index, because they are
+     * restricted or because a listener decides about content elements.
      *
-     * @return bool FALSE only if the option is configured as zero or false
+     * @return bool FALSE only if the option is configured as zero or false and no listener is registered
      */
     #[Override]
     public function isEnabled(): bool
+    {
+        return $this->excludesRestrictedRecords()
+            || $this->hasContentElementListener();
+    }
+
+    /**
+     * Tells whether a listener decides which content elements are in the index.
+     *
+     * @return bool TRUE if a listener of BeforeContentElementIndexedEvent is registered
+     */
+    #[Override]
+    public function hasContentElementListener(): bool
+    {
+        $listeners = $this->listenerProvider
+            ->getListenersForEvent(new BeforeContentElementIndexedEvent([]));
+
+        try {
+            foreach ($listeners as $ignored) {
+                return true;
+            }
+        } catch (Throwable) {
+            // The loop builds the listener. One that cannot be built is registered all the
+            // same, and the dispatch reports its failure.
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Tells whether the records an anonymous visitor cannot see are kept out of the index.
+     *
+     * @return bool FALSE only if the option is configured as zero or false
+     */
+    private function excludesRestrictedRecords(): bool
     {
         try {
             $configuration = $this->extensionConfiguration->get(Constants::EXTENSION_NAME);
@@ -118,14 +164,14 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * A backend user section, and a restricted page that extends to its subpages, close
      * everything below them, across site roots and whatever their visibility is.
      *
-     * @return array<int, true> The closed pages as keys, empty while the policy is disabled
+     * @return array<int, true> The closed pages as keys, empty while restricted records are indexed
      *
      * @throws AccessRestrictionException If the pages cannot be read
      */
     #[Override]
     public function findClosedPageUids(): array
     {
-        if (!$this->isEnabled()) {
+        if (!$this->excludesRestrictedRecords()) {
             return [];
         }
 
@@ -145,12 +191,15 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     }
 
     /**
-     * Returns those of the given records an anonymous visitor cannot see.
+     * Returns those of the given records an anonymous visitor cannot see, and the content
+     * elements that a listener excludes.
      *
      * A record is closed by its own frontend groups or by those of its default language
-     * record. A content element is closed on a closed page as well, and inside a closed
+     * record. A content element is closed on a closed page as well, and inside a restricted
      * parent, which is a container or a record that holds it by an inline relation. A page
-     * that holds it is closed by the pages above it as well. Files are never closed.
+     * that holds it is closed by the pages above it as well. Files are never closed. A
+     * listener is asked about each content element that is visible and not closed already,
+     * also while restricted records are indexed.
      *
      * @param string           $tableName      The table of the records
      * @param int[]            $recordUids     The records to decide
@@ -158,7 +207,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      *
      * @return int[] The closed records, empty while the policy is disabled
      *
-     * @throws AccessRestrictionException If the records cannot be read
+     * @throws AccessRestrictionException If the records cannot be read or a listener fails
      */
     #[Override]
     public function findClosedRecordUids(
@@ -166,13 +215,105 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
         array $recordUids,
         array $closedPageUids,
     ): array {
-        if (
-            ($recordUids === [])
-            || !$this->isEnabled()
-        ) {
+        if ($recordUids === []) {
             return [];
         }
 
+        $closed = $this->excludesRestrictedRecords()
+            ? $this->findRestrictedRecordUids($tableName, $recordUids, $closedPageUids)
+            : [];
+
+        if (
+            ($tableName !== 'tt_content')
+            || !$this->hasContentElementListener()
+        ) {
+            return $closed;
+        }
+
+        return [
+            ...$closed,
+            ...$this->findExcludedContentUids($recordUids, $closed),
+        ];
+    }
+
+    /**
+     * Returns those of the given content elements that a listener excludes.
+     *
+     * No listener is asked about an element that is deleted, hidden or outside of its
+     * publication window, because the indexers reject it anyway.
+     *
+     * @param int[] $contentUids The content elements to decide
+     * @param int[] $closed      Those of them that are closed already, for which no listener is asked
+     *
+     * @return int[] The excluded content elements
+     *
+     * @throws AccessRestrictionException If the content elements cannot be read or a listener fails
+     */
+    private function findExcludedContentUids(
+        array $contentUids,
+        array $closed,
+    ): array {
+        $excluded  = [];
+        $invisible = [];
+        $undecided = array_diff($contentUids, $closed);
+
+        try {
+            foreach (array_chunk($undecided, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+                $visibleRows = [];
+
+                // Sorted out before a listener is asked, because one that fails ends the loop
+                foreach ($this->findRows('tt_content', ['*'], $block) as $row) {
+                    if (
+                        ((int) $row['deleted'] === 1)
+                        || PublicationWindow::isHiddenOrOutside($row)
+                    ) {
+                        $invisible[] = (int) $row['uid'];
+                    } else {
+                        $visibleRows[] = $row;
+                    }
+                }
+
+                foreach ($visibleRows as $row) {
+                    $event = new BeforeContentElementIndexedEvent($row);
+
+                    try {
+                        $this->eventDispatcher->dispatch($event);
+                    } finally {
+                        // An exclusion is final, also when a listener fails after it
+                        if ($event->isExcluded()) {
+                            $excluded[] = (int) $row['uid'];
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $exception) {
+            throw new AccessRestrictionException(
+                'It could not be determined which content elements a listener excludes.',
+                1795000004,
+                $exception,
+                [...$closed, ...$excluded, ...$invisible],
+            );
+        }
+
+        return $excluded;
+    }
+
+    /**
+     * Returns those of the given records an anonymous visitor cannot see.
+     *
+     * @param string           $tableName      The table of the records
+     * @param int[]            $recordUids     The records to decide
+     * @param array<int, true> $closedPageUids The closed pages
+     *
+     * @return int[] The restricted records
+     *
+     * @throws AccessRestrictionException If the records cannot be read
+     */
+    private function findRestrictedRecordUids(
+        string $tableName,
+        array $recordUids,
+        array $closedPageUids,
+    ): array {
         if ($tableName === 'pages') {
             return array_values(
                 array_filter(
@@ -218,7 +359,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * @param string $tableName  The table of the records
      * @param int[]  $recordUids The records whose content is looked for
      *
-     * @return int[] The contained content elements, empty while the policy is disabled
+     * @return int[] The contained content elements, empty while restricted records are indexed
      *
      * @throws AccessRestrictionException If the content elements cannot be read
      */
@@ -229,7 +370,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     ): array {
         if (
             ($recordUids === [])
-            || !$this->isEnabled()
+            || !$this->excludesRestrictedRecords()
         ) {
             return [];
         }
@@ -703,16 +844,17 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     }
 
     /**
-     * Returns those of the given content elements whose parent record is closed.
+     * Returns those of the given content elements whose parent record is restricted.
      *
-     * The parent is judged like any record, so a container inside a restricted container is
-     * closed as well. A chain of parents longer than the depth limit cannot be judged, so
-     * the elements below it are closed, which also ends a ring of parents.
+     * The parent is judged by the restriction rules alone, no listener is asked about it. A
+     * container inside a restricted container is restricted as well. A chain of parents
+     * longer than the depth limit cannot be judged, so the elements below it are closed,
+     * which also ends a ring of parents.
      *
-     * @param list<array{string, string, string, string}> $relations      The parent relations of the content table
-     * @param array<int, array<string, int|string|null>>  $rows           The content elements with the fields of the relations
-     * @param array<int, true>                            $closedPageUids The closed pages
-     * @param int                                         $depth          The number of parents that were followed to reach these rows
+     * @param list<array{string, string, string, string}>      $relations      The parent relations of the content table
+     * @param array<int, array<string, int|float|string|null>> $rows           The content elements with the fields of the relations
+     * @param array<int, true>                                 $closedPageUids The closed pages
+     * @param int                                              $depth          The number of parents that were followed to reach these rows
      *
      * @return array<int, true> The closed content elements as keys
      */
@@ -783,7 +925,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * @param string[] $fields     The fields to read
      * @param int[]    $recordUids The records to read
      *
-     * @return array<int, array<string, int|string|null>> The rows
+     * @return array<int, array<string, int|float|string|null>> The rows
      */
     private function findRows(string $tableName, array $fields, array $recordUids): array
     {
@@ -797,7 +939,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             ->getRestrictions()
             ->removeAll();
 
-        /** @var array<int, array<string, int|string|null>> $rows */
+        /** @var array<int, array<string, int|float|string|null>> $rows */
         $rows = $queryBuilder
             ->select(...$fields)
             ->from($tableName)

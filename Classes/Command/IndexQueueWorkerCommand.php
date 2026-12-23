@@ -86,8 +86,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * @param IndexingServiceRepository             $indexingServiceRepository Repository for indexing service configurations
      * @param QueueStatusServiceInterface           $queueStatusService        Service for tracking indexing execution status
      * @param IndexerFactory                        $indexerFactory            Factory for creating indexer instances
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
-     *                                                                         anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed, none if omitted
      * @param RecordHandlerInterface|null           $recordHandler             Removes the documents of closed records,
      *                                                                         of records that cannot be read and
      *                                                                         of open removals
@@ -237,8 +236,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 5. Displays a success message upon completion
      *
      * A record that the search engine rejects as too big is logged and removed
-     * from the queue without being indexed. A record that is closed to anonymous
-     * visitors is not indexed, and its document is removed from every available
+     * from the queue without being indexed. A record that is closed
+     * is not indexed, and its document is removed from every available
      * indexing service. An item whose handling failed for an environment reason,
      * such as a failed database query or a failed removal request, stays in the
      * queue and is handled again by a later run that reaches it. A record that
@@ -351,8 +350,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
     }
 
     /**
-     * Tells whether a queue item must not be indexed because its record is closed to
-     * anonymous visitors, or because that cannot be decided. A closed record is removed
+     * Tells whether a queue item must not be indexed because its record is closed,
+     * or because that cannot be decided. A closed record is removed
      * from the index, and its queue item stays when that failed.
      *
      * @param QueueItem $item The queue item
@@ -379,7 +378,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
             );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(
-                'A queue item was kept, because the access to its record is unknown',
+                'The access to the record of a queue item could not be decided completely',
                 [
                     'tableName' => $item->getTableName(),
                     'recordUid' => $item->getRecordUid(),
@@ -387,7 +386,12 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 ],
             );
 
-            return true;
+            $closed = $exception->getClosedRecordUids();
+
+            // Nothing is known about the record, so its queue item and its document stay
+            if ($closed === []) {
+                return true;
+            }
         }
 
         if ($closed === []) {

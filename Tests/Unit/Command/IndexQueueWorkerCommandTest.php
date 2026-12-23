@@ -54,6 +54,7 @@ use function preg_quote;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(IndexQueueWorkerCommand::class)]
+#[UsesClass(AccessRestrictionException::class)]
 #[UsesClass(QueueItem::class)]
 #[UsesClass(IndexingService::class)]
 final class IndexQueueWorkerCommandTest extends TestCase

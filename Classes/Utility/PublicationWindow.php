@@ -43,8 +43,8 @@ final class PublicationWindow
     /**
      * Tells whether a record is hidden, or has not started or has ended at the given time.
      *
-     * @param array<string, int|string|null> $record The record, with the fields hidden, starttime and endtime
-     * @param int|null                       $now    The time to decide for, the current time if omitted
+     * @param array<string, int|float|string|null> $record The record, with the fields hidden, starttime and endtime
+     * @param int|null                             $now    The time to decide for, the current time if omitted
      *
      * @return bool TRUE if the record is hidden or outside of its publication window
      */
@@ -59,8 +59,8 @@ final class PublicationWindow
     /**
      * Tells whether a record has not started or has ended at the given time.
      *
-     * @param array<string, int|string|null> $record The record, with the fields starttime and endtime
-     * @param int|null                       $now    The time to decide for, the current time if omitted
+     * @param array<string, int|float|string|null> $record The record, with the fields starttime and endtime
+     * @param int|null                             $now    The time to decide for, the current time if omitted
      *
      * @return bool TRUE if the record is outside of its publication window
      */

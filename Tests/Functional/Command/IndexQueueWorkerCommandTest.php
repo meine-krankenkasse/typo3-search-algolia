@@ -17,14 +17,17 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -44,6 +47,8 @@ use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 #[CoversClass(IndexQueueWorkerCommand::class)]
 final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 {
+    use RegistersContentElementListenerTrait;
+
     /**
      * Imports a visible content element and its indexing service.
      */
@@ -207,6 +212,101 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a queued content element that a listener excludes is not indexed, and that
+     * its document is removed.
+     */
+    #[Test]
+    public function aQueuedContentElementThatAListenerExcludesIsRemoved(): void
+    {
+        $this->excludeContentElements([1]);
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::never())
+            ->method('indexRecord');
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker($this->createRecordHandler($engine), $indexerFactory);
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the document of a queued content element that is hidden is removed although
+     * a listener fails for it, because no visitor can see the element.
+     */
+    #[Test]
+    public function aHiddenContentElementIsRemovedWhenAListenerFails(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['hidden' => 1], ['uid' => 1]);
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $this->runWorker($this->createRecordHandler($engine));
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the document of a queued content element that a listener excluded is removed
+     * although a listener fails for the element afterwards.
+     */
+    #[Test]
+    public function anExcludedContentElementIsRemovedWhenAListenerFailsAfterwards(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): never {
+                $event->exclude();
+
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->get(QueueItemRepository::class)->insert(
+            ['table_name' => 'tt_content', 'record_uid' => 1, 'service_uid' => 2],
+        );
+
+        $engine = $this->createMock(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->expects(self::once())
+            ->method('deleteManyFromIndex')
+            ->with('tt_content', [1]);
+
+        $this->runWorker($this->createRecordHandler($engine));
+
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
      * Queues the open removal of a record.
      *
      * @param string $tableName  The table of the record
@@ -273,6 +373,7 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             $this->get(IndexingServiceRepository::class),
             $this->get(QueueStatusServiceInterface::class),
             $indexerFactory ?? $this->get(IndexerFactory::class),
+            accessRestrictionPolicy: $this->get(AccessRestrictionPolicyInterface::class),
             recordHandler: $recordHandler,
         );
         $command->setName('mkk:queue:index:worker');

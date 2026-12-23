@@ -45,7 +45,7 @@ use function in_array;
  * - Last changed timestamp (for sorting and filtering by modification date)
  * - Page URL (for linking to the page in search results)
  * - Page content (optionally, by aggregating content from the content elements on the page
- *   that anonymous visitors can see)
+ *   that are not closed)
  *
  * The content aggregation is particularly important for full-text search, as it allows
  * users to find pages based on the text within their content elements, not just the
@@ -91,8 +91,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * @param SiteFinder                            $siteFinder              The TYPO3 site finder service
      * @param PageContentElementResolverInterface   $contentElementResolver  The resolver of the elements taken for a page
      * @param TypoScriptServiceInterface            $typoScriptService       The service for accessing TypoScript configuration
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which content elements are closed
-     *                                                                       to anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which content elements are closed, none if omitted
      */
     public function __construct(
         private readonly SiteFinder $siteFinder,
@@ -118,7 +117,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *    - Page URL (for linking to the page in search results)
      * 6. If the indexing service is configured to include content elements,
      *    adds the aggregated content from the content elements on the page that
-     *    anonymous visitors can see
+     *    are not closed
      *
      * These enhancements make page search results more useful by providing both
      * the necessary metadata for display and filtering, as well as the actual
@@ -257,7 +256,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
 
     /**
      * Aggregates and processes the content from the content elements on a page that
-     * anonymous visitors can see.
+     * are not closed.
      *
      * This helper method retrieves the content elements on the specified page,
      * extracts their content, and combines it into a single text string for
@@ -266,7 +265,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      * 1. Resolving the elements, where the colPos values excluded via TypoScript only let
      *    inline children in
      * 2. Filtering elements by content element type (indexing service) and, while closed
-     *    records are excluded, leaving out those closed to anonymous visitors. The content
+     *    records are excluded, leaving out the closed ones. The content
      *    stays empty when it cannot be decided which elements are closed
      * 3. Extracting content from specific fields of each content element based on TypoScript configuration
      * 4. Cleaning and normalizing the content using ContentExtractor
@@ -278,7 +277,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
      *
      * @param int $pageId The ID of the page to extract content from
      *
-     * @return string|null The combined and processed content from the content elements that anonymous visitors can see, or null if empty
+     * @return string|null The combined and processed content from the content elements that are not closed, or null if empty
      *
      * @throws Exception If a database error occurs during content retrieval
      */
@@ -315,7 +314,7 @@ class UpdateAssembledPageDocumentEventListener implements LoggerAwareInterface
 
     /**
      * Returns the content elements taken for a page that are of one of the selected
-     * types and that an anonymous visitor can see.
+     * types and that are not closed.
      *
      * Nothing is returned when it cannot be decided which elements are closed.
      *

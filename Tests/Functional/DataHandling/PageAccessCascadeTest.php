@@ -13,14 +13,18 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\DataHandling;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\PageAccessCascade;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\RecordRepositoryInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersEventListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 use function sort;
 
@@ -35,6 +39,8 @@ use function sort;
 #[CoversClass(PageAccessCascade::class)]
 final class PageAccessCascadeTest extends AbstractFunctionalTestCase
 {
+    use RegistersEventListenerTrait;
+
     /**
      * The removed records by table.
      *
@@ -281,12 +287,50 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a listener that fails for an open element does not keep the restricted
+     * records in the index, on the closed page or beside the open element, and that the
+     * failure is logged.
+     */
+    #[Test]
+    public function applyRemovesTheRestrictedRecordsWhenAListenerFails(): void
+    {
+        $this->addElement(40, 3);
+        $this->addElement(41, 3, 0, '3');
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(
+                self::anything(),
+                self::callback(
+                    static fn (array $context): bool => ($context['pageUid'] === 2)
+                        && ($context['exception'] instanceof AccessRestrictionException),
+                ),
+            );
+
+        $this->subject(null, $logger)->apply(2, 1);
+
+        self::assertSame([2, 15], $this->removed['pages']);
+        self::assertSame([3, 41], $this->removed['tt_content']);
+        self::assertSame([], $this->queued);
+    }
+
+    /**
      * Creates the cascade with a recording record handler.
      *
      * @param AccessRestrictionPolicyInterface|null $policy The policy, the one of the container if omitted
+     * @param LoggerInterface|null                  $logger The logger, none if omitted
      */
-    private function subject(?AccessRestrictionPolicyInterface $policy = null): PageAccessCascade
-    {
+    private function subject(
+        ?AccessRestrictionPolicyInterface $policy = null,
+        ?LoggerInterface $logger = null,
+    ): PageAccessCascade {
         $recordHandler = self::createStub(RecordHandlerInterface::class);
         $recordHandler->method('removeClosedRecords')
             ->willReturnCallback(
@@ -316,6 +360,7 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
             $recordHandler,
             $this->get(RecordRepositoryInterface::class),
             $this->getConnectionPool(),
+            $logger,
         );
     }
 
@@ -336,14 +381,27 @@ final class PageAccessCascadeTest extends AbstractFunctionalTestCase
     /**
      * Adds a content element.
      *
-     * @param int $uid     The UID
-     * @param int $pid     The page
-     * @param int $endtime The end of the publication window
+     * @param int    $uid           The UID
+     * @param int    $pid           The page
+     * @param int    $endtime       The end of the publication window
+     * @param string $frontendGroup The frontend groups
      */
-    private function addElement(int $uid, int $pid, int $endtime = 0): void
-    {
+    private function addElement(
+        int $uid,
+        int $pid,
+        int $endtime = 0,
+        string $frontendGroup = '',
+    ): void {
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
-            ->insert('tt_content', ['uid' => $uid, 'pid' => $pid, 'endtime' => $endtime]);
+            ->insert(
+                'tt_content',
+                [
+                    'uid'      => $uid,
+                    'pid'      => $pid,
+                    'endtime'  => $endtime,
+                    'fe_group' => $frontendGroup,
+                ],
+            );
     }
 }

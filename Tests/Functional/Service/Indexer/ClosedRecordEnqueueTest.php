@@ -178,6 +178,14 @@ final class ClosedRecordEnqueueTest extends AbstractFunctionalTestCase
             {
                 return $this->inner->findContainedContentUids($tableName, $recordUids);
             }
+
+            /**
+             * Answers like the wrapped policy.
+             */
+            public function hasContentElementListener(): bool
+            {
+                return $this->inner->hasContentElementListener();
+            }
         };
 
         $connectionPool = $this->getConnectionPool();

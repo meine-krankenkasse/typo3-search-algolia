@@ -11,17 +11,26 @@ declare(strict_types=1);
 
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\Access;
 
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicy;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use TypeError;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\EventDispatcher\ListenerProvider;
 
 use function array_keys;
+use function array_map;
+use function count;
+use function range;
 use function sort;
 
 /**
@@ -33,8 +42,11 @@ use function sort;
  */
 #[CoversClass(AccessRestrictionPolicy::class)]
 #[CoversClass(AccessRestrictionException::class)]
+#[UsesClass(BeforeContentElementIndexedEvent::class)]
 final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
 {
+    use RegistersContentElementListenerTrait;
+
     /**
      * The policy as the container builds it.
      */
@@ -168,6 +180,180 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         sort($closed);
 
         self::assertSame([2, 3], $closed);
+    }
+
+    /**
+     * Tests that a content element is closed when a listener excludes it, next to those that
+     * are restricted, and that the listener gets the full row of each other element once.
+     */
+    #[Test]
+    public function findClosedRecordUidsClosesTheContentElementsAListenerExcludes(): void
+    {
+        $headers = [];
+
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event) use (&$headers): void {
+                $element = $event->getElement();
+
+                self::assertArrayHasKey('CType', $element);
+
+                $headers[(int) $element['uid']][] = $element['header'];
+
+                if ((int) $element['uid'] === 7) {
+                    $event->exclude();
+                }
+            },
+        );
+
+        $closed = $this->subject->findClosedRecordUids('tt_content', [1, 2, 7], []);
+        sort($closed);
+
+        self::assertSame([2, 7], $closed);
+        self::assertSame([1 => ['Open'], 7 => ['Translation of a missing element']], $headers);
+    }
+
+    /**
+     * Tests that a listener decides about content elements while restricted records are
+     * indexed, and that such records stay open then.
+     */
+    #[Test]
+    public function aListenerDecidesWhileTheOptionIsDisabled(): void
+    {
+        $this->addContainerParentField();
+        $this->insertContent(20, '', 2);
+        $this->setOption('0');
+        $this->excludeContentElements([1, 3]);
+
+        self::assertTrue($this->subject->isEnabled());
+        self::assertSame([], $this->subject->findClosedPageUids());
+        self::assertSame([], $this->subject->findContainedContentUids('tt_content', [2]));
+        self::assertSame([1, 3], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3], []));
+        self::assertSame([], $this->subject->findClosedRecordUids('pages', [1, 2], [2 => true]));
+    }
+
+    /**
+     * Tests that no listener is asked about a content element that no visitor can see.
+     */
+    #[Test]
+    public function findClosedRecordUidsAsksNoListenerAboutAnInvisibleElement(): void
+    {
+        $this->setOption('0');
+        $this->excludeContentElements([1, 2, 3, 4, 7]);
+
+        $connection = $this->getConnectionPool()->getConnectionForTable('tt_content');
+        $connection->update('tt_content', ['hidden' => 1], ['uid' => 1]);
+        $connection->update('tt_content', ['deleted' => 1], ['uid' => 2]);
+        $connection->update('tt_content', ['starttime' => 4102444800], ['uid' => 3]);
+        $connection->update('tt_content', ['endtime' => 1000], ['uid' => 4]);
+
+        self::assertSame([7], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3, 4, 7], []));
+    }
+
+    /**
+     * Tests that the policy tells whether a listener decides about content elements.
+     */
+    #[Test]
+    public function hasContentElementListenerTellsWhetherAListenerIsRegistered(): void
+    {
+        self::assertFalse($this->subject->hasContentElementListener());
+
+        $this->excludeContentElements([]);
+
+        self::assertTrue($this->subject->hasContentElementListener());
+    }
+
+    /**
+     * Tests that an element that was excluded is reported as closed although a listener
+     * fails for the same element afterwards.
+     */
+    #[Test]
+    public function anExclusionIsKeptWhenAListenerFailsForTheSameElement(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): never {
+                $event->exclude();
+
+                throw new TypeError('The rule cannot be read');
+            },
+        );
+
+        try {
+            $this->subject->findClosedRecordUids('tt_content', [1, 7], []);
+            self::fail('The failing listener left no exception.');
+        } catch (AccessRestrictionException $exception) {
+            self::assertSame([1], $exception->getClosedRecordUids());
+        }
+    }
+
+    /**
+     * Tests that a listener that fails leaves the decision open, that its own error is kept
+     * for the log, and that the elements known to be closed by then are reported all the same.
+     */
+    #[Test]
+    public function aFailingListenerThrowsTheExceptionOfThePolicy(): void
+    {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): void {
+                if ((int) $event->getElement()['uid'] === 7) {
+                    throw new TypeError('The rule cannot be read');
+                }
+
+                $event->exclude();
+            },
+        );
+
+        try {
+            $this->subject->findClosedRecordUids('tt_content', [1, 2, 7], []);
+            self::fail('The failing listener was not reported');
+        } catch (AccessRestrictionException $exception) {
+            self::assertInstanceOf(TypeError::class, $exception->getPrevious());
+            self::assertSame([2, 1], $exception->getClosedRecordUids());
+        }
+    }
+
+    /**
+     * Tests that a listener that cannot be built counts as a registered one that fails.
+     */
+    #[Test]
+    public function aListenerThatCannotBeBuiltCountsAsAFailingOne(): void
+    {
+        $this->setOption('0');
+        $this->get(ListenerProvider::class)
+            ->addListener(BeforeContentElementIndexedEvent::class, 'missing-listener');
+
+        self::assertTrue($this->subject->isEnabled());
+        self::assertTrue($this->subject->hasContentElementListener());
+
+        $this->expectException(AccessRestrictionException::class);
+
+        $this->subject->findClosedRecordUids('tt_content', [1], []);
+    }
+
+    /**
+     * Tests that a listener is asked about the content elements behind the first block that is
+     * read as well.
+     */
+    #[Test]
+    public function findClosedRecordUidsAsksTheListenerBehindTheFirstBlock(): void
+    {
+        $lastUid = 5000 + Constants::IN_LIST_BLOCK_SIZE;
+        $uids    = range(5000, $lastUid);
+
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('tt_content')
+            ->bulkInsert(
+                'tt_content',
+                array_map(static fn (int $uid): array => [$uid, 1], $uids),
+                ['uid', 'pid'],
+            );
+
+        $this->excludeContentElements([5000, $lastUid]);
+
+        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($uids));
+        self::assertSame([5000, $lastUid], $this->subject->findClosedRecordUids('tt_content', $uids, []));
     }
 
     /**

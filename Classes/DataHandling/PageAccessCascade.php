@@ -76,7 +76,8 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
     /**
      * Removes the closed pages and content elements of the tree from the indexes and
      * queues the open ones. Pages that lie below a hidden or expired page which extends
-     * to its subpages are not queued.
+     * to its subpages are not queued. When the content elements cannot all be decided, those
+     * that are certainly closed are removed and nothing is queued.
      *
      * @param int $pageUid    The page whose tree is decided
      * @param int $rootPageId The root page of the site the page belongs to
@@ -110,6 +111,8 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
                     $closedPageUids,
                 );
 
+            $this->recordHandler->removeClosedRecords('pages', $closedPages);
+
             $closedContent = $this->accessRestrictionPolicy
                 ->findClosedRecordUids(
                     'tt_content',
@@ -125,10 +128,12 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
                 ],
             );
 
+            // A failing listener must not keep content in the index that is known to be closed
+            $this->recordHandler->removeClosedRecords('tt_content', $exception->getClosedRecordUids());
+
             return;
         }
 
-        $this->recordHandler->removeClosedRecords('pages', $closedPages);
         $this->recordHandler->removeClosedRecords('tt_content', $closedContent);
 
         /** @var array<int, int[]> $openPagesByRoot */

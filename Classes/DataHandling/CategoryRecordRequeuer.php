@@ -61,8 +61,7 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
      * @param PageRepositoryInterface               $pageRepository          The repository resolving the root page of a page tree
      * @param EventDispatcherInterface              $eventDispatcher         The dispatcher for the CollectCategoryRecordsEvent
      * @param ConnectionPool                        $connectionPool          The connection pool for looking up the records' pages
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
-     *                                                                       anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed, none if omitted
      * @param LoggerInterface|null                  $logger                  Logger for failures that must not abort the category save
      */
     public function __construct(
@@ -189,8 +188,7 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
     }
 
     /**
-     * Tells whether it can be decided which of the records are closed to anonymous
-     * visitors.
+     * Tells whether it can be decided which of the records are closed.
      *
      * @param string    $tableName  The table the records belong to
      * @param list<int> $recordUids The UIDs of the records

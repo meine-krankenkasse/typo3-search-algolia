@@ -84,7 +84,7 @@ Limits
 ------
 
 *   A translated element is judged by its own visibility, not by that of the record it translates. While restricted content is kept out of the index, the user groups of that record do count.
-*   An element inside a hidden container of another extension counts as visible. A listener of ``BeforeInlineChildrenFollowedEvent`` can keep its inline children out.
+*   An element inside a hidden container of another extension counts as visible. A listener of ``BeforeInlineChildrenFollowedEvent`` can keep its inline children out, and a listener of ``BeforeContentElementIndexedEvent`` can keep the element itself out, see :ref:`indexers-content-element-event`.
 *   If records of another table hold content elements through the same column as a content element type and the relation of that type has no ``foreign_table_field``, a child of such a record can be taken for the content element with the same UID.
 
 ..  _indexers-page-fields:

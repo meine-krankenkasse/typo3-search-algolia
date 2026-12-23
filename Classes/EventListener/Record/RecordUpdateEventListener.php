@@ -23,6 +23,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Psr\Log\LoggerInterface;
 
+use function array_diff;
 use function array_filter;
 use function array_flip;
 use function array_intersect_key;
@@ -88,8 +89,7 @@ class RecordUpdateEventListener
      * @param RecordRepositoryInterface             $recordRepository        The repository for accessing generic database records
      * @param PageRepositoryInterface               $pageRepository          The repository for page-related operations
      * @param PageAccessCascadeInterface|null       $pageAccessCascade       Carries a changed page access over to the page tree, none if omitted
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed to
-     *                                                                       anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy Decides which records are closed, none if omitted
      * @param LoggerInterface|null                  $logger                  Logger for failures that must not abort the editor's action
      */
     public function __construct(
@@ -116,7 +116,9 @@ class RecordUpdateEventListener
      * 4. Updates an enabled record in the indexing queue to ensure it will be re-indexed with its
      *    new content, and removes a record that is not enabled from the queue and the index
      * 5. For content elements, also processes the page that contains the element
-     *    to ensure that page's index entry is updated to reflect the changes to the content
+     *    to ensure that page's index entry is updated to reflect the changes to the content,
+     *    and decides the other elements of the page again while a listener decides about
+     *    content elements
      * 6. For pages, also processes the content elements on the page and, when the state that
      *    the page passes on to its subpages changed, the subpages, to ensure that the page tree
      *    is properly indexed
@@ -182,8 +184,8 @@ class RecordUpdateEventListener
         // translation announces
         $translationUids = $this->decideTranslations($rootPageId, $isBelowHidingPage);
 
-        // The content inside a container or a record that holds it is closed or open together
-        // with it, which no save of the content announces
+        // The access to the content inside a container or a record that holds it follows that
+        // record, which no save of the content announces
         $this->decideContainedContent($rootPageId, $isBelowHidingPage, $translationUids);
 
         // Update the page if required
@@ -199,6 +201,8 @@ class RecordUpdateEventListener
             if ($pageId !== false) {
                 $this->recordHandler
                     ->processPageOfContentElement($rootPageId, $pageId);
+
+                $this->decideOtherContentOfPage($rootPageId, $pageId, $isBelowHidingPage);
             }
         }
 
@@ -265,8 +269,8 @@ class RecordUpdateEventListener
     }
 
     /**
-     * Decides the translations of a saved record, which are closed or open together with
-     * it, whether the saved record is enabled or not.
+     * Decides the translations of a saved record, whose access follows it, whether the saved
+     * record is enabled or not.
      *
      * @param int  $rootPageId        The root page of the saved record
      * @param bool $isBelowHidingPage Whether a hidden page above the record hides it, so that
@@ -358,8 +362,7 @@ class RecordUpdateEventListener
     }
 
     /**
-     * Decides the content elements inside a saved record, which are closed or open together
-     * with it.
+     * Decides the content elements inside a saved record, whose access follows it.
      *
      * That is the content of a container and the content that a record holds by an inline
      * relation, as a news record does. The elements are decided when the save names the
@@ -418,6 +421,41 @@ class RecordUpdateEventListener
         }
 
         $this->removeOrQueue($rootPageId, ContentIndexer::TABLE, $containedUids, $isBelowHidingPage);
+    }
+
+    /**
+     * Decides the other content elements of the page of a saved content element while a
+     * listener decides about content elements, because its answer can depend on the saved one.
+     *
+     * @param int  $rootPageId        The root page of the saved content element
+     * @param int  $pageId            The page of the saved content element
+     * @param bool $isBelowHidingPage Whether a hidden page above the page hides it, in which case no
+     *                                element of the page is in the index
+     *
+     * @return void
+     */
+    private function decideOtherContentOfPage(
+        int $rootPageId,
+        int $pageId,
+        bool $isBelowHidingPage,
+    ): void {
+        if (
+            $isBelowHidingPage
+            || ($this->accessRestrictionPolicy?->hasContentElementListener() !== true)
+        ) {
+            return;
+        }
+
+        $this->recordHandler
+            ->updateRecordsInQueue(
+                $rootPageId,
+                ContentIndexer::TABLE,
+                array_diff(
+                    $this->recordRepository->findUidsByPids(ContentIndexer::TABLE, [$pageId]),
+                    [$this->event->getRecordUid()],
+                ),
+                false,
+            );
     }
 
     /**
@@ -554,8 +592,8 @@ class RecordUpdateEventListener
      *
      * 1. If the records are enabled (not hidden, deleted, excluded from the search, outside
      *    of its publication window or below a hidden page that extends its state):
-     *    - Removes them from the indexing queue and adds those that are open to anonymous
-     *      visitors back for re-indexing with their updated content, see
+     *    - Removes them from the indexing queue and adds those that are not closed
+     *      back for re-indexing with their updated content, see
      *      RecordHandlerInterface::updateRecordsInQueue(). That
      *      method also removes the documents from each search index in which no consulted
      *      indexer accepts a record, unless the caller asks for no removal.

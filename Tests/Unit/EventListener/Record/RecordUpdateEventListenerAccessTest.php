@@ -30,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_values;
+
 /**
  * Unit tests for the access decisions of RecordUpdateEventListener.
  *
@@ -38,6 +40,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * @link    https://www.netresearch.de
  */
 #[CoversClass(RecordUpdateEventListener::class)]
+#[UsesClass(AccessRestrictionException::class)]
 #[UsesClass(DataHandlerRecordUpdateEvent::class)]
 #[UsesClass(PublicationWindow::class)]
 final class RecordUpdateEventListenerAccessTest extends TestCase
@@ -274,8 +277,8 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
 
     /**
      * Tests that a save that names the frontend groups of a record decides the content
-     * elements inside it, those of its translations included, because they are closed or
-     * open together with it.
+     * elements inside it, those of its translations included, because the restriction
+     * of the record applies to them too.
      */
     #[Test]
     public function aSaveNamingTheFrontendGroupsDecidesTheContentInsideTheRecord(): void
@@ -530,6 +533,61 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
         $this->createListener(recordRepository: $recordRepository, policy: $policy)(
             new DataHandlerRecordUpdateEvent('tt_content', 7),
         );
+    }
+
+    /**
+     * Tests that the save of a content element on a page that a hidden page above it hides
+     * does not decide the other elements of the page.
+     */
+    #[Test]
+    public function theOtherElementsOfAPageBelowAHiddenPageAreNotDecided(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->pageRepositoryStub->method('hasHidingAncestor')
+            ->willReturn(true);
+        $this->policyStub->method('hasContentElementListener')
+            ->willReturn(true);
+
+        $recordRepository = $this->createMock(RecordRepositoryInterface::class);
+        $recordRepository->method('findPid')
+            ->willReturn(5);
+        $recordRepository->expects(self::never())
+            ->method('findUidsByPids');
+
+        $this->createListener(recordRepository: $recordRepository)(
+            new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'New']),
+        );
+    }
+
+    /**
+     * Tests that the other elements of a page are decided without the saved one, and without
+     * a removal of those the indexer rejects.
+     */
+    #[Test]
+    public function theOtherElementsOfAPageAreDecidedWithoutTheSavedOne(): void
+    {
+        $this->pageRepositoryStub->method('getPageRecord')
+            ->willReturn(['hidden' => 0, 'deleted' => 0, 'no_search' => 0, 'pid' => 5]);
+        $this->policyStub->method('hasContentElementListener')
+            ->willReturn(true);
+        $this->recordRepositoryStub->method('findPid')
+            ->willReturn(5);
+        $this->recordRepositoryStub->method('findUidsByPids')
+            ->willReturn([6, 7, 8]);
+
+        $calls = [];
+
+        $this->recordHandlerStub->method('updateRecordsInQueue')
+            ->willReturnCallback(
+                static function (int $root, string $table, array $uids, bool $remove) use (&$calls): void {
+                    $calls[] = [$table, array_values($uids), $remove];
+                },
+            );
+
+        $this->createListener()(new DataHandlerRecordUpdateEvent('tt_content', 7, ['header' => 'New']));
+
+        self::assertContains(['tt_content', [6, 8], false], $calls);
     }
 
     /**

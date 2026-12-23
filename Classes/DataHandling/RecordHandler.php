@@ -87,8 +87,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      * @param IndexingServiceRepository             $indexingServiceRepository Repository for accessing indexing service configurations
      * @param ContentRepository                     $contentRepository         Repository for content element operations
      * @param LoggerInterface|null                  $logger                    Logger for failures that must not abort the editor's action
-     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed to
-     *                                                                         anonymous visitors, none if omitted
+     * @param AccessRestrictionPolicyInterface|null $accessRestrictionPolicy   Decides which records are closed, none if omitted
      */
     public function __construct(
         private SearchEngineFactory $searchEngineFactory,
@@ -153,10 +152,11 @@ readonly class RecordHandler implements RecordHandlerInterface
      *    service that writes to that index accepts the record, and when no service
      *    that was not consulted writes to it. The removal is sent in blocks.
      *
-     * Records that are closed to anonymous visitors are decided before these steps. Their
+     * Records that are closed are decided before these steps. Their
      * documents are removed from every available index of their table, whatever the caller asks for
      * the removal of rejected records, and they are not queued. When it cannot be decided
-     * which records are closed, nothing in the queue or in the index changes. A database
+     * for all records whether they are closed, those already known to be closed are removed
+     * all the same, and nothing else in the queue or in the index changes. A database
      * failure after that decision, while the open records are queued again, leaves them
      * out of the queue until they are saved again.
      *
@@ -199,7 +199,7 @@ readonly class RecordHandler implements RecordHandlerInterface
             return;
         }
 
-        // Asked before anything is dequeued, so a failure changes neither queue nor index
+        // Asked before anything is dequeued, so a failure queues nothing and drops no open record
         $closedUids = $this->findClosedRecordUids($tableName, $recordUids);
 
         if ($closedUids === null) {
@@ -526,8 +526,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      * 2. Retrieves all content elements on the specified page
      * 3. Based on the $removePageContentElements parameter:
      *    - If true: Removes all content elements from both the queue and search indices
-     *    - If false: Adds the content elements that are open to anonymous visitors to the
-     *      queue for indexing
+     *    - If false: Queues the content elements that are not closed for indexing
      *
      * This ensures that content elements are properly synchronized with their
      * parent page's status in the search system.
@@ -586,7 +585,7 @@ readonly class RecordHandler implements RecordHandlerInterface
                 );
             } else {
                 // Asked before this service dequeues anything, so a failure stops the run
-                // without touching the queue of this service
+                // and leaves the entries of the open elements in the queue
                 if ($this->findClosedRecordUids($indexerInstance->getTable(), $uids) === null) {
                     return;
                 }
@@ -884,7 +883,7 @@ readonly class RecordHandler implements RecordHandlerInterface
     }
 
     /**
-     * Removes records that are closed to anonymous visitors, or that cannot be read,
+     * Removes records that are closed, or that cannot be read,
      * from the index of every available indexing service of their table, also of services of
      * other page trees, which may write to the same index. The item that queues a record for
      * indexing is removed once its documents are gone, an open removal stays in the queue.
@@ -985,7 +984,8 @@ readonly class RecordHandler implements RecordHandlerInterface
     }
 
     /**
-     * Returns those of the given records that are closed to anonymous visitors.
+     * Returns those of the given records that are closed. When that cannot be decided for all
+     * of them, the ones already known to be closed are removed from the index.
      *
      * @param string $tableName  The database table name of the records
      * @param int[]  $recordUids The unique identifiers of the records
@@ -1013,13 +1013,16 @@ readonly class RecordHandler implements RecordHandlerInterface
             );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(
-                'The queue and the index were not changed, because the access to the records is unknown',
+                'Records were not queued, because the access to them is unknown',
                 [
                     'tableName' => $tableName,
                     ...$this->describeRecordUids($recordUids),
                     'exception' => $exception,
                 ],
             );
+
+            // A failing listener must not keep content in the index that is known to be closed
+            $this->removeClosedRecords($tableName, $exception->getClosedRecordUids());
 
             return null;
         }
