@@ -25,6 +25,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTest
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
@@ -294,6 +295,52 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
         self::assertSame([['tt_content', [2, 1]]], $this->removals);
         self::assertSame([7], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the document of a content element that no visitor can see is removed although
+     * a listener fails, on its own and together with an element the listener is asked about.
+     *
+     * @param array<string, int> $fields     The fields that take the element out of the frontend
+     * @param int[]              $recordUids The updated content elements
+     */
+    #[Test]
+    #[DataProvider('invisibleElementProvider')]
+    public function updateRecordsInQueueRemovesAnInvisibleElementWhenAListenerFails(
+        array $fields,
+        array $recordUids,
+    ): void {
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (): never {
+                throw new RuntimeException('The rule cannot be read');
+            },
+        );
+
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', $fields, ['uid' => 7]);
+
+        $this->subject()->updateRecordsInQueue(1, 'tt_content', $recordUids);
+
+        self::assertSame([['tt_content', [7]]], $this->removals);
+        self::assertSame([], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Returns the ways to take a content element out of the frontend.
+     *
+     * @return array<string, array{array<string, int>, int[]}> The changed fields and the updated elements
+     */
+    public static function invisibleElementProvider(): array
+    {
+        return [
+            'expired'                        => [['endtime' => 1000], [7]],
+            'not started'                    => [['starttime' => 4102444800], [7]],
+            'hidden'                         => [['hidden' => 1], [7]],
+            'deleted'                        => [['deleted' => 1], [7]],
+            'expired behind an open element' => [['endtime' => 1000], [1, 7]],
+        ];
     }
 
     /**

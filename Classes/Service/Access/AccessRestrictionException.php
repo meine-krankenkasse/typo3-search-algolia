@@ -30,7 +30,7 @@ final class AccessRestrictionException extends RuntimeException
      * @param string         $message          The message
      * @param int            $code             The code
      * @param Throwable|null $previous         The error behind the failure
-     * @param int[]          $closedRecordUids The records that are closed whatever the open part of the decision is
+     * @param int[]          $closedRecordUids The records that must not be in the index whatever the open part of the decision is
      */
     public function __construct(
         string $message = '',
@@ -42,10 +42,11 @@ final class AccessRestrictionException extends RuntimeException
     }
 
     /**
-     * Returns the records that are closed whatever the open part of the decision is, so
-     * that a caller can remove their documents all the same.
+     * Returns the records that must not be in the index whatever the open part of the
+     * decision is, so that a caller can remove their documents all the same. Besides the
+     * closed records these are the content elements that no visitor can see.
      *
-     * @return int[] The closed records, an empty list does not mean that all records are open
+     * @return int[] The records, an empty list does not mean that all records are open
      */
     public function getClosedRecordUids(): array
     {

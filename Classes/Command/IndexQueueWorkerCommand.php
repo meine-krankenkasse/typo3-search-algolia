@@ -262,6 +262,14 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         /** @var QueueItem $item */
         foreach ($queueItems as $item) {
+            // A record that was closed after it was queued is removed and never indexed.
+            // The check runs by UID, because the record may be hidden or expired as well.
+            if ($this->isClosedOrUnknown($item)) {
+                $progressBar->advance();
+
+                continue;
+            }
+
             // Get the underlying record
             $record = $this->fetchRecord($item);
 
@@ -270,21 +278,13 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
                 continue;
             }
 
-            // The record cannot be read, so its document has to leave the index. No listener
-            // is asked about it, because one that fails would keep the document.
+            // The record cannot be read, so its document has to leave the index
             if ($record === null) {
                 if ($this->removeDocumentOfMissingRecord($item)) {
                     $this->queueItemRepository->remove($item);
                     $this->persistenceManager->persistAll();
                 }
 
-                $progressBar->advance();
-
-                continue;
-            }
-
-            // A record that was closed after it was queued is removed and never indexed
-            if ($this->isClosedOrUnknown($item)) {
                 $progressBar->advance();
 
                 continue;

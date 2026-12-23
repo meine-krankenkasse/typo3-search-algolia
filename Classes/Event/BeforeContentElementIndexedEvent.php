@@ -15,7 +15,8 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * Dispatched for a content element whenever it is decided whether the element may be in
  * the index, as a document of its own and as part of the text of its page. A listener can
  * keep the element out of both. An element that is kept out already because of its access
- * restriction is left out without the event.
+ * restriction, or because it is deleted, hidden or outside of its publication window, is
+ * left out without the event.
  *
  * @author  Rico Sonntag <rico.sonntag@lufox.de>
  * @license Lufox Digital https://www.lufox.de

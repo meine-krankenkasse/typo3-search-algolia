@@ -13,6 +13,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\Access;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
+use MeineKrankenkasse\Typo3SearchAlgolia\Utility\PublicationWindow;
 use Override;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
@@ -197,8 +198,8 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * record. A content element is closed on a closed page as well, and inside a restricted
      * parent, which is a container or a record that holds it by an inline relation. A page
      * that holds it is closed by the pages above it as well. Files are never closed. A
-     * listener is asked about each content element that is not closed already, also while
-     * restricted records are indexed.
+     * listener is asked about each content element that is visible and not closed already,
+     * also while restricted records are indexed.
      *
      * @param string           $tableName      The table of the records
      * @param int[]            $recordUids     The records to decide
@@ -238,6 +239,9 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     /**
      * Returns those of the given content elements that a listener excludes.
      *
+     * No listener is asked about an element that is deleted, hidden or outside of its
+     * publication window, because the indexers reject it anyway.
+     *
      * @param int[] $contentUids The content elements to decide
      * @param int[] $closed      Those of them that are closed already, for which no listener is asked
      *
@@ -249,11 +253,27 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
         array $contentUids,
         array $closed,
     ): array {
-        $excluded = [];
+        $excluded  = [];
+        $invisible = [];
+        $undecided = array_diff($contentUids, $closed);
 
         try {
-            foreach (array_chunk(array_diff($contentUids, $closed), Constants::IN_LIST_BLOCK_SIZE) as $block) {
+            foreach (array_chunk($undecided, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+                $visibleRows = [];
+
+                // Sorted out before a listener is asked, because one that fails ends the loop
                 foreach ($this->findRows('tt_content', ['*'], $block) as $row) {
+                    if (
+                        ((int) $row['deleted'] === 1)
+                        || PublicationWindow::isHiddenOrOutside($row)
+                    ) {
+                        $invisible[] = (int) $row['uid'];
+                    } else {
+                        $visibleRows[] = $row;
+                    }
+                }
+
+                foreach ($visibleRows as $row) {
                     $event = new BeforeContentElementIndexedEvent($row);
 
                     try {
@@ -271,7 +291,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
                 'It could not be determined which content elements a listener excludes.',
                 1795000004,
                 $exception,
-                [...$closed, ...$excluded],
+                [...$closed, ...$excluded, ...$invisible],
             );
         }
 
