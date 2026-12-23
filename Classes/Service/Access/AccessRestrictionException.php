@@ -42,10 +42,10 @@ final class AccessRestrictionException extends RuntimeException
     }
 
     /**
-     * Returns the records that were already found to be closed when the decision failed, so
+     * Returns the records that are closed whatever the open part of the decision is, so
      * that a caller can remove their documents all the same.
      *
-     * @return int[] The closed records, empty if none were decided
+     * @return int[] The closed records, an empty list does not mean that all records are open
      */
     public function getClosedRecordUids(): array
     {
