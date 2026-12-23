@@ -55,10 +55,11 @@ interface RecordHandlerInterface
      *
      * Records that are closed are decided first. Their documents are
      * removed from every available index of their table, whatever the caller passes for
-     * $removeRejectedDocuments, and they are not queued. When it cannot be decided which
-     * records are closed, nothing in the queue or in the index changes. A database failure
-     * after that decision, while the open records are queued again, leaves them out of the
-     * queue until they are saved again.
+     * $removeRejectedDocuments, and they are not queued. When it cannot be decided for all
+     * records whether they are closed, those already known to be closed are removed all the
+     * same, and nothing else in the queue or in the index changes. A database failure after
+     * that decision, while the open records are queued again, leaves them out of the queue
+     * until they are saved again.
      *
      * @param int      $rootPageId              The root page UID to filter indexing services by page tree
      * @param string   $tableName               The name of the database table containing the records

@@ -13,6 +13,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\DataHandling;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Event\BeforeContentElementIndexedEvent;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\ContentRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
@@ -268,6 +269,31 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
         self::assertSame([], $this->removals);
         self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+    }
+
+    /**
+     * Tests that the content elements already known to be closed are removed when a listener
+     * fails for another one, and that nothing is queued then.
+     */
+    #[Test]
+    public function updateRecordsInQueueRemovesTheClosedRecordsWhenAListenerFails(): void
+    {
+        $this->queueContentElement(7);
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event): void {
+                if ((int) $event->getElement()['uid'] === 7) {
+                    throw new RuntimeException('The rule cannot be read');
+                }
+
+                $event->exclude();
+            },
+        );
+
+        $this->subject()->updateRecordsInQueue(1, 'tt_content', [1, 2, 7]);
+
+        self::assertSame([['tt_content', [2, 1]]], $this->removals);
+        self::assertSame([7], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
