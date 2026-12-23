@@ -826,10 +826,10 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * closed as well. A chain of parents longer than the depth limit cannot be judged, so
      * the elements below it are closed, which also ends a ring of parents.
      *
-     * @param list<array{string, string, string, string}> $relations      The parent relations of the content table
-     * @param array<int, array<string, int|string|null>>  $rows           The content elements with the fields of the relations
-     * @param array<int, true>                            $closedPageUids The closed pages
-     * @param int                                         $depth          The number of parents that were followed to reach these rows
+     * @param list<array{string, string, string, string}>      $relations      The parent relations of the content table
+     * @param array<int, array<string, int|float|string|null>> $rows           The content elements with the fields of the relations
+     * @param array<int, true>                                 $closedPageUids The closed pages
+     * @param int                                              $depth          The number of parents that were followed to reach these rows
      *
      * @return array<int, true> The closed content elements as keys
      */
@@ -900,7 +900,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * @param string[] $fields     The fields to read
      * @param int[]    $recordUids The records to read
      *
-     * @return array<int, array<string, int|string|null>> The rows
+     * @return array<int, array<string, int|float|string|null>> The rows
      */
     private function findRows(string $tableName, array $fields, array $recordUids): array
     {
@@ -914,7 +914,7 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
             ->getRestrictions()
             ->removeAll();
 
-        /** @var array<int, array<string, int|string|null>> $rows */
+        /** @var array<int, array<string, int|float|string|null>> $rows */
         $rows = $queryBuilder
             ->select(...$fields)
             ->from($tableName)
