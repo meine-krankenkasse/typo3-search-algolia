@@ -129,9 +129,9 @@ class AttributeOverviewModuleController extends AbstractBaseModuleController
      * AbstractIndexer::fetchRecords()'s ORDER BY ... LIMIT), which is every
      * indexer except FileIndexer: FAL's File/FileCollection API exposes no
      * such SQL-level ordering/capping primitive, so FileIndexer::
-     * initQueueItemRecords() must materialize every eligible file across
-     * every configured file collection before this limit is applied
-     * in-memory (see that method's own docblock). For the file table this
+     * initQueueItemRecords() must materialize every eligible file of the
+     * configured file collections and of the content that shows files before
+     * this limit is applied in-memory (see that method's own docblock). For the file table this
      * constant therefore bounds the returned set, not the scanned one, and
      * buildTableAttributes() pays that full scan once per configured
      * file-type indexing service, not once per page load.

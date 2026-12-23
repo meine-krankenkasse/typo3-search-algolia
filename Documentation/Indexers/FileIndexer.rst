@@ -13,7 +13,7 @@ The file indexer indexes files from the file collections selected in the indexin
 Files shown in content
 ======================
 
-With :guilabel:`Include files shown in content` enabled, a file with an allowed extension is indexed as long as at least one public content element on the selected pages embeds or links it. An element that is hidden, outside of its start and end time or restricted does not count, and neither does an element on such a page or below a page that extends such a state to its subpages. Restricted elements count when the :ref:`exclusion of restricted content <configuration-restricted-content>` is switched off. The type of the content element does not matter. Files of the selected file collections are indexed in addition, whether or not content shows them. Without a selected collection only the shown files are indexed.
+With :guilabel:`Include files shown in content` enabled, a file with an allowed extension is indexed as long as at least one public content element on the selected pages embeds or links it. An element that is hidden, outside of its start and end time or restricted does not count, and neither does an element on such a page or below a page that extends such a state to its subpages. Content on a page with :guilabel:`Include in Search` disabled does not count either. Restricted elements count when the :ref:`exclusion of restricted content <configuration-restricted-content>` is switched off. The type of the content element does not matter. Files of the selected file collections are indexed in addition, whether or not content shows them. Without a selected collection only the shown files are indexed.
 
 The queue worker compares the shown files with those of its previous run. It queues a file that content has started to show since then, and removes the document of a file that no content shows any longer, unless a selected file collection holds the file. The changes of an editor therefore reach the index with the next run of the worker, see :ref:`indexers-queue`. The first run queues all shown files.
 
@@ -22,8 +22,8 @@ Keep the following in mind:
 *   Links are taken from the reference index of TYPO3. It is kept up to date when an editor saves a record. After an import that writes to the database directly, run ``vendor/bin/typo3 referenceindex:update``.
 *   In a text, only a link set with the link browser is found, not the address of a file typed by hand.
 *   Files that only a page, a news record or a plugin shows do not count, and neither do the files of a file collection that a content element shows.
-*   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and all files stay as they are until a run in which it can be decided. This applies to the files of every indexing service.
-*   After the option was disabled, the next run of the worker removes the documents of the shown files, except those of the selected file collections.
+*   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and the documents of all files stay as they are. The files in the queue wait for a run in which it can be decided. This applies to the files of every indexing service.
+*   After the option was disabled, the next run of the worker removes the documents of the shown files, except those of the selected file collections. This covers the files that an earlier run of the worker has seen. If you disable the option before the worker ran, queue the indexing service again in the Queue module, which replaces its entries in the queue.
 
 ..  _indexers-file-exclude:
 

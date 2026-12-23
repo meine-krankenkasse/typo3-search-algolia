@@ -223,15 +223,14 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $logger->expects(self::once())
             ->method('error');
 
-        $this->requeue($logger);
-
+        self::assertFalse($this->requeue($logger));
         self::assertSame([], $this->removals);
         self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
 
         // The rule can be read again
         $failingContentUid = 0;
-        $this->requeue();
 
+        self::assertTrue($this->requeue());
         self::assertSame([[$this->getMetadataUid($withdrawn)]], $this->removals);
         self::assertSame(
             [$this->getMetadataUid($added)],
@@ -290,6 +289,42 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame($isKept, in_array($metadataUid, $this->fetchQueuedRecordUids('sys_file_metadata'), true));
+    }
+
+    /**
+     * Tests that a waiting file of a selected collection is not offered to another indexing
+     * service, which has its document already.
+     */
+    #[Test]
+    public function aWaitingFileOfACollectionIsNotQueuedForAnotherIndexingService(): void
+    {
+        $this->createFile('docs/collected.pdf');
+        $this->createFolderCollection(true);
+        $this->createIndexingServicesOfTwoPages();
+        $this->requeue();
+        $this->enqueueAll();
+
+        $this->requeue();
+
+        self::assertCount(1, $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
+     * Tests that the files of every collection stay in the queue while the option is off and
+     * no collection is selected.
+     */
+    #[Test]
+    public function withoutTheOptionTheQueuedFilesStay(): void
+    {
+        $collected = $this->createFile('docs/collected.pdf');
+        $this->createFolderCollection(false);
+        $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 4, ['include_shown_files' => 0]);
+        $this->enqueueAll();
+
+        $this->requeue();
+
+        self::assertSame([$this->getMetadataUid($collected)], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([], $this->removals);
     }
 
     /**
@@ -463,11 +498,13 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
      *
      * @param LoggerInterface             $logger        The logger of the subject
      * @param RecordHandlerInterface|null $recordHandler The record handler, the real one if omitted
+     *
+     * @return bool The answer of the subject
      */
     private function requeue(
         LoggerInterface $logger = new NullLogger(),
         ?RecordHandlerInterface $recordHandler = null,
-    ): void {
+    ): bool {
         // Every run of the queue worker reads the indexing services anew
         $this->get(PersistenceManagerInterface::class)->clearState();
 
@@ -491,10 +528,11 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
             new ContentRepository($this->getConnectionPool()),
         );
 
-        (new ShownFileRequeuer(
+        return (new ShownFileRequeuer(
             $this->get(IndexingServiceRepository::class),
             $this->get(ShownFileFinder::class),
             $this->get(QueueItemRepository::class),
+            $this->get(IndexerFactory::class),
             $recordHandler,
             $this->get(Registry::class),
             $logger,

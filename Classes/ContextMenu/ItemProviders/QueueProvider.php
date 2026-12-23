@@ -30,6 +30,8 @@ use TYPO3\CMS\Core\Resource\ProcessedFile;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function in_array;
+
 /**
  * This class provides context menu items for files in the TYPO3 backend.
  *
@@ -85,6 +87,7 @@ class QueueProvider extends AbstractProvider
      * Constructor.
      *
      * @param IndexingServiceRepository $indexingServiceRepository
+     * @param ShownFileFinder           $shownFileFinder           Finds the files that content shows
      */
     public function __construct(
         private readonly ResourceFactory $resourceFactory,
@@ -261,7 +264,7 @@ class QueueProvider extends AbstractProvider
         try {
             $shownFiles = $this->shownFileFinder->findMetadataUids($indexingService);
         } catch (AccessRestrictionException) {
-            // An exception would take away the whole context menu, the queue worker logs the failure
+            // An exception would take away the whole context menu. The queue worker logs the failure.
             return false;
         }
 

@@ -20,7 +20,6 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionExcepti
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\ContentIndexer;
 
 use function array_diff;
-use function array_values;
 
 /**
  * Finds the files that public content elements show, embedded or linked.
@@ -80,13 +79,14 @@ final readonly class ShownFileFinder
             return [];
         }
 
-        // The indexer only checks the page of a content element and not the pages above it
+        // The indexer checks the hidden state and the publication window only on the page of a
+        // content element, not on the pages above it
         $unreachableContentUids = $this->recordRepository
             ->findUidsByPids(ContentIndexer::TABLE, $this->pageRepository->findPageUidsBelowHidingPages());
 
         return $this->fileRepository
             ->findMetadataUidsShownByContent(
-                array_values(array_diff($contentIndexer->findRecordUidsInScope(), $unreachableContentUids)),
+                array_diff($contentIndexer->findRecordUidsInScope(), $unreachableContentUids),
                 $this->typoScriptService->getAllowedFileExtensions(),
             );
     }

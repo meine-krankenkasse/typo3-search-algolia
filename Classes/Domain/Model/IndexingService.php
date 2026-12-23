@@ -162,7 +162,8 @@ class IndexingService extends AbstractEntity
      * This property is used when the indexing service is configured for files.
      * It specifies which file collections should be processed for indexing.
      * Files outside of them are only indexed when content elements show them and
-     * $includeShownFiles is set.
+     * $includeShownFiles is set. With an empty list and without $includeShownFiles,
+     * queueing the whole service takes the files of every collection.
      */
     protected string $fileCollections = '';
 
@@ -605,7 +606,8 @@ class IndexingService extends AbstractEntity
      * This getter method provides access to the list of file collections that should
      * be processed for indexing when this service is configured for files. Files outside
      * of them are only indexed when isIncludeShownFiles() is TRUE and content elements
-     * show them.
+     * show them. With an empty list and without that option, queueing the whole service
+     * takes the files of every collection.
      *
      * @return string Comma-separated list of file collection UIDs (e.g., "3,7,12")
      */
@@ -620,6 +622,8 @@ class IndexingService extends AbstractEntity
      * This setter method allows specifying which file collections should be processed
      * for indexing when this service is configured for files. Files outside of them are
      * only indexed when isIncludeShownFiles() is TRUE and content elements show them.
+     * With an empty list and without that option, queueing the whole service takes the
+     * files of every collection.
      * Other filtering criteria like file extensions apply to all files.
      *
      * @param string $fileCollections Comma-separated list of file collection UIDs (e.g., "3,7,12")

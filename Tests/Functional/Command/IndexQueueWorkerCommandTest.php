@@ -29,6 +29,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyI
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ShowsFilesInContentTrait;
@@ -36,6 +37,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 use TYPO3\CMS\Core\Console\CommandRegistry;
@@ -397,6 +399,86 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             $indexerFactory,
             shownFileRequeuer: $this->get(ShownFileRequeuer::class),
         );
+    }
+
+    /**
+     * Tests that a waiting file whose content was restricted is not indexed while a listener
+     * fails, although a page is, and that its document is removed by the first run that can
+     * decide.
+     */
+    #[Test]
+    public function aWaitingFileIsNotIndexedWhileAListenerFails(): void
+    {
+        $this->includeShownFiles();
+
+        $file        = $this->createFile('shown.pdf');
+        $metadataUid = $this->getMetadataUid($file);
+        $this->embedFile($file, 3);
+
+        $this->get(IndexerFactory::class)
+            ->makeInstanceByType('sys_file_metadata')
+            ?->withIndexingService($this->getFileIndexingService())
+            ->enqueueOne($metadataUid);
+
+        $this->changeRecord('tt_content', 3, ['fe_group' => '1']);
+        $this->get(QueueItemRepository::class)
+            ->insert(['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 1]);
+
+        $failingContentUid = 1;
+
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event) use (&$failingContentUid): void {
+                if ((int) $event->getElement()['uid'] === $failingContentUid) {
+                    throw new RuntimeException('The rule cannot be read');
+                }
+            },
+        );
+
+        $removals = [];
+
+        $engine = self::createStub(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->method('deleteManyFromIndex')
+            ->willReturnCallback(static function (string $tableName, array $recordUids) use (&$removals): void {
+                $removals[] = [$tableName, $recordUids];
+            });
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === 2),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $recordHandler     = $this->createRecordHandler($engine);
+        $shownFileRequeuer = new ShownFileRequeuer(
+            $this->get(IndexingServiceRepository::class),
+            $this->get(ShownFileFinder::class),
+            $this->get(QueueItemRepository::class),
+            $this->get(IndexerFactory::class),
+            $recordHandler,
+            $this->get(Registry::class),
+            new NullLogger(),
+        );
+
+        $this->runWorker($recordHandler, $indexerFactory, shownFileRequeuer: $shownFileRequeuer);
+
+        self::assertSame([$metadataUid], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
+        self::assertSame([], $removals);
+
+        // The rule can be read again
+        $failingContentUid = 0;
+        $this->runWorker($recordHandler, $indexerFactory, shownFileRequeuer: $shownFileRequeuer);
+
+        self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([['sys_file_metadata', [$metadataUid]]], $removals);
     }
 
     /**

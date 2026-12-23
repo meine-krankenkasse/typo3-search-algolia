@@ -23,6 +23,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use Override;
 use Psr\Log\LoggerAwareInterface;
@@ -174,10 +175,11 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         $this->repeatOpenRemovals();
         $this->startedRecordRequeuer?->requeue();
-        $this->shownFileRequeuer?->requeue();
+        $shownFilesAreKnown = $this->shownFileRequeuer?->requeue() ?? true;
 
         $this->indexItems(
             (int) $input->getOption('documentsToIndex'),
+            $shownFilesAreKnown,
         );
 
         return self::SUCCESS;
@@ -255,13 +257,15 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * queue and is handled again by a later run that reaches it. A record that
      * cannot be read, because it is deleted, hidden, not started yet, expired or
      * missing, is not indexed either. Its document is removed from every available
-     * indexing service, and its queue item goes once no such removal failed.
+     * indexing service, and its queue item goes once no such removal failed. The files stay
+     * in the queue while it is not known which of them content shows.
      *
-     * @param int $documentsToIndex The maximum number of documents to process in this batch
+     * @param int  $documentsToIndex   The maximum number of documents to process in this batch
+     * @param bool $shownFilesAreKnown Whether the files that content shows could be determined
      *
      * @return void
      */
-    private function indexItems(int $documentsToIndex): void
+    private function indexItems(int $documentsToIndex, bool $shownFilesAreKnown): void
     {
         $this->io->text('Start indexing');
         $this->io->newLine();
@@ -274,6 +278,13 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         /** @var QueueItem $item */
         foreach ($queueItems as $item) {
+            // The content that showed the file can be restricted by now
+            if (!$shownFilesAreKnown && ($item->getTableName() === FileIndexer::TABLE)) {
+                $progressBar->advance();
+
+                continue;
+            }
+
             // A record that was closed after it was queued is removed and never indexed.
             // The check runs by UID, because the record may be hidden or expired as well.
             if ($this->isClosedOrUnknown($item)) {

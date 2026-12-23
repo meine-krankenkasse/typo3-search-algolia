@@ -15,6 +15,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
@@ -51,6 +52,7 @@ final readonly class ShownFileRequeuer
      * @param IndexingServiceRepository $indexingServiceRepository The repository of the indexing services
      * @param ShownFileFinder           $shownFileFinder           Finds the files that content shows
      * @param QueueItemRepository       $queueItemRepository       The repository of the queued files
+     * @param IndexerFactory            $indexerFactory            The factory of the indexer that knows the file collections
      * @param RecordHandlerInterface    $recordHandler             Queues the files and removes their documents
      * @param Registry                  $registry                  The registry that keeps the files of the previous call
      * @param LoggerInterface           $logger                    The logger for a call that changes nothing
@@ -59,6 +61,7 @@ final readonly class ShownFileRequeuer
         private IndexingServiceRepository $indexingServiceRepository,
         private ShownFileFinder $shownFileFinder,
         private QueueItemRepository $queueItemRepository,
+        private IndexerFactory $indexerFactory,
         private RecordHandlerInterface $recordHandler,
         private Registry $registry,
         private LoggerInterface $logger,
@@ -70,15 +73,22 @@ final readonly class ShownFileRequeuer
      *
      * The first call for an indexing service queues all of its shown files. A service that no
      * longer includes shown files counts as one whose content shows none, so the documents of
-     * the files that it does not accept otherwise are removed.
+     * the files of the previous call that it does not accept otherwise are removed.
      *
-     * Nothing changes for any file when it cannot be decided for one of the services which
-     * content elements are public, because a changed file is offered to all of them.
+     * Nothing changes for any file when the shown files cannot be determined for one of the
+     * services, because a changed file is offered to all of them. The files that wait in the
+     * queue must not be indexed then, because their content can be restricted by now.
      *
-     * @return void
+     * @return bool TRUE if the shown files of every indexing service are known
      */
-    public function requeue(): void
+    public function requeue(): bool
     {
+        $fileIndexer = $this->indexerFactory->makeInstanceByType(FileIndexer::TABLE);
+
+        if (!($fileIndexer instanceof FileIndexer)) {
+            return true;
+        }
+
         $changed    = [];
         $shownFiles = [];
 
@@ -95,7 +105,7 @@ final readonly class ShownFileRequeuer
                     ],
                 );
 
-                return;
+                return false;
             }
 
             $registryKey     = self::REGISTRY_KEY_PREFIX . $indexingService->getUid();
@@ -105,23 +115,18 @@ final readonly class ShownFileRequeuer
                 $previouslyShown = [];
             }
 
-            // A file can be queued by hand and lose its content before the next call, so that
-            // it is part of neither list
-            $queued = $indexingService->isIncludeShownFiles()
-                ? $this->queueItemRepository->findRecordUidsToIndex($indexingService, FileIndexer::TABLE)
-                : [];
-
             $shownFiles[$registryKey] = $shown;
 
             array_push(
                 $changed,
                 ...array_diff($shown, $previouslyShown),
-                ...array_diff([...$previouslyShown, ...$queued], $shown),
+                ...array_diff($previouslyShown, $shown),
+                ...$this->findQueuedFilesToRemove($indexingService, $fileIndexer, $shown),
             );
         }
 
         if ($changed === []) {
-            return;
+            return true;
         }
 
         // Files belong to no page, so no root page is named
@@ -130,5 +135,36 @@ final readonly class ShownFileRequeuer
         foreach ($shownFiles as $registryKey => $shown) {
             $this->registry->set(Constants::EXTENSION_NAME, $registryKey, $shown);
         }
+
+        return true;
+    }
+
+    /**
+     * Returns the files that wait in the queue of an indexing service although neither content
+     * nor a selected file collection holds them any longer. Such a file was queued by hand and
+     * lost its content before this call, so the comparison with the previous call misses it.
+     *
+     * @param IndexingService $indexingService The file indexing service
+     * @param FileIndexer     $fileIndexer     The indexer of the files
+     * @param int[]           $shown           The files that content shows
+     *
+     * @return int[] The UIDs of the file metadata, empty while the service does not include shown files
+     */
+    private function findQueuedFilesToRemove(
+        IndexingService $indexingService,
+        FileIndexer $fileIndexer,
+        array $shown,
+    ): array {
+        if (!$indexingService->isIncludeShownFiles()) {
+            return [];
+        }
+
+        $queued = $this->queueItemRepository
+            ->findRecordUidsToIndex($indexingService, FileIndexer::TABLE);
+
+        return $fileIndexer->findUidsOutsideOfCollections(
+            array_diff($queued, $shown),
+            $indexingService,
+        );
     }
 }

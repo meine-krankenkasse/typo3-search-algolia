@@ -164,21 +164,4 @@ trait ShowsFilesInContentTrait
         $this->get(ReferenceIndex::class)
             ->updateRefIndexTable('tt_content', $contentUid);
     }
-
-    /**
-     * Changes fields of a record without a save of the DataHandler.
-     *
-     * @param string                    $tableName The table of the record
-     * @param int                       $recordUid The record
-     * @param array<string, int|string> $fields    The new values
-     */
-    private function changeRecord(
-        string $tableName,
-        int $recordUid,
-        array $fields,
-    ): void {
-        $this->getConnectionPool()
-            ->getConnectionForTable($tableName)
-            ->update($tableName, $fields, ['uid' => $recordUid]);
-    }
 }

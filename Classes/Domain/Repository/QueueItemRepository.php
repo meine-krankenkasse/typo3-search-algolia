@@ -29,8 +29,10 @@ use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
 use TYPO3\CMS\Extbase\Persistence\Repository;
 
 use function array_chunk;
+use function array_map;
 use function array_values;
 use function count;
+use function intval;
 
 /**
  * Repository for managing indexing queue items.

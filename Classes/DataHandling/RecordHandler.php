@@ -156,9 +156,10 @@ readonly class RecordHandler implements RecordHandlerInterface
      * documents are removed from every available index of their table, whatever the caller asks for
      * the removal of rejected records, and they are not queued. When it cannot be decided
      * for all records whether they are closed, those already known to be closed are removed
-     * all the same, and nothing else in the queue or in the index changes. A database
-     * failure after that decision, while the open records are queued again, leaves them
-     * out of the queue until they are saved again.
+     * all the same, and nothing else in the queue or in the index changes. A failure
+     * after that decision, while the open records are queued again, leaves them out of the
+     * queue until they are saved again. That is a database failure or, for files, a listener
+     * that fails for the content that shows them.
      *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as

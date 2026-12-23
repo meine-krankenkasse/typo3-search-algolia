@@ -236,6 +236,7 @@ final class ShownFileFinderTest extends AbstractFunctionalTestCase
             'element that has ended'          => ['tt_content', 3, ['endtime' => -3600]],
             'restricted element'              => ['tt_content', 3, ['fe_group' => '1']],
             'hidden page'                     => ['pages', 3, ['hidden' => 1]],
+            'page excluded from the search'   => ['pages', 3, ['no_search' => 1]],
             'hidden file reference'           => ['sys_file_reference', 1, ['hidden' => 1]],
             'deleted file reference'          => ['sys_file_reference', 1, ['deleted' => 1]],
             'file reference in a workspace'   => ['sys_file_reference', 1, ['t3ver_wsid' => 1]],

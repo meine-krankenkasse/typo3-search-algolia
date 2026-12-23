@@ -20,6 +20,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Repository\FileCollectionRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\FileRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\Repository\PageRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\SearchEngineFactory;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\FileCollectionService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService;
@@ -34,6 +35,7 @@ use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_filter;
 use function array_keys;
 use function array_slice;
 use function array_unique;
@@ -70,14 +72,6 @@ class FileIndexer extends AbstractIndexer
      * It is used throughout the indexer to identify which table to query.
      */
     public const string TABLE = 'sys_file_metadata';
-
-    /**
-     * The metadata of the files shown in content while a list of files is queued, null
-     * otherwise.
-     *
-     * @var int[]|null
-     */
-    private ?array $shownFilesOfQueueRun = null;
 
     /**
      * Constructor for the file indexer.
@@ -164,13 +158,16 @@ class FileIndexer extends AbstractIndexer
      * location outside of any recycler folder and belonging to specific file
      * collections or being shown in content.
      *
-     * @param int $recordUid The UID of the metadata record to initialize
+     * @param int        $recordUid  The UID of the metadata record to initialize
+     * @param int[]|null $shownFiles The files shown in content, read when they are needed if omitted
      *
      * @return array<array-key, int|string>|false Returns an associative array with queue item details
      *                                            if the file can be enqueued, or false otherwise
+     *
+     * @throws AccessRestrictionException If it cannot be decided which content elements are public
      */
     #[Override]
-    protected function initQueueItemRecord(int $recordUid): array|bool
+    protected function initQueueItemRecord(int $recordUid, ?array $shownFiles = null): array|bool
     {
         $file = $this->resolveFile($recordUid);
 
@@ -182,15 +179,11 @@ class FileIndexer extends AbstractIndexer
             return false;
         }
 
-        $collectionIds = GeneralUtility::intExplode(
-            ',',
-            $this->indexingService?->getFileCollections() ?? '',
-            true,
-        );
+        $collectionIds = $this->getCollectionIds($this->indexingService);
 
         if (
             !$this->fileCollectionService->isInAnyCollection($file, $collectionIds)
-            && !in_array((int) $file->getMetaData()->offsetGet('uid'), $this->findShownFiles(), true)
+            && !in_array((int) $file->getMetaData()->offsetGet('uid'), $shownFiles ?? $this->findShownFiles(), true)
         ) {
             return false;
         }
@@ -208,18 +201,56 @@ class FileIndexer extends AbstractIndexer
      * Returns the files that content shows on the pages of the indexing service.
      *
      * @return int[] The UIDs of the file metadata
+     *
+     * @throws AccessRestrictionException If it cannot be decided which content elements are public
      */
     private function findShownFiles(): array
     {
-        if ($this->shownFilesOfQueueRun !== null) {
-            return $this->shownFilesOfQueueRun;
-        }
-
         if (!($this->indexingService instanceof IndexingService)) {
             return [];
         }
 
         return $this->shownFileFinder?->findMetadataUids($this->indexingService) ?? [];
+    }
+
+    /**
+     * Returns those of the given files that no selected file collection of an indexing service
+     * holds.
+     *
+     * @param int[]           $recordUids      The UIDs of the file metadata
+     * @param IndexingService $indexingService The file indexing service
+     *
+     * @return int[] The UIDs of the file metadata, with those whose file does not exist any more
+     */
+    public function findUidsOutsideOfCollections(array $recordUids, IndexingService $indexingService): array
+    {
+        $collectionIds = $this->getCollectionIds($indexingService);
+
+        return array_filter(
+            $recordUids,
+            function (int $recordUid) use ($collectionIds): bool {
+                $file = $this->resolveFile($recordUid);
+
+                return !($file instanceof File)
+                    || !$this->fileCollectionService->isInAnyCollection($file, $collectionIds);
+            },
+        );
+    }
+
+    /**
+     * Returns the selected file collections of an indexing service.
+     *
+     * @param IndexingService|null $indexingService The file indexing service
+     *
+     * @return int[] The UIDs of the file collections
+     */
+    private function getCollectionIds(?IndexingService $indexingService): array
+    {
+        return GeneralUtility::intExplode(
+            ',',
+            $indexingService?->getFileCollections() ?? '',
+            true,
+        );
     }
 
     /**
@@ -275,8 +306,9 @@ class FileIndexer extends AbstractIndexer
      *
      * @return int[] The given UIDs that this indexer accepts and that are in the queue now
      *
-     * @throws RuntimeException If no indexing service is set
-     * @throws Exception        If a database error occurs
+     * @throws RuntimeException           If no indexing service is set
+     * @throws AccessRestrictionException If it cannot be decided which content elements are public
+     * @throws Exception                  If a database error occurs
      */
     #[Override]
     public function enqueueEligible(array $recordUids): array
@@ -290,22 +322,18 @@ class FileIndexer extends AbstractIndexer
         $queueItemRecords = [];
 
         // The shown files are read once for the whole list
-        $this->shownFilesOfQueueRun = $this->findShownFiles();
+        $shownFiles = $this->findShownFiles();
 
-        try {
-            foreach (array_unique($recordUids) as $recordUid) {
-                $queueItemRecord = $this->initQueueItemRecord($recordUid);
+        foreach (array_unique($recordUids) as $recordUid) {
+            $queueItemRecord = $this->initQueueItemRecord($recordUid, $shownFiles);
 
-                if ($queueItemRecord === false) {
-                    continue;
-                }
-
-                $acceptedUids[] = $recordUid;
-
-                $queueItemRecords[(int) $queueItemRecord['record_uid']] = $queueItemRecord;
+            if ($queueItemRecord === false) {
+                continue;
             }
-        } finally {
-            $this->shownFilesOfQueueRun = null;
+
+            $acceptedUids[] = $recordUid;
+
+            $queueItemRecords[(int) $queueItemRecord['record_uid']] = $queueItemRecord;
         }
 
         if ($queueItemRecords === []) {
@@ -361,11 +389,7 @@ class FileIndexer extends AbstractIndexer
     {
         $limit = $this->queueItemRecordLimit;
 
-        $collectionIds = GeneralUtility::intExplode(
-            ',',
-            $this->indexingService?->getFileCollections() ?? '',
-            true,
-        );
+        $collectionIds = $this->getCollectionIds($this->indexingService);
 
         $serviceUid            = $this->indexingService?->getUid() ?? 0;
         $allowedFileExtensions = $this->typoScriptService->getAllowedFileExtensions();
