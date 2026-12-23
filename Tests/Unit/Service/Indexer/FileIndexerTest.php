@@ -1052,7 +1052,7 @@ final class FileIndexerTest extends TestCase
      * implementation would fill the two-item cap entirely from collection A
      * before ever visiting collection B, so file 604 (tstamp 604, the
      * highest) would never even be considered, let alone included. The
-     * implementation has to materialize all four candidates across both
+     * implementation has to materialize every candidate across both
      * collections first and then to sort by tstamp descending, so 604 must win
      * the top slot.
      */

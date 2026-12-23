@@ -37,6 +37,7 @@ use TYPO3\CMS\Core\Registry;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 
+use function array_keys;
 use function array_unique;
 use function array_values;
 use function in_array;
@@ -158,9 +159,11 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->changeRecord('tt_content', 2, ['hidden' => 1]);
         $this->requeue();
 
-        self::assertSame(
-            ['sys_file_metadata' => [[$this->getMetadataUid($gone), $this->getMetadataUid($withdrawn)]]],
-            $this->removals,
+        self::assertSame(['sys_file_metadata'], array_keys($this->removals));
+        self::assertCount(1, $this->removals['sys_file_metadata']);
+        self::assertEqualsCanonicalizing(
+            [$this->getMetadataUid($gone), $this->getMetadataUid($withdrawn)],
+            $this->removals['sys_file_metadata'][0],
         );
     }
 
@@ -341,7 +344,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function aWaitingFileOfACollectionIsNotQueuedForAnotherIndexingService(): void
     {
-        $this->createFile('docs/collected.pdf');
+        $file = $this->createFile('docs/collected.pdf');
         $this->createFolderCollection(true);
         $this->createIndexingServicesOfTwoPages();
         $this->requeue();
@@ -349,7 +352,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
 
         $this->requeue();
 
-        self::assertCount(1, $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
     }
 
     /**
@@ -369,7 +372,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
 
         $this->requeue();
 
-        self::assertCount(1, $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
     }
 
     /**
@@ -387,6 +390,28 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         $this->requeue();
 
         self::assertSame([$this->getMetadataUid($collected)], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([], $this->removals);
+    }
+
+    /**
+     * Tests that a waiting file outside of the selected file collection stays in the queue while
+     * the option is off.
+     */
+    #[Test]
+    public function withoutTheOptionAQueuedFileOutsideOfTheCollectionStays(): void
+    {
+        $file = $this->createFile('other.pdf');
+        $this->createFolderCollection(true);
+        $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 4, ['include_shown_files' => 0]);
+        $this->get(QueueItemRepository::class)->insert([
+            'table_name'  => 'sys_file_metadata',
+            'record_uid'  => $this->getMetadataUid($file),
+            'service_uid' => 4,
+        ]);
+
+        $this->requeue();
+
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
         self::assertSame([], $this->removals);
     }
 
@@ -618,7 +643,7 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
      * @param string $tableName The table
      * @param int    $uid       The UID of the row
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> The row
      */
     private function fetchRow(string $tableName, int $uid): array
     {
