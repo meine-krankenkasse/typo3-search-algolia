@@ -820,11 +820,12 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
     }
 
     /**
-     * Returns those of the given content elements whose parent record is closed.
+     * Returns those of the given content elements whose parent record is restricted.
      *
-     * The parent is judged like any record, so a container inside a restricted container is
-     * closed as well. A chain of parents longer than the depth limit cannot be judged, so
-     * the elements below it are closed, which also ends a ring of parents.
+     * The parent is judged by the restriction rules alone, no listener is asked about it. A
+     * container inside a restricted container is restricted as well. A chain of parents
+     * longer than the depth limit cannot be judged, so the elements below it are closed,
+     * which also ends a ring of parents.
      *
      * @param list<array{string, string, string, string}>      $relations      The parent relations of the content table
      * @param array<int, array<string, int|float|string|null>> $rows           The content elements with the fields of the relations

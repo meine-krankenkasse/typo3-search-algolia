@@ -223,12 +223,12 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         $this->addContainerParentField();
         $this->insertContent(20, '', 2);
         $this->setOption('0');
-        $this->excludeContentElements([1]);
+        $this->excludeContentElements([1, 3]);
 
         self::assertTrue($this->subject->isEnabled());
         self::assertSame([], $this->subject->findClosedPageUids());
         self::assertSame([], $this->subject->findContainedContentUids('tt_content', [2]));
-        self::assertSame([1], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3], []));
+        self::assertSame([1, 3], $this->subject->findClosedRecordUids('tt_content', [1, 2, 3], []));
         self::assertSame([], $this->subject->findClosedRecordUids('pages', [1, 2], [2 => true]));
     }
 

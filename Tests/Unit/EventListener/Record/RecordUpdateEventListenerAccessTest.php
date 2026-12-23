@@ -277,8 +277,8 @@ final class RecordUpdateEventListenerAccessTest extends TestCase
 
     /**
      * Tests that a save that names the frontend groups of a record decides the content
-     * elements inside it, those of its translations included, because they are closed or
-     * open together with it.
+     * elements inside it, those of its translations included, because the restriction
+     * of the record applies to them too.
      */
     #[Test]
     public function aSaveNamingTheFrontendGroupsDecidesTheContentInsideTheRecord(): void
