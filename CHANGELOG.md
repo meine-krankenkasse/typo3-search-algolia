@@ -1,3 +1,21 @@
+# 2.2.0
+
+## BREAKING
+
+- GH-116: Queue all pages again after the update. The page content changes, and text of workspace drafts can already be in the index
+- GH-116: Where `excludeColPos` is set, the text of an inline child element in one of these columns can be part of the page content again, because it is taken along with the element that holds it. A listener of the new event `BeforeInlineChildrenFollowedEvent` keeps such children out, see the section "Inline child elements" of the manual
+- GH-116: The constructor of `UpdateAssembledPageDocumentEventListener` takes a `PageContentElementResolverInterface` instead of the `ContentRepositoryInterface`
+- GH-142: The parameter `$equals` of `RecordRepositoryInterface::findUidsWhere()` also takes strings, so every implementation of the interface has to accept them
+
+## FIX
+
+- GH-116: Leave workspace versions of content elements out of the page content
+- GH-142: Find children that name their parent table when a record is deleted or a content element is moved. Documents that an earlier deletion left behind stay until the index is cleared and built again
+
+## Contributors
+
+- Rico Sonntag
+
 # 2.1.0
 
 ## BREAKING
