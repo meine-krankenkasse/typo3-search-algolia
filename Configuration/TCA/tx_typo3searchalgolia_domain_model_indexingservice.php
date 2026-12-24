@@ -19,6 +19,17 @@ if (!defined('TYPO3')) {
     exit('Access denied.');
 }
 
+// The pages of a service for files only limit the content whose files are indexed
+$pageSelectionCondition = [
+    'OR' => [
+        'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
+        'AND' => [
+            'FIELD:type:=:' . FileIndexer::TABLE,
+            'FIELD:include_shown_files:REQ:true',
+        ],
+    ],
+];
+
 return [
     'ctrl' => [
         'title'                    => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice',
@@ -54,7 +65,7 @@ return [
         ],
         'special' => [
             'label'    => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tca.palettes.special',
-            'showitem' => 'include_content_elements, --linebreak--, content_element_types, --linebreak--, pages_doktype, --linebreak--, pages_single, --linebreak--, pages_recursive, --linebreak--, file_collections',
+            'showitem' => 'include_content_elements, --linebreak--, include_shown_files, --linebreak--, content_element_types, --linebreak--, pages_doktype, --linebreak--, pages_single, --linebreak--, pages_recursive, --linebreak--, file_collections',
         ],
         'visibility' => [
             'label'    => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tca.palettes.visibility',
@@ -154,6 +165,18 @@ return [
                 'default'    => 0,
             ],
         ],
+        'include_shown_files' => [
+            'exclude'     => false,
+            'onChange'    => 'reload',
+            'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files',
+            'description' => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.include_shown_files.description',
+            'displayCond' => 'FIELD:type:IN:' . FileIndexer::TABLE,
+            'config'      => [
+                'type'       => 'check',
+                'renderType' => 'checkboxToggle',
+                'default'    => 0,
+            ],
+        ],
         'content_element_types' => [
             'exclude'     => false,
             'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.content_element_types',
@@ -185,7 +208,7 @@ return [
             'exclude'     => false,
             'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_single',
             'description' => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_single.description',
-            'displayCond' => 'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
+            'displayCond' => $pageSelectionCondition,
             'config'      => [
                 'type'        => 'group',
                 'allowed'     => 'pages',
@@ -199,7 +222,7 @@ return [
             'exclude'     => false,
             'label'       => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_recursive',
             'description' => 'LLL:EXT:typo3_search_algolia/Resources/Private/Language/locallang.xlf:tx_typo3searchalgolia_domain_model_indexingservice.pages_recursive.description',
-            'displayCond' => 'FIELD:type:IN:' . PageIndexer::TABLE . ',' . ContentIndexer::TABLE . ',' . NewsIndexer::TABLE,
+            'displayCond' => $pageSelectionCondition,
             'config'      => [
                 'type'        => 'group',
                 'allowed'     => 'pages',

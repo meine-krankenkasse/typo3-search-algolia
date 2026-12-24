@@ -78,8 +78,8 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function aStartedContentElementIsQueuedOnceWithItsPage(): void
     {
-        $this->change('tx_typo3searchalgolia_domain_model_indexingservice', 1, ['include_content_elements' => 1]);
-        $this->change('tt_content', 1, ['starttime' => time() - 3600]);
+        $this->changeRecord('tx_typo3searchalgolia_domain_model_indexingservice', 1, ['include_content_elements' => 1]);
+        $this->changeRecord('tt_content', 1, ['starttime' => time() - 3600]);
         $this->rememberPreviousCall();
 
         $this->get(StartedRecordRequeuer::class)->requeue();
@@ -102,7 +102,7 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function aStartedPageThatExtendsItsStateIsQueuedWithItsSubpages(): void
     {
-        $this->change('pages', 2, ['starttime' => time() - 3600, 'extendToSubpages' => 1]);
+        $this->changeRecord('pages', 2, ['starttime' => time() - 3600, 'extendToSubpages' => 1]);
         $this->rememberPreviousCall();
 
         $this->get(StartedRecordRequeuer::class)->requeue();
@@ -124,8 +124,8 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
             ->getConnectionForTable('tt_content')
             ->insert('tt_content', ['uid' => 40, 'pid' => 40, 'CType' => 'text']);
 
-        $this->change('pages', 2, ['starttime' => time() - 3600, 'extendToSubpages' => 1]);
-        $this->change('pages', 3, ['starttime' => time() + 3600, 'extendToSubpages' => 1]);
+        $this->changeRecord('pages', 2, ['starttime' => time() - 3600, 'extendToSubpages' => 1]);
+        $this->changeRecord('pages', 3, ['starttime' => time() + 3600, 'extendToSubpages' => 1]);
         $this->rememberPreviousCall();
 
         $this->get(StartedRecordRequeuer::class)->requeue();
@@ -149,7 +149,7 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
             }
         }
 
-        $this->change('tt_content', 1, $fields);
+        $this->changeRecord('tt_content', 1, $fields);
         $this->rememberPreviousCall();
 
         $this->get(StartedRecordRequeuer::class)->requeue();
@@ -180,7 +180,7 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function theFirstCallOnlyRemembersTheTime(): void
     {
-        $this->change('tt_content', 1, ['starttime' => time() - 3600]);
+        $this->changeRecord('tt_content', 1, ['starttime' => time() - 3600]);
 
         // A time off the full minute tells the access time from the exact one
         $fullMinute = intdiv(time(), 60) * 60;
@@ -203,8 +203,8 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function aFailedCallIsRepeated(): void
     {
-        $this->change('tt_content', 1, ['starttime' => time() - 3600]);
-        $this->change('tt_content', 2, ['starttime' => time() - 3600]);
+        $this->changeRecord('tt_content', 1, ['starttime' => time() - 3600]);
+        $this->changeRecord('tt_content', 2, ['starttime' => time() - 3600]);
         $this->rememberPreviousCall();
 
         $this->registerEventListener(
@@ -236,8 +236,8 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
     #[Test]
     public function aRecordWithoutItsPageIsSkipped(): void
     {
-        $this->change('tt_content', 1, ['starttime' => time() - 3600, 'pid' => 999]);
-        $this->change('tt_content', 2, ['starttime' => time() - 3600]);
+        $this->changeRecord('tt_content', 1, ['starttime' => time() - 3600, 'pid' => 999]);
+        $this->changeRecord('tt_content', 2, ['starttime' => time() - 3600]);
         $this->rememberPreviousCall();
 
         $this->get(StartedRecordRequeuer::class)->requeue();
@@ -255,22 +255,5 @@ final class StartedRecordRequeuerTest extends AbstractFunctionalTestCase
             'started-records-handled-until',
             time() - self::SINCE_PREVIOUS_CALL,
         );
-    }
-
-    /**
-     * Changes fields of a record without a save of the DataHandler.
-     *
-     * @param string             $tableName The table of the record
-     * @param int                $recordUid The record
-     * @param array<string, int> $fields    The new values
-     */
-    private function change(
-        string $tableName,
-        int $recordUid,
-        array $fields,
-    ): void {
-        $this->getConnectionPool()
-            ->getConnectionForTable($tableName)
-            ->update($tableName, $fields, ['uid' => $recordUid]);
     }
 }

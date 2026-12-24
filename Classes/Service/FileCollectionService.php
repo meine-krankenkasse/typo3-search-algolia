@@ -143,13 +143,16 @@ final readonly class FileCollectionService
      */
     private function hasFolderCollectionMatch(File $file, array $collectionRows): bool
     {
-        $storageUid = $file->getStorage()->getUid();
+        $storage    = $file->getStorage();
+        $storageUid = $storage->getUid();
 
         // Example: "1:/Dokumente/foo.pdf"
         $storagePrefixedFileIdentifier = $storageUid . ':' . $file->getIdentifier();
 
         // Example: "1:/Dokumente/"
-        $storagePrefixedParentFolderIdentifier = $storageUid . ':' . $file->getParentFolder()->getIdentifier();
+        // The folder can be gone from the disk, so its identifier is taken from that of the file
+        $storagePrefixedParentFolderIdentifier = $storageUid . ':'
+            . $storage->getFolderIdentifierFromFileIdentifier($file->getIdentifier());
 
         return array_any(
             $collectionRows,

@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Command;
 use MeineKrankenkasse\Typo3SearchAlgolia\Command\IndexQueueWorkerCommand;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandler;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\ShownFileRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
@@ -28,12 +29,15 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyI
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\AbstractFunctionalTestCase;
 use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\RegistersContentElementListenerTrait;
+use MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\ShowsFilesInContentTrait;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 use TYPO3\CMS\Core\Console\CommandRegistry;
@@ -53,6 +57,7 @@ use function time;
 final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
 {
     use RegistersContentElementListenerTrait;
+    use ShowsFilesInContentTrait;
 
     /**
      * Imports a visible content element and its indexing service.
@@ -365,6 +370,151 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
+     * Tests that a file that content shows since the previous run is indexed in the same run,
+     * without an editor saving the file.
+     */
+    #[Test]
+    public function aShownFileIsIndexedInTheSameRun(): void
+    {
+        $this->includeShownFiles();
+
+        $file        = $this->createFile('shown.pdf');
+        $metadataUid = $this->getMetadataUid($file);
+        $this->embedFile($file, 1);
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === $metadataUid),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $this->runWorker(
+            $this->createRecordHandler(self::createStub(SearchEngineInterface::class)),
+            $indexerFactory,
+            shownFileRequeuer: $this->get(ShownFileRequeuer::class),
+        );
+    }
+
+    /**
+     * Tests that a waiting file whose content was restricted is not indexed while a listener
+     * fails, that it does not take the place of an older page in the run, and that its
+     * document is removed by the first run that can decide.
+     */
+    #[Test]
+    public function aWaitingFileIsNotIndexedWhileAListenerFails(): void
+    {
+        $this->includeShownFiles();
+
+        $file        = $this->createFile('shown.pdf');
+        $metadataUid = $this->getMetadataUid($file);
+        $this->embedFile($file, 3);
+
+        $this->get(IndexerFactory::class)
+            ->makeInstanceByType('sys_file_metadata')
+            ?->withIndexingService($this->getFileIndexingService())
+            ->enqueueOne($metadataUid);
+
+        $this->changeRecord('tt_content', 3, ['fe_group' => '1']);
+        $this->get(QueueItemRepository::class)
+            ->insert(['table_name' => 'pages', 'record_uid' => 2, 'service_uid' => 1, 'changed' => 1]);
+
+        $failingContentUid = 1;
+
+        $this->registerEventListener(
+            BeforeContentElementIndexedEvent::class,
+            static function (BeforeContentElementIndexedEvent $event) use (&$failingContentUid): void {
+                if ((int) $event->getElement()['uid'] === $failingContentUid) {
+                    throw new RuntimeException('The rule cannot be read');
+                }
+            },
+        );
+
+        $removals = [];
+
+        $engine = self::createStub(SearchEngineInterface::class);
+        $engine->method('withIndexName')->willReturnSelf();
+        $engine->method('deleteManyFromIndex')
+            ->willReturnCallback(static function (string $tableName, array $recordUids) use (&$removals): void {
+                $removals[] = [$tableName, $recordUids];
+            });
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->expects(self::once())
+            ->method('indexRecord')
+            ->with(
+                self::isInstanceOf(IndexingService::class),
+                self::callback(static fn (array $record): bool => (int) $record['uid'] === 2),
+            )
+            ->willReturn(true);
+
+        $indexerFactory = self::createStub(IndexerFactory::class);
+        $indexerFactory->method('makeInstanceByType')->willReturn($indexer);
+
+        $recordHandler     = $this->createRecordHandler($engine);
+        $shownFileRequeuer = new ShownFileRequeuer(
+            $this->get(IndexingServiceRepository::class),
+            $this->get(ShownFileFinder::class),
+            $this->get(QueueItemRepository::class),
+            $this->get(IndexerFactory::class),
+            $recordHandler,
+            $this->get(Registry::class),
+            new NullLogger(),
+        );
+
+        $this->runWorker(
+            $recordHandler,
+            $indexerFactory,
+            shownFileRequeuer: $shownFileRequeuer,
+            documentsToIndex: 1,
+        );
+
+        self::assertSame([$metadataUid], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([], $this->fetchQueuedRecordUids('pages'));
+        self::assertSame([], $removals);
+
+        // The rule can be read again
+        $failingContentUid = 0;
+        $this->runWorker($recordHandler, $indexerFactory, shownFileRequeuer: $shownFileRequeuer);
+
+        self::assertSame([], $this->fetchQueuedRecordUids('sys_file_metadata'));
+        self::assertSame([['sys_file_metadata', [$metadataUid]]], $removals);
+    }
+
+    /**
+     * Tests that the registered console command queues the files that content shows.
+     */
+    #[Test]
+    public function theRegisteredCommandQueuesShownFiles(): void
+    {
+        $this->includeShownFiles();
+
+        $file = $this->createFile('shown.pdf');
+        $this->embedFile($file, 1);
+
+        // The only item of the run cannot be read, so that nothing is sent to the search engine
+        $this->get(QueueItemRepository::class)->insert(
+            [
+                'table_name'  => 'tx_missing_table',
+                'record_uid'  => 1,
+                'service_uid' => 2,
+                'changed'     => time() + 3600,
+            ],
+        );
+
+        $command = $this->get(CommandRegistry::class)->get('mkk:queue:index:worker');
+
+        (new CommandTester($command))->execute(['--documentsToIndex' => 1]);
+
+        self::assertSame([$this->getMetadataUid($file)], $this->fetchQueuedRecordUids('sys_file_metadata'));
+    }
+
+    /**
      * Lets a content element start after the previous run of the worker.
      */
     private function startContentElementSincePreviousRun(): void
@@ -432,11 +582,15 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
      * @param RecordHandler              $recordHandler         The record handler that removes the documents
      * @param IndexerFactory|null        $indexerFactory        The factory of the indexers, the one of the container if omitted
      * @param StartedRecordRequeuer|null $startedRecordRequeuer Queues the started records, none if omitted
+     * @param ShownFileRequeuer|null     $shownFileRequeuer     Updates the shown files, none if omitted
+     * @param int                        $documentsToIndex      The limit of the run
      */
     private function runWorker(
         RecordHandler $recordHandler,
         ?IndexerFactory $indexerFactory = null,
         ?StartedRecordRequeuer $startedRecordRequeuer = null,
+        ?ShownFileRequeuer $shownFileRequeuer = null,
+        int $documentsToIndex = 10,
     ): void {
         $command = new IndexQueueWorkerCommand(
             $this->get(PersistenceManagerInterface::class),
@@ -449,9 +603,10 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
             accessRestrictionPolicy: $this->get(AccessRestrictionPolicyInterface::class),
             recordHandler: $recordHandler,
             startedRecordRequeuer: $startedRecordRequeuer,
+            shownFileRequeuer: $shownFileRequeuer,
         );
         $command->setName('mkk:queue:index:worker');
 
-        (new CommandTester($command))->execute(['--documentsToIndex' => 10]);
+        (new CommandTester($command))->execute(['--documentsToIndex' => $documentsToIndex]);
     }
 }

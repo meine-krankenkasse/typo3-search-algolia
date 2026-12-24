@@ -12,11 +12,19 @@ declare(strict_types=1);
 namespace MeineKrankenkasse\Typo3SearchAlgolia\Repository;
 
 use Doctrine\DBAL\ArrayParameterType;
+use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\PathUtility;
 
+use function array_chunk;
+use function array_map;
+use function in_array;
+use function intval;
 use function is_array;
+use function strtolower;
 
 /**
  * Repository for accessing file information and usages in the TYPO3 database.
@@ -268,5 +276,131 @@ readonly class FileRepository
             ->fetchOne();
 
         return $matchingRecord !== false;
+    }
+
+    /**
+     * Returns the files that the given content elements show, embedded or linked.
+     *
+     * Links are taken from the reference index of TYPO3. Files marked as missing are left out.
+     *
+     * @param int[]    $contentUids       The content elements
+     * @param string[] $allowedExtensions The file extensions to return, in lower case
+     *
+     * @return int[] The UIDs of the metadata in the default language, each file once
+     */
+    public function findMetadataUidsShownByContent(
+        array $contentUids,
+        array $allowedExtensions,
+    ): array {
+        $fileUids = [];
+
+        foreach (array_chunk($contentUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+            foreach ([...$this->findEmbeddedFileUids($block), ...$this->findLinkedFileUids($block)] as $fileUid) {
+                $fileUids[$fileUid] = $fileUid;
+            }
+        }
+
+        $metadataUids = [];
+
+        foreach (array_chunk($fileUids, Constants::IN_LIST_BLOCK_SIZE) as $block) {
+            $queryBuilder = $this->connectionPool
+                ->getQueryBuilderForTable('sys_file_metadata');
+
+            $rows = $queryBuilder
+                ->select('m.uid', 'f.extension')
+                ->from('sys_file_metadata', 'm')
+                ->join('m', 'sys_file', 'f', 'm.file = f.uid')
+                ->where(
+                    $queryBuilder->expr()->in(
+                        'f.uid',
+                        $queryBuilder->createNamedParameter($block, ArrayParameterType::INTEGER),
+                    ),
+                    $queryBuilder->expr()->eq('f.missing', 0),
+                    $queryBuilder->expr()->eq('m.sys_language_uid', 0),
+                    $queryBuilder->expr()->eq('m.t3ver_wsid', 0),
+                )
+                ->executeQuery()
+                ->fetchAllAssociative();
+
+            foreach ($rows as $row) {
+                // The file index keeps the case of the file name
+                if (in_array(strtolower((string) $row['extension']), $allowedExtensions, true)) {
+                    $metadataUids[] = (int) $row['uid'];
+                }
+            }
+        }
+
+        return $metadataUids;
+    }
+
+    /**
+     * Returns the files that the given content elements embed by a visible file reference.
+     *
+     * @param int[] $contentUids The content elements
+     *
+     * @return int[] The UIDs of the files
+     */
+    private function findEmbeddedFileUids(array $contentUids): array
+    {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable('sys_file_reference');
+
+        $queryBuilder->getRestrictions()
+            ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
+
+        return array_map(
+            intval(...),
+            $queryBuilder
+                ->select('uid_local')
+                ->from('sys_file_reference')
+                ->where(
+                    $queryBuilder->expr()->eq(
+                        'tablenames',
+                        $queryBuilder->createNamedParameter('tt_content'),
+                    ),
+                    $queryBuilder->expr()->in(
+                        'uid_foreign',
+                        $queryBuilder->createNamedParameter($contentUids, ArrayParameterType::INTEGER),
+                    ),
+                )
+                ->executeQuery()
+                ->fetchFirstColumn(),
+        );
+    }
+
+    /**
+     * Returns the files that the given content elements link in a text or a link field.
+     *
+     * @param int[] $contentUids The content elements
+     *
+     * @return int[] The UIDs of the files
+     */
+    private function findLinkedFileUids(array $contentUids): array
+    {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable('sys_refindex');
+
+        return array_map(
+            intval(...),
+            $queryBuilder
+                ->select('ref_uid')
+                ->from('sys_refindex')
+                ->where(
+                    $queryBuilder->expr()->eq(
+                        'tablename',
+                        $queryBuilder->createNamedParameter('tt_content'),
+                    ),
+                    $queryBuilder->expr()->in(
+                        'recuid',
+                        $queryBuilder->createNamedParameter($contentUids, ArrayParameterType::INTEGER),
+                    ),
+                    $queryBuilder->expr()->eq(
+                        'ref_table',
+                        $queryBuilder->createNamedParameter('sys_file'),
+                    ),
+                )
+                ->executeQuery()
+                ->fetchFirstColumn(),
+        );
     }
 }

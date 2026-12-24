@@ -1041,13 +1041,9 @@ final class FileIndexerTest extends TestCase
      * first one it happens to iterate.
      *
      * A real indexing service can configure MULTIPLE file collections (see
-     * getFileCollections()'s comma-separated list handling), and every other
-     * capping test in this class stubs findAllByCollectionUids() to return
-     * exactly ONE collection, so none of them would notice a regression that
-     * reintroduces an early "break 2" exit inside the outer
-     * "foreach ($collections as $collection)" loop in initQueueItemRecords()
-     * once the limit is reached, silently dropping every candidate from any
-     * collection processed AFTER the first one.
+     * getFileCollections()'s comma-separated list handling). A test with a
+     * single collection would not notice a regression that stops after the
+     * first collection and silently drops every candidate of the later ones.
      *
      * Here two collections are stubbed: the first ("A") holds three
      * lower-tstamp files, already enough on its own to reach the limit of
@@ -1056,8 +1052,8 @@ final class FileIndexerTest extends TestCase
      * implementation would fill the two-item cap entirely from collection A
      * before ever visiting collection B, so file 604 (tstamp 604, the
      * highest) would never even be considered, let alone included. The
-     * fixed implementation materializes all four candidates across both
-     * collections first, then sorts by tstamp descending, so 604 must win
+     * implementation has to materialize every candidate across both
+     * collections first and then sort by tstamp descending, so 604 must win
      * the top slot.
      */
     #[Test]

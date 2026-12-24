@@ -167,4 +167,21 @@ abstract class AbstractFunctionalTestCase extends FunctionalTestCase
 
         return $uids;
     }
+
+    /**
+     * Changes fields of a record without a save of the DataHandler.
+     *
+     * @param string                    $tableName The table of the record
+     * @param int                       $recordUid The record
+     * @param array<string, int|string> $fields    The new values
+     */
+    protected function changeRecord(
+        string $tableName,
+        int $recordUid,
+        array $fields,
+    ): void {
+        $this->getConnectionPool()
+            ->getConnectionForTable($tableName)
+            ->update($tableName, $fields, ['uid' => $recordUid]);
+    }
 }

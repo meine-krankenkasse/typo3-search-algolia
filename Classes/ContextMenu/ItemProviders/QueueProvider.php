@@ -13,8 +13,10 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\ContextMenu\ItemProviders;
 
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\IndexingServiceRepository;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\FileCollectionService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\ShownFileFinder;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\TypoScriptService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Traits\FileEligibilityTrait;
 use Override;
@@ -27,6 +29,8 @@ use TYPO3\CMS\Core\Resource\Folder;
 use TYPO3\CMS\Core\Resource\ProcessedFile;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+
+use function in_array;
 
 /**
  * This class provides context menu items for files in the TYPO3 backend.
@@ -83,6 +87,7 @@ class QueueProvider extends AbstractProvider
      * Constructor.
      *
      * @param IndexingServiceRepository $indexingServiceRepository
+     * @param ShownFileFinder           $shownFileFinder           Finds the files that content shows
      */
     public function __construct(
         private readonly ResourceFactory $resourceFactory,
@@ -90,6 +95,7 @@ class QueueProvider extends AbstractProvider
         private readonly TypoScriptService $typoScriptService,
         private readonly FileCollectionService $fileCollectionService,
         private readonly IndexingServiceRepository $indexingServiceRepository,
+        private readonly ShownFileFinder $shownFileFinder,
     ) {
         parent::__construct();
     }
@@ -201,7 +207,8 @@ class QueueProvider extends AbstractProvider
      * - The file must not lie in a recycler folder or below one
      * - The user must have permission to modify the sys_file_metadata table
      * - The user must have access to the default language
-     * - The file must be part of a file collection that is configured for indexing
+     * - The file must be part of a file collection that is configured for indexing, or be
+     *   shown in content whose files are indexed
      *
      * Only if all these conditions are met will the "Enqueue for indexing" option
      * be displayed in the context menu.
@@ -233,12 +240,35 @@ class QueueProvider extends AbstractProvider
                 true,
             );
 
-            if ($this->fileCollectionService->isInAnyCollection($this->record, $collectionIds)) {
+            if (
+                $this->fileCollectionService->isInAnyCollection($this->record, $collectionIds)
+                || $this->isShown($this->record, $indexingService)
+            ) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Tells whether content on the pages of an indexing service shows a file.
+     *
+     * @param File            $file            The file
+     * @param IndexingService $indexingService The file indexing service
+     *
+     * @return bool True if content shows the file, false if not or if that cannot be decided
+     */
+    private function isShown(File $file, IndexingService $indexingService): bool
+    {
+        try {
+            $shownFiles = $this->shownFileFinder->findMetadataUids($indexingService);
+        } catch (AccessRestrictionException) {
+            // An exception would take away the whole context menu. The queue worker logs the failure.
+            return false;
+        }
+
+        return in_array((int) $file->getMetaData()->offsetGet('uid'), $shownFiles, true);
     }
 
     /**

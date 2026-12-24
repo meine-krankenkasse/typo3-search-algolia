@@ -29,8 +29,10 @@ use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
 use TYPO3\CMS\Extbase\Persistence\Repository;
 
 use function array_chunk;
+use function array_map;
 use function array_values;
 use function count;
+use function intval;
 
 /**
  * Repository for managing indexing queue items.
@@ -102,6 +104,46 @@ class QueueItemRepository extends Repository
     }
 
     /**
+     * Returns the records of a table that an indexing service still has to index.
+     *
+     * @param IndexingService $indexingService The indexing service
+     * @param string          $tableName       The table of the records
+     *
+     * @return int[] The UIDs of the records
+     *
+     * @throws Exception If a database error occurs during the query
+     */
+    public function findRecordUidsToIndex(
+        IndexingService $indexingService,
+        string $tableName,
+    ): array {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable(self::TABLE_NAME);
+
+        $recordUids = $queryBuilder
+            ->select('record_uid')
+            ->from(self::TABLE_NAME)
+            ->where(
+                $queryBuilder->expr()->eq(
+                    'table_name',
+                    $queryBuilder->createNamedParameter($tableName),
+                ),
+                $queryBuilder->expr()->eq(
+                    'service_uid',
+                    $queryBuilder->createNamedParameter($indexingService->getUid(), Connection::PARAM_INT),
+                ),
+                $queryBuilder->expr()->eq(
+                    'action',
+                    $queryBuilder->createNamedParameter(QueueItem::ACTION_INDEX),
+                ),
+            )
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return array_map(intval(...), $recordUids);
+    }
+
+    /**
      * Retrieves a limited number of records that are queued for indexing.
      *
      * This method fetches queue items from the database, without the open removals
@@ -114,16 +156,27 @@ class QueueItemRepository extends Repository
      * This method is primarily used by the IndexQueueWorkerCommand to retrieve
      * batches of queue items for processing during scheduled indexing runs.
      *
-     * @param int $limit The maximum number of queue items to retrieve
+     * @param int         $limit             The maximum number of queue items to retrieve
+     * @param string|null $excludedTableName The table whose items are left out, none if omitted
      *
      * @return QueryResultInterface<int, QueueItem> Collection of queue items ready for processing
      */
-    public function findAllLimited(int $limit): QueryResultInterface
-    {
-        $query = $this->createQuery();
+    public function findAllLimited(
+        int $limit,
+        ?string $excludedTableName = null,
+    ): QueryResultInterface {
+        $query      = $this->createQuery();
+        $constraint = $query->equals('action', QueueItem::ACTION_INDEX);
+
+        if ($excludedTableName !== null) {
+            $constraint = $query->logicalAnd(
+                $constraint,
+                $query->logicalNot($query->equals('tableName', $excludedTableName)),
+            );
+        }
 
         return $query
-            ->matching($query->equals('action', QueueItem::ACTION_INDEX))
+            ->matching($constraint)
             ->setLimit($limit)
             ->setOrderings(
                 [

@@ -29,6 +29,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\RootlineUtility;
 
 use function array_chunk;
+use function array_merge;
+use function array_unique;
 use function array_values;
 
 /**
@@ -567,6 +569,49 @@ readonly class PageRepository implements PageRepositoryInterface
         }
 
         return false;
+    }
+
+    /**
+     * Returns every page below a page that is hidden, or not yet or no longer published, and
+     * extends that state to its subpages, so that it cannot be reached in the frontend. It is
+     * the answer of hasHidingAncestor() for the whole page tree.
+     *
+     * @return int[] The UIDs of the pages
+     *
+     * @throws Exception If a database error occurs during the query
+     */
+    public function findPageUidsBelowHidingPages(): array
+    {
+        $queryBuilder = $this->connectionPool
+            ->getQueryBuilderForTable('pages');
+
+        $queryBuilder
+            ->getRestrictions()
+            ->removeByType(HiddenRestriction::class)
+            ->removeByType(StartTimeRestriction::class)
+            ->removeByType(EndTimeRestriction::class)
+            ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, 0));
+
+        $rows = $queryBuilder
+            ->select('uid', 'hidden', 'starttime', 'endtime', 'extendToSubpages')
+            ->from('pages')
+            ->where(
+                $queryBuilder->expr()->eq('extendToSubpages', 1),
+                $queryBuilder->expr()->eq('sys_language_uid', 0),
+            )
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        $now     = PublicationWindow::now();
+        $pageIds = [];
+
+        foreach ($rows as $row) {
+            if ($this->hidesItsSubpages($row, $now)) {
+                $pageIds[] = $this->getDescendantPageIds((int) $row['uid']);
+            }
+        }
+
+        return array_values(array_unique(array_merge(...$pageIds)));
     }
 
     /**

@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
 use Doctrine\DBAL\Exception;
 use Generator;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
 
 /**
@@ -57,19 +58,22 @@ interface RecordHandlerInterface
      * removed from every available index of their table, whatever the caller passes for
      * $removeRejectedDocuments, and they are not queued. When it cannot be decided for all
      * records whether they are closed, those already known to be closed are removed all the
-     * same, and nothing else in the queue or in the index changes. A database failure after
-     * that decision, while the open records are queued again, leaves them out of the queue
-     * until they are saved again.
+     * same, and nothing else in the queue or in the index changes. A failure after that
+     * decision, while the open records are queued again, leaves them out of the queue until
+     * they are saved again. That is a database failure or, for files, a listener that fails
+     * for the content that shows them.
      *
      * @param int      $rootPageId              The root page UID to filter indexing services by page tree
      * @param string   $tableName               The name of the database table containing the records
      * @param int[]    $recordUids              The unique identifiers of the records to update in the queue
      * @param bool     $removeRejectedDocuments Whether to remove the documents of records that no indexer accepts
      * @param int|null $previousRootPageId      The root page UID of the former site of moved records
+     * @param int[]    $unaffectedServiceUids   The indexing services that keep their queue entries and accept no record
      *
      * @return void
      *
-     * @throws Exception If a database error occurs during the queue operations
+     * @throws Exception                  If a database error occurs during the queue operations
+     * @throws AccessRestrictionException If a listener fails for the content that shows the files
      */
     public function updateRecordsInQueue(
         int $rootPageId,
@@ -77,6 +81,7 @@ interface RecordHandlerInterface
         array $recordUids,
         bool $removeRejectedDocuments = true,
         ?int $previousRootPageId = null,
+        array $unaffectedServiceUids = [],
     ): void;
 
     /**

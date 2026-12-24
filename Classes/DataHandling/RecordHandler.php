@@ -156,9 +156,10 @@ readonly class RecordHandler implements RecordHandlerInterface
      * documents are removed from every available index of their table, whatever the caller asks for
      * the removal of rejected records, and they are not queued. When it cannot be decided
      * for all records whether they are closed, those already known to be closed are removed
-     * all the same, and nothing else in the queue or in the index changes. A database
-     * failure after that decision, while the open records are queued again, leaves them
-     * out of the queue until they are saved again.
+     * all the same, and nothing else in the queue or in the index changes. A failure
+     * after that decision, while the open records are queued again, leaves them out of the
+     * queue until they are saved again. That is a database failure or, for files, a listener
+     * that fails for the content that shows them.
      *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as
@@ -180,10 +181,12 @@ readonly class RecordHandler implements RecordHandlerInterface
      * @param int[]    $recordUids              The unique identifiers of the records to update in the queue
      * @param bool     $removeRejectedDocuments Whether to remove the documents of records that no indexer accepts
      * @param int|null $previousRootPageId      The root page UID of the former site of moved records
+     * @param int[]    $unaffectedServiceUids   The indexing services that keep their queue entries and accept no record
      *
      * @return void
      *
-     * @throws Exception If a database error occurs during the queue operations
+     * @throws Exception                  If a database error occurs during the queue operations
+     * @throws AccessRestrictionException If a listener fails for the content that shows the files
      */
     #[Override]
     public function updateRecordsInQueue(
@@ -192,6 +195,7 @@ readonly class RecordHandler implements RecordHandlerInterface
         array $recordUids,
         bool $removeRejectedDocuments = true,
         ?int $previousRootPageId = null,
+        array $unaffectedServiceUids = [],
     ): void {
         $recordUids = array_values(array_unique($recordUids));
 
@@ -233,6 +237,11 @@ readonly class RecordHandler implements RecordHandlerInterface
 
         foreach ($consultedIndexers as $indexingService => $indexerInstance) {
             $consultedServiceUids[] = (int) $indexingService->getUid();
+
+            // It counts as consulted, so it does not keep a rejected document in a shared index
+            if (in_array((int) $indexingService->getUid(), $unaffectedServiceUids, true)) {
+                continue;
+            }
 
             // The indexer rejects a record it no longer accepts, for example a page
             // that moved out of the selected page tree

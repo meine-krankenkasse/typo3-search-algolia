@@ -14,6 +14,7 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Command;
 use Algolia\AlgoliaSearch\Exceptions\BadRequestException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Constants;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\RecordHandlerInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\ShownFileRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\DataHandling\StartedRecordRequeuer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\IndexingService;
 use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\QueueItem;
@@ -22,6 +23,7 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Domain\Repository\QueueItemRepository;
 use MeineKrankenkasse\Typo3SearchAlgolia\IndexerFactory;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionException;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\Access\AccessRestrictionPolicyInterface;
+use MeineKrankenkasse\Typo3SearchAlgolia\Service\Indexer\FileIndexer;
 use MeineKrankenkasse\Typo3SearchAlgolia\Service\QueueStatusServiceInterface;
 use Override;
 use Psr\Log\LoggerAwareInterface;
@@ -93,6 +95,8 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      *                                                                         of open removals
      * @param StartedRecordRequeuer|null            $startedRecordRequeuer     Queues the records whose start time was
      *                                                                         reached, none if omitted
+     * @param ShownFileRequeuer|null                $shownFileRequeuer         Updates the files that content started or
+     *                                                                         stopped showing, none if omitted
      */
     public function __construct(
         private PersistenceManagerInterface $persistenceManager,
@@ -105,6 +109,7 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
         private ?AccessRestrictionPolicyInterface $accessRestrictionPolicy = null,
         private ?RecordHandlerInterface $recordHandler = null,
         private ?StartedRecordRequeuer $startedRecordRequeuer = null,
+        private ?ShownFileRequeuer $shownFileRequeuer = null,
     ) {
         parent::__construct();
     }
@@ -150,8 +155,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * 3. Retrieves the number of documents to index from command options
      * 4. Repeats the open removals of the queue
      * 5. Queues the records whose start time was reached since the previous run
-     * 6. Calls the indexItems() method to process the specified number of queue items
-     * 7. Returns a success status code upon completion
+     * 6. Updates the files that content started or stopped showing since the previous run
+     * 7. Calls the indexItems() method to process the specified number of queue items
+     * 8. Returns a success status code upon completion
      *
      * The method handles the high-level execution flow while delegating the actual
      * indexing work to the indexItems() method.
@@ -169,9 +175,11 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
 
         $this->repeatOpenRemovals();
         $this->startedRecordRequeuer?->requeue();
+        $shownFilesAreKnown = $this->shownFileRequeuer?->requeue() ?? true;
 
         $this->indexItems(
             (int) $input->getOption('documentsToIndex'),
+            $shownFilesAreKnown,
         );
 
         return self::SUCCESS;
@@ -249,19 +257,25 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * queue and is handled again by a later run that reaches it. A record that
      * cannot be read, because it is deleted, hidden, not started yet, expired or
      * missing, is not indexed either. Its document is removed from every available
-     * indexing service, and its queue item goes once no such removal failed.
+     * indexing service, and its queue item goes once no such removal failed. The files stay
+     * in the queue while it is not known which of them content shows.
      *
-     * @param int $documentsToIndex The maximum number of documents to process in this batch
+     * @param int  $documentsToIndex   The maximum number of documents to process in this batch
+     * @param bool $shownFilesAreKnown Whether the files that content shows could be determined
      *
      * @return void
      */
-    private function indexItems(int $documentsToIndex): void
+    private function indexItems(int $documentsToIndex, bool $shownFilesAreKnown): void
     {
         $this->io->text('Start indexing');
         $this->io->newLine();
 
+        // The content that showed a waiting file can be restricted by now
         $queueItems = $this->queueItemRepository
-            ->findAllLimited($documentsToIndex);
+            ->findAllLimited(
+                $documentsToIndex,
+                $shownFilesAreKnown ? null : FileIndexer::TABLE,
+            );
 
         $progressBar = $this->io->createProgressBar($queueItems->count());
         $progressBar->start();
