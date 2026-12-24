@@ -1,3 +1,52 @@
+# 3.3.0
+
+## BREAKING
+
+- GH-20: Records that visitors who are not logged in cannot see stay out of the index, and documents of records that become restricted are removed. The option `excludeRestrictedContent` is on by default. It does not cover files, unless they are indexed as files shown in content. After the update the indexes have to be rebuilt, the steps are in the section "Restricted content" of the manual
+- GH-99, GH-114: The queue table has the new column `action` and the table of the indexing services the new column `include_shown_files`. Run the database comparison together with the update, before the next save and before the queue worker runs
+- GH-116: Where `excludeColPos` is set, the text of an inline child element in one of these columns can be part of the page content again, because it is taken along with the element that holds it. A listener of the new event `BeforeInlineChildrenFollowedEvent` keeps such children out, see the section "Inline child elements" of the manual
+- GH-20: Add `RecordHandlerInterface::removeClosedRecords()`, so every implementation of the interface has to follow
+- GH-79: Add `IndexerInterface::enqueueForRemoval()`, so every implementation of the interface has to follow
+- GH-99: Add `RecordHandlerInterface::removeDocuments()`, so every implementation of the interface has to follow
+- GH-114: `RecordHandlerInterface::updateRecordsInQueue()` takes the optional last parameter `$unaffectedServiceUids`, so every implementation of the interface has to add it
+- GH-33: Add `PageRepositoryInterface::hasHidingAncestor()`, so every implementation of the interface has to follow
+- GH-113: Add `RecordRepositoryInterface::findStartTimesSince()`, so every implementation of the interface has to follow
+- GH-142: The parameter `$equals` of `RecordRepositoryInterface::findUidsWhere()` also takes strings, so every implementation of the interface has to accept them
+- GH-99: `QueueItemRepository::findAllLimited()` returns only the items queued for indexing. Open removals come from `findOpenRemovals()`
+- GH-114: `FileIndexer::initQueueItemRecord()` takes the optional last parameter `$shownFiles`, so a subclass that overrides the method has to add it
+- GH-99, GH-114: `QueueItemRepository::deleteByTableAndRecordUIDs()` takes the optional last parameter `$action` and `QueueItemRepository::findAllLimited()` the optional last parameter `$excludedTableName`, so a subclass that overrides one of these methods has to add it
+- GH-116: The constructor of `UpdateAssembledPageDocumentEventListener` takes a `PageContentElementResolverInterface` instead of the `ContentRepositoryInterface`
+- GH-114: The constructor of `QueueProvider` takes the `ShownFileFinder` as its last argument
+- GH-113: The queue worker dispatches `DataHandlerRecordUpdateEvent` for a record whose start time was reached, so a listener of the event also runs on the command line
+
+## FIX
+
+- GH-20: Keep content restricted to frontend user groups out of the page content and out of the index
+- GH-78: Keep content of restricted containers and news records out of the index
+- GH-140: Keep content out of the index that a restricted record holds by a relation with a `foreign_table_field`
+- GH-143: Judge the page that holds a content element by its page tree, so content held by a page below a restricted page stays out of the index
+- GH-116: Leave workspace versions of content elements out of the page content
+- GH-129: Keep the text after a `<` that starts no tag, and remove script and style blocks of any length. Queue the records again to get the text back
+- GH-142: Find children that name their parent table when a record is deleted or moved
+- GH-32: Remove the documents of records of other indexed tables when they are moved to another site
+- GH-33: Leave a page or content element below a hidden page that extends its state to its subpages out of the queue when it is saved or moved, and remove its document from the index
+
+## MISC
+
+- GH-114: Add the option "Include files shown in content" to the indexing services for files. It indexes the files that public content elements embed or link, the manual describes the limits
+- GH-80: Add `BeforeContentElementIndexedEvent`, with which a site decides per content element whether it is indexed
+- GH-113: Queue a record when its start time is reached
+- GH-79, GH-99: Queue a removal that the search engine did not accept, so the queue worker repeats it. The manual names the removals that are not queued
+- GH-52: Make the size limit of the file content and the removal of recurring lines configurable in the extension configuration. TYPO3 can write all values of the extension, the credentials included, into `config/system/settings.php`, so keep that file out of version control
+- GH-52: Require `smalot/pdfparser` 2.15 or newer, because older releases have security advisories
+- GH-50: Blind the API key in the Configuration module of the lowlevel extension
+- GH-34: Send fewer removal requests when a record is saved that no indexing service accepts
+- GH-133, GH-158: Correct the manual on removals, restricted content and the settings file
+
+## Contributors
+
+- Rico Sonntag
+
 # 3.2.0
 
 ## BREAKING

@@ -23,8 +23,8 @@ interface PageAccessCascadeInterface
     /**
      * Removes the closed pages and content elements of the tree from the indexes and
      * queues the open ones. Does nothing while the access policy is disabled. When the
-     * content elements cannot all be decided, those that are certainly closed are removed
-     * and nothing is queued.
+     * content elements cannot all be decided, those that are certainly closed and those
+     * already found to be visible to nobody are removed, and nothing is queued.
      *
      * @param int $pageUid    The page whose tree is decided
      * @param int $rootPageId The root page of the site the page belongs to

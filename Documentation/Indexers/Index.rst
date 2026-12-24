@@ -72,7 +72,7 @@ page of each indexer.
     Algolia index setting ``unretrievableAttributes``.
 
 ..  warning::
-    The indexed values are not safe HTML. A text can contain characters such as ``<`` and the rest of a broken tag. Escape every value when a template or a script prints it.
+    The indexed values are not safe HTML. A text can contain characters such as ``<`` and even complete tags, for example from a code snippet that an editor wrote as text. Escape every value when a template or a script prints it.
 
 ..  _indexers-queue:
 
@@ -113,7 +113,7 @@ Records are indexed through the indexing queue:
     parent that the live record has after the publish. This needs the
     workspaces extension, see :ref:`installation-workspaces`.
 
-    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field, for example the items of a content element. If the relation has a foreign table field too, that field of the child has to name the table of the record. Their translations are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
+    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field, for example the items of a content element. If the relation has a foreign table field too, that field of the child has to name the table of the record. The translations of these child records are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
 
     Deleting a file in the file list removes the document of the file. An
     error that the search engine raises is logged and does not abort the

@@ -1127,7 +1127,10 @@ final class RecordHandlerTest extends AbstractFunctionalTestCase
         $logger
             ->expects(self::once())
             ->method('error')
-            ->with(self::stringContains('could not be removed'));
+            ->with(
+                self::stringContains('could not be removed'),
+                self::callback(static fn (array $context): bool => $context['recordCount'] === 1000),
+            );
 
         $this->createSubject($logger)->removeRecordsFromTargets(
             [[$indexingServiceMock, $indexerMock]],

@@ -313,8 +313,8 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
     /**
      * Tests that the document of a content element that no visitor can see is removed while a
-     * failing listener is registered, on its own, where no listener is asked, and together with
-     * an element the listener fails for.
+     * failing listener is registered. No listener is asked about such an element. It is saved
+     * on its own and together with an element the listener fails for.
      *
      * @param array<string, int> $fields     The fields that take the element out of the frontend
      * @param int[]              $recordUids The updated content elements
@@ -439,6 +439,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
      *
      * @param SearchEngineFactory              $searchEngineFactory The factory of the search engines
      * @param AccessRestrictionPolicyInterface $policy              The access policy
+     * @param LoggerInterface|null             $logger              The logger, none if omitted
      */
     private function createSubject(
         SearchEngineFactory $searchEngineFactory,

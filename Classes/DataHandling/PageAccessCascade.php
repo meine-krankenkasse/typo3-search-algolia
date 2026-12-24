@@ -77,7 +77,8 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
      * Removes the closed pages and content elements of the tree from the indexes and
      * queues the open ones. Pages that lie below a hidden or expired page which extends
      * to its subpages are not queued. When the content elements cannot all be decided, those
-     * that are certainly closed are removed and nothing is queued.
+     * that are certainly closed and those already found to be visible to nobody are removed,
+     * and nothing is queued.
      *
      * @param int $pageUid    The page whose tree is decided
      * @param int $rootPageId The root page of the site the page belongs to
