@@ -155,7 +155,8 @@ final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
      * Requeues records of one table through the indexers responsible for the
      * page tree each record belongs to. Like the full queue rebuild, the
      * indexers leave out pages below a hidden subpage of a recursively
-     * selected page tree.
+     * selected page tree, and pages below a subpage that is outside of its
+     * publication window and extends that state to its subpages.
      *
      * @param string    $tableName  The table the records belong to
      * @param list<int> $recordUids The UIDs of the records to requeue

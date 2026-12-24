@@ -122,10 +122,9 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * - Command-line options that control the command's behavior
      *
      * The 'documentsToIndex' option allows users to specify how many queued
-     * records are indexed in a single execution, with a default of 100. This
-     * helps control resource usage and execution time, especially important
-     * for scheduled tasks. The open removals are repeated in every run and do
-     * not count towards it.
+     * records are indexed in a single execution. This helps control resource
+     * usage and execution time, especially important for scheduled tasks. The
+     * open removals are repeated in every run and do not count towards it.
      *
      * @return void
      */
@@ -152,12 +151,11 @@ class IndexQueueWorkerCommand extends Command implements LoggerAwareInterface, P
      * This method is the main entry point for the command execution. It:
      * 1. Sets up the Symfony I/O helper for formatted console output
      * 2. Displays the command title for better user experience
-     * 3. Retrieves the number of documents to index from command options
-     * 4. Repeats the open removals of the queue
-     * 5. Queues the records whose start time was reached since the previous run
-     * 6. Updates the files that content started or stopped showing since the previous run
-     * 7. Calls the indexItems() method to process the specified number of queue items
-     * 8. Returns a success status code upon completion
+     * 3. Repeats the open removals of the queue
+     * 4. Queues the records whose start time was reached since the previous run
+     * 5. Updates the files that content started or stopped showing since the previous run
+     * 6. Calls the indexItems() method with the number of documents from the command options
+     * 7. Returns a success status code upon completion
      *
      * The method handles the high-level execution flow while delegating the actual
      * indexing work to the indexItems() method.

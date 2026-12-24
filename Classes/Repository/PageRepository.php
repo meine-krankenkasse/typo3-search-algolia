@@ -218,9 +218,7 @@ readonly class PageRepository implements PageRepositoryInterface
      * - Excludes the starting page itself from the results
      * - Filters out system pages (backend user section pages)
      * - Respects workspace and deletion restrictions
-     * - Optionally filters out hidden pages and everything below a subpage that is outside of its
-     *   publication window and extends that state to its subpages. The state of the starting
-     *   page is not checked
+     * - Optionally filters out pages by their state, see $excludeHiddenPages
      *
      * The method is an optimized replacement for TYPO3's deprecated QueryGenerator
      * functionality and is used internally by getPageIdsRecursive() to perform

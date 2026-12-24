@@ -54,14 +54,14 @@ interface RecordHandlerInterface
      * is only kept when a service of one of them accepts the record or when a service of a third
      * site writes to the same index.
      *
-     * Records that are closed are decided first. Their documents are
-     * removed from every available index of their table, whatever the caller passes for
-     * $removeRejectedDocuments, and they are not queued. When it cannot be decided for all
-     * records whether they are closed, those already known to be closed are removed all the
-     * same, and nothing else in the queue or in the index changes. A failure after that
-     * decision, while the open records are queued again, leaves them out of the queue until
-     * they are saved again. That is a database failure or, for files, a listener that fails
-     * for the content that shows them.
+     * Records that are closed are decided first. Their documents are removed from every
+     * available index of their table, whatever the caller passes for $removeRejectedDocuments,
+     * and they are not queued. When it cannot be decided for all records whether they are
+     * closed, those already known to be closed and the content elements already found to be
+     * visible to nobody are removed all the same, and nothing else in the queue or in the
+     * index changes. A failure after that decision, while the open records are queued again,
+     * leaves them out of the queue until they are saved again. That is a database failure or,
+     * for files, a listener that fails for the content that shows them.
      *
      * @param int      $rootPageId              The root page UID to filter indexing services by page tree
      * @param string   $tableName               The name of the database table containing the records
@@ -127,6 +127,7 @@ interface RecordHandlerInterface
     /**
      * Removes several records of one table from the indexing queue and from the
      * search index of every available indexing service of the page tree of the given root page.
+     * An open removal stays in the queue.
      *
      * The indexing services are resolved once for all records.
      *
@@ -158,7 +159,7 @@ interface RecordHandlerInterface
 
     /**
      * Removes several records of one table from the indexing queue and from the search
-     * index of the given targets.
+     * index of the given targets. An open removal stays in the queue.
      *
      * @param array<int, array{IndexingService, IndexerInterface}> $targets    The indexing services with their indexers, see resolveIndexerTargets()
      * @param string                                               $tableName  The database table name of the records

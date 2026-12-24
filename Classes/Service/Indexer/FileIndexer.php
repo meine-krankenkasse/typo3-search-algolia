@@ -474,7 +474,6 @@ class FileIndexer extends AbstractIndexer
             : $this->fileCollectionRepository->findAllByCollectionUids($collectionIds);
 
         foreach ($collections as $collection) {
-            // Load content of the collection
             $collection->loadContents();
 
             /** @var File $file */

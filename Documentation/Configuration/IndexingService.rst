@@ -37,7 +37,7 @@ Records that visitors who are not logged in cannot see are kept out of the
 index, see :ref:`configuration-restricted-content`.
 
 ..  warning::
-    The hidden state of a page is not applied to news records on it. A news record is queued when it is saved, even if its page is hidden. The Queue module and the requeue of categories skip hidden subpages of the pages that are selected recursively, and everything below a subpage that is outside of its publication window and has :guilabel:`Extend to Subpages` enabled, so they do not queue the news records on such pages. Queue these news records again when the page is shown or its start time was reached. Content elements on a hidden page, or on a page excluded from the search, are not queued, see :ref:`indexers-queue`. Keep pages that must stay out of the search out of the pages selected in the indexing services.
+    The hidden state of a page is not applied to news records on it. A news record is queued when it is saved or when its start time is reached, even if its page is hidden. The Queue module and the requeue of categories skip hidden subpages of the pages that are selected recursively, and everything below a subpage that is outside of its publication window and has :guilabel:`Extend to Subpages` enabled, so they do not queue the news records on such pages. Queue these news records again when the page is shown or its start time was reached. Content elements on a hidden page, or on a page excluded from the search, are not queued, see :ref:`indexers-queue`. Keep pages that must stay out of the search out of the pages selected in the indexing services.
 
 ..  warning::
     Store the indexing service records outside of page trees that are

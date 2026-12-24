@@ -393,7 +393,8 @@ final class IndexQueueWorkerCommandTest extends TestCase
 
     /**
      * Tests that the open removals of an indexing service that is not available are dropped
-     * with a warning, because no run can complete them, and that nothing else is dropped.
+     * with a warning, because the removal cannot reach its index, and that nothing else is
+     * dropped.
      */
     #[Test]
     public function openRemovalsOfAnUnavailableServiceAreDroppedWithAWarning(): void
