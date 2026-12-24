@@ -81,9 +81,10 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      *
      * When set to true, pages marked as hidden in the TYPO3 backend will be
      * excluded from indexing operations. This affects both direct page indexing
-     * and the retrieval of page hierarchies for recursive indexing. Everything
-     * below a subpage that is outside of its publication window and extends that
-     * state to its subpages is excluded as well.
+     * and the retrieval of page hierarchies for recursive indexing. In a
+     * recursively selected page tree, everything below a subpage that is outside
+     * of its publication window and extends that state to its subpages is excluded
+     * as well. Pages that are selected individually are not checked.
      * It is set via the withExcludeHiddenPages() method.
      */
     protected bool $excludeHiddenPages = false;
@@ -218,9 +219,8 @@ abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProv
      *
      * This method implements the immutable pattern by creating a clone of the current
      * indexer instance with a different setting for excluding hidden pages. This allows
-     * for fluent method chaining without modifying the original instance. The setting
-     * also excludes everything below a subpage that is outside of its publication window
-     * and extends that state to its subpages.
+     * for fluent method chaining without modifying the original instance. See
+     * $excludeHiddenPages for the pages that are left out.
      *
      * @param bool $excludeHiddenPages Whether to exclude hidden pages from indexing
      *

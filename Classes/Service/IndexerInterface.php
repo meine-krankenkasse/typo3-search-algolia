@@ -68,10 +68,11 @@ interface IndexerInterface extends SingletonInterface
      *
      * This method implements the immutable pattern, returning a new instance
      * with the provided setting for excluding hidden pages without modifying
-     * the original instance. When set to true, pages marked as hidden in the
-     * TYPO3 backend will be excluded from indexing operations, and so will
+     * the original instance. When set to true, hidden subpages of a recursively
+     * selected page tree are excluded from indexing operations, and so is
      * everything below a subpage that is outside of its publication window and
-     * extends that state to its subpages.
+     * extends that state to its subpages. Pages that are selected individually
+     * are not checked.
      *
      * @param bool $excludeHiddenPages Whether to exclude hidden pages from indexing
      *
