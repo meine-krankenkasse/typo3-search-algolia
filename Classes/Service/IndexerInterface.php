@@ -69,10 +69,10 @@ interface IndexerInterface extends SingletonInterface
      * This method implements the immutable pattern, returning a new instance
      * with the provided setting for excluding hidden pages without modifying
      * the original instance. When set to true, hidden subpages of a recursively
-     * selected page tree are excluded from indexing operations, and so is
-     * everything below a subpage that is outside of its publication window and
-     * extends that state to its subpages. Pages that are selected individually
-     * are not checked.
+     * selected page tree are left out together with everything below them, and
+     * so is everything below a subpage that is outside of its publication window
+     * and extends that state to its subpages. The start page of such a tree and
+     * pages that are selected individually are not checked.
      *
      * @param bool $excludeHiddenPages Whether to exclude hidden pages from indexing
      *
