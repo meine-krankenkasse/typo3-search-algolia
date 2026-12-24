@@ -32,5 +32,6 @@ Run `composer update` and `npm install` first. The repository has no `composer.l
 ## Pull requests and releases
 
 - One issue, one branch name `GH-<number>`, one pull request per version line. The subject starts with `GH-<number>: `. A release commit is called `[RELEASE] vX.Y.Z`.
+- A vulnerability in the code of this extension that is not public yet gets no public issue, branch or pull request before its fix is released. Prepare the fix in the private security advisory that `SECURITY.md` names.
 - `Closes #<number>` works only in a pull request to `main`, so use it when no other line follows. Otherwise close the issue by hand after the last merge.
 - Before a release, test the change in the backend of a running TYPO3 and compare the older lines for changes that are missing.
