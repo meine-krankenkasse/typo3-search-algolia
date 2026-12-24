@@ -388,6 +388,8 @@ final class AccessRestrictionPolicyTest extends AbstractFunctionalTestCase
         $lastUid = 5000 + Constants::IN_LIST_BLOCK_SIZE;
         $uids    = range(5000, $lastUid);
 
+        self::assertGreaterThan(Constants::IN_LIST_BLOCK_SIZE, count($uids));
+
         $this->getConnectionPool()
             ->getConnectionForTable('tt_content')
             ->bulkInsert(

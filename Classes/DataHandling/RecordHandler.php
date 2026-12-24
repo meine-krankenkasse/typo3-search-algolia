@@ -981,7 +981,8 @@ readonly class RecordHandler implements RecordHandlerInterface
 
     /**
      * Returns those of the given records that are closed. When that cannot be decided for all
-     * of them, the ones already known to be closed are removed from the index.
+     * of them, the ones already known to be closed and the content elements already found to
+     * be visible to nobody are removed from the index.
      *
      * @param string $tableName  The database table name of the records
      * @param int[]  $recordUids The unique identifiers of the records

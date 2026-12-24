@@ -193,7 +193,14 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
         $this->createRecordHandler(self::createStub(SearchEngineInterface::class))
             ->updateRecordsInQueue(1, 'tt_content', [1], false);
 
-        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
+        $item = $this->fetchFirstRowByFieldValue(
+            'tx_typo3searchalgolia_domain_model_queueitem',
+            'record_uid',
+            1,
+        );
+
+        self::assertIsArray($item);
+        self::assertSame(QueueItem::ACTION_REMOVE, $item['action']);
     }
 
     /**

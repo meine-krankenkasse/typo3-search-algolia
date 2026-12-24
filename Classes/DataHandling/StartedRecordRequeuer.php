@@ -111,8 +111,8 @@ final readonly class StartedRecordRequeuer
                         ),
                     );
             } catch (PageNotFoundException) {
-                // The page of the record or of an indexing service is missing. The record is
-                // skipped, because every later run of the queue worker would end at it as well.
+                // The page of the record or of an indexing service, or a page above it, is missing.
+                // The record is skipped, because every later run would end at it as well.
             }
         }
     }
