@@ -376,7 +376,7 @@ class QueueItemRepository extends Repository
                 $insertedCount += count($recordsChunk);
             } catch (UniqueConstraintViolationException) {
                 // The failed statement has inserted nothing of this block, so
-                // add the records one by one, insert() decides about the already queued ones.
+                // add the records one by one. insert() decides about the already queued ones.
                 foreach ($recordsChunk as $record) {
                     $insertedCount += $this->insert($record);
                 }

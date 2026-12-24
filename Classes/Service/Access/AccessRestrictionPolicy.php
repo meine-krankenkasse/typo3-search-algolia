@@ -197,9 +197,9 @@ final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyI
      * A record is closed by its own frontend groups or by those of its default language
      * record. A content element is closed on a closed page as well, and inside a restricted
      * parent, which is a container or a record that holds it by an inline relation. A page
-     * that holds it is closed by the pages above it as well. Files are never closed. A
-     * listener is asked about each content element that is visible and not closed already,
-     * also while restricted records are indexed.
+     * that holds it counts as closed when it is one of the closed pages. Files are never
+     * closed. A listener is asked about each content element that is visible and not closed
+     * already, also while restricted records are indexed.
      *
      * @param string           $tableName      The table of the records
      * @param int[]            $recordUids     The records to decide

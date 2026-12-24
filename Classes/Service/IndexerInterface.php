@@ -68,8 +68,11 @@ interface IndexerInterface extends SingletonInterface
      *
      * This method implements the immutable pattern, returning a new instance
      * with the provided setting for excluding hidden pages without modifying
-     * the original instance. When set to true, pages marked as hidden in the
-     * TYPO3 backend will be excluded from indexing operations.
+     * the original instance. When set to true, hidden subpages of a recursively
+     * selected page tree are left out together with everything below them, and
+     * so is everything below a subpage that is outside of its publication window
+     * and extends that state to its subpages. The start page of such a tree and
+     * pages that are selected individually are not checked.
      *
      * @param bool $excludeHiddenPages Whether to exclude hidden pages from indexing
      *
@@ -164,7 +167,7 @@ interface IndexerInterface extends SingletonInterface
      *
      * It is meant for records the search engine did not take the removal of. The queue
      * items carry the action QueueItem::ACTION_REMOVE. The worker does not index such an
-     * item, it removes the document from the index of the indexing service and then the
+     * item. It removes the document from the index of the indexing service and then the
      * queue item. A record that is already in the queue stays as it is.
      *
      * @param int[] $recordUids The UIDs of the records whose documents have to be removed

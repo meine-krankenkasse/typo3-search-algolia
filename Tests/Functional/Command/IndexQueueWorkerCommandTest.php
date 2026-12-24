@@ -184,12 +184,16 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     #[Test]
     public function aSaveOfARejectedRecordKeepsItsOpenRemoval(): void
     {
-        $this->queueRemoval('tt_content', 999, 2);
+        $this->getConnectionPool()
+            ->getConnectionForTable('tt_content')
+            ->update('tt_content', ['hidden' => 1], ['uid' => 1]);
+
+        $this->queueRemoval('tt_content', 1, 2);
 
         $this->createRecordHandler(self::createStub(SearchEngineInterface::class))
-            ->updateRecordsInQueue(1, 'tt_content', [999], false);
+            ->updateRecordsInQueue(1, 'tt_content', [1], false);
 
-        self::assertSame([999], $this->fetchQueuedRecordUids('tt_content'));
+        self::assertSame([1], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
@@ -253,8 +257,8 @@ final class IndexQueueWorkerCommandTest extends AbstractFunctionalTestCase
     }
 
     /**
-     * Tests that the document of a queued content element that is hidden is removed although
-     * a listener fails for it, because no visitor can see the element.
+     * Tests that the document of a queued content element that is hidden is removed while a
+     * failing listener is registered, because no listener is asked about such an element.
      */
     #[Test]
     public function aHiddenContentElementIsRemovedWhenAListenerFails(): void

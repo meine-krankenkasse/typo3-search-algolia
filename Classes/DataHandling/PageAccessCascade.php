@@ -121,7 +121,7 @@ final readonly class PageAccessCascade implements PageAccessCascadeInterface
                 );
         } catch (AccessRestrictionException $exception) {
             $this->logger?->error(
-                'A page tree was not decided, because the access to its records is unknown',
+                'A page tree could not be decided completely, because the access to its records is unknown',
                 [
                     'pageUid'   => $pageUid,
                     'exception' => $exception,

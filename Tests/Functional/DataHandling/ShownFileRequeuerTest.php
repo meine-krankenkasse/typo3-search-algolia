@@ -635,12 +635,16 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
             ['pages_recursive' => '', 'pages_single' => '2'],
         );
 
+        $service = $this->fetchFirstRowByFieldValue('tx_typo3searchalgolia_domain_model_indexingservice', 'uid', 4);
+
+        self::assertIsArray($service);
+
         $this->getConnectionPool()
             ->getConnectionForTable('tx_typo3searchalgolia_domain_model_indexingservice')
             ->insert(
                 'tx_typo3searchalgolia_domain_model_indexingservice',
                 [
-                    ...$this->fetchRow('tx_typo3searchalgolia_domain_model_indexingservice', 4),
+                    ...$service,
                     'uid'          => 14,
                     'pages_single' => '3',
                 ],
@@ -657,11 +661,17 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
         bool $hasOwnIndex = true,
         string $fileCollections = '',
     ): void {
-        $service      = $this->fetchRow('tx_typo3searchalgolia_domain_model_indexingservice', 4);
-        $searchEngine = $this->fetchRow(
+        $service = $this->fetchFirstRowByFieldValue('tx_typo3searchalgolia_domain_model_indexingservice', 'uid', 4);
+
+        self::assertIsArray($service);
+
+        $searchEngine = $this->fetchFirstRowByFieldValue(
             'tx_typo3searchalgolia_domain_model_searchengine',
+            'uid',
             (int) $service['search_engine'],
         );
+
+        self::assertIsArray($searchEngine);
 
         if ($hasOwnIndex) {
             $this->getConnectionPool()
@@ -680,26 +690,6 @@ final class ShownFileRequeuerTest extends AbstractFunctionalTestCase
                 'tx_typo3searchalgolia_domain_model_indexingservice',
                 [...$service, 'uid' => 14, 'include_shown_files' => 0, 'file_collections' => $fileCollections],
             );
-    }
-
-    /**
-     * Returns a row.
-     *
-     * @param string $tableName The table
-     * @param int    $uid       The UID of the row
-     *
-     * @return array<string, mixed> The row
-     */
-    private function fetchRow(string $tableName, int $uid): array
-    {
-        $row = $this->getConnectionPool()
-            ->getConnectionForTable($tableName)
-            ->select(['*'], $tableName, ['uid' => $uid])
-            ->fetchAssociative();
-
-        self::assertIsArray($row);
-
-        return $row;
     }
 
     /**

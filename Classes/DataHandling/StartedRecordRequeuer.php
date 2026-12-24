@@ -111,9 +111,8 @@ final readonly class StartedRecordRequeuer
                         ),
                     );
             } catch (PageNotFoundException) {
-                // A record without its page belongs to no site. It is skipped, because every
-                // later run of the queue worker would end at it as well.
-                continue;
+                // The page of the record or of an indexing service is missing. The record is
+                // skipped, because every later run of the queue worker would end at it as well.
             }
         }
     }

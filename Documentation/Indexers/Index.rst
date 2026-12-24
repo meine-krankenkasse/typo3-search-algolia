@@ -71,6 +71,9 @@ page of each indexer.
     indexed attribute. Hide personal data such as ``authorEmail`` with the
     Algolia index setting ``unretrievableAttributes``.
 
+..  warning::
+    The indexed values are not safe HTML. A text can contain characters such as ``<`` and the rest of a broken tag. Escape every value when a template or a script prints it.
+
 ..  _indexers-queue:
 
 When records are indexed
@@ -78,24 +81,7 @@ When records are indexed
 
 Records are indexed through the indexing queue:
 
-*   Creating or updating a record in the backend queues it for
-    reindexing. A hidden record, or one with :guilabel:`Include in Search`
-    disabled, is removed from the queue and from the index instead.
-    Deleting a record removes it from the queue and from the index once the
-    record is really deleted. A delete that is refused changes nothing. An
-    enabled record that no indexing service accepts any longer, for example
-    a page of a page type that is not indexed or a file that was moved out
-    of the indexed folder, is removed from the index when it is moved or
-    when a save changes a field that can decide the acceptance. Those are the
-    columns that enable, hide, time or delete a record, its parent, its
-    language and its translation parent, the search flag, the page type, the
-    content element type and the categories of a file. A save that names no field, such as an undelete or
-    the publish of a workspace change, counts too, while a plain edit of a
-    text field sends no removal request. The same happens when a file is
-    queued by hand from its context menu. That entry is offered for files that at least one file indexing
-    service accepts and whose metadata the user may edit. Queueing such a
-    file removes its document from every index in which no consulted file
-    indexing service accepts the file.
+*   Creating or updating a record in the backend queues it for reindexing. A hidden record, or one with :guilabel:`Include in Search` disabled, is removed from the queue and from the index instead. Deleting a record removes it from the queue and from the index once the record is really deleted. A delete that is refused changes nothing. An enabled record that no indexing service accepts any longer, for example a page of a page type that is not indexed or a file that was moved out of the indexed folder, is removed from the index when it is moved or when a save changes a field that can decide the acceptance. Those are the columns that enable, hide, time or delete a record, its parent, its language and its translation parent, the search flag, the page type, the content element type and the categories of a file. A save that names no field, such as an undelete or the publish of a workspace change, counts too, while a plain edit of a text field sends no removal request for such a record. A :ref:`restricted record <configuration-restricted-content>` and a content element that a :ref:`listener excludes <indexers-content-element-event>` are removed whatever field the save changes. The document of a rejected file is also removed when the file is queued by hand from its context menu. That entry is offered for files that at least one file indexing service accepts and whose metadata the user may edit. Queueing such a file removes its document from every index in which no consulted file indexing service accepts the file.
 
     The removal is decided for each search index separately. The consulted
     services are the indexing services of the record's own site and, for
@@ -127,7 +113,7 @@ Records are indexed through the indexing queue:
     parent that the live record has after the publish. This needs the
     workspaces extension, see :ref:`installation-workspaces`.
 
-    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field. If the relation has a foreign table field too, that field of the child has to name the table of the record. An example is the items of a content element. Their translations are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
+    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field, for example the items of a content element. If the relation has a foreign table field too, that field of the child has to name the table of the record. Their translations are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
 
     Deleting a file in the file list removes the document of the file. An
     error that the search engine raises is logged and does not abort the
@@ -138,7 +124,7 @@ Records are indexed through the indexing queue:
 
     A removal cannot reach an indexing service that is hidden or deleted. The document can then stay in the index of that service, whether its queue item stays or the worker drops it with a warning. To remove such documents, show a hidden service again and rebuild the index as described in :ref:`the chapter on restricted content <configuration-restricted-content>`. For a deleted service, rebuild the index the same way. Clearing it removes these documents too, as long as a search engine record that is not hidden still names that index. Otherwise clear the index in the Algolia dashboard. A removal for an indexing service whose search engine record is gone is not queued, and its document stays in the index until the index is cleared and built again. If several indexing services of a table write to the same index, an open removal of one of them can remove a document that another one has written since. Save the record again in this case.
 
-    A record with a start time in the future or an end time in the past, for example a page or content element, is not accepted by the indexer, so its document is removed when it is saved. The queue worker handles a record whose start time was reached since its previous run like a saved one, so it is queued without an editor doing anything. The first run of the worker only remembers its time. If a record started before that first run, save it again or queue the records anew. Do the same for a record that the log names because the access to it was unknown when it started.
+    A record with a start time in the future or an end time in the past, for example a page or content element, is not accepted by the indexer, so its document is removed when it is saved. The queue worker handles a record whose start time was reached since its previous run like a saved one, so it is queued without an editor doing anything. The first run of the worker only remembers its time. If a record started before that first run, save it again or queue the records anew. Do the same for a record that the log names because the access to it was unknown when it started. If such a record is a page with :guilabel:`Extend to Subpages` enabled, queue the records anew, because saving the page does not always queue its subpages.
 
     A save that leaves a page enabled removes the document of the saved
     record itself, in the cases named above, and not the ones of the subpages
@@ -158,26 +144,7 @@ Records are indexed through the indexing queue:
     that site, unless a service of either site that writes to the same index
     still accepts the record.
 
-    The subpages of a moved page and their content elements are decided
-    the same way, also when the page stays in its site and only leaves the
-    selected page tree of a service. The records that are still accepted
-    are queued again. A site root below the moved page keeps its own site
-    and is left out together with everything below it, and a site root that
-    is moved does not change the site of its tree, unless a hidden page that
-    extends its state hides the new location, which removes the tree. A page that is hidden or
-    not published at the moment and extends that state to its subpages is
-    decided itself, but what lies below it is not, and neither are the
-    subpages of a moved page that is in that state. The page that a content element was
-    moved away from is queued again by the page indexing services of its
-    own site that include content elements, and so is the page that
-    received the element. The translations of a page are not decided. The
-    page walk of an indexing service covers the default language only, and
-    a page indexing service without a page selection accepts translations
-    as well, which a move does not decide. The translations of a moved
-    record that is not a page are decided with it. So are its inline child
-    records of every indexed table and their translations, except for child
-    records that are pages or file metadata. This holds for the relations
-    that store the children through a foreign field.
+    The subpages of a moved page and their content elements are decided the same way, also when the page stays in its site and only leaves the selected page tree of a service. The records that are still accepted are queued again. A site root below the moved page keeps its own site and is left out together with everything below it, and a site root that is moved does not change the site of its tree, unless a hidden page that extends its state hides the new location, which removes the tree. A page that is hidden or not published at the moment and extends that state to its subpages is decided itself, but what lies below it is not, and neither are the subpages of a moved page that is in that state. The page that a content element was moved away from is queued again by the page indexing services of its own site that include content elements, and so is the page that received the element. The translations of a page are not decided. The page walk of an indexing service covers the default language only, and a page indexing service without a page selection accepts translations as well, which a move does not decide. The translations of a moved record that is not a page are decided with it. So are its inline child records of every indexed table and their translations, except for child records that are pages or file metadata. This holds for the relations that store the children through a foreign field. If the relation has a foreign table field too, that field of the child has to name the table of the record.
 
     The records of other indexed tables that are stored on a moved page
     are not decided again.

@@ -27,6 +27,7 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
@@ -274,7 +275,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
 
     /**
      * Tests that the content elements already known to be closed are removed when a listener
-     * fails for another one, and that nothing is queued then.
+     * fails for another one, that nothing is queued then, and that the failure is logged.
      */
     #[Test]
     public function updateRecordsInQueueRemovesTheClosedRecordsWhenAListenerFails(): void
@@ -291,15 +292,29 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
             },
         );
 
-        $this->subject()->updateRecordsInQueue(1, 'tt_content', [1, 2, 7]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('error')
+            ->with(
+                'Records were not queued, because the access to them is unknown',
+                self::callback(
+                    static fn (array $context): bool => ($context['tableName'] === 'tt_content')
+                        && ($context['recordUids'] === [1, 2, 7])
+                        && ($context['exception'] instanceof AccessRestrictionException),
+                ),
+            );
+
+        $this->createSubject($this->searchEngineFactory(), $this->policy(), $logger)
+            ->updateRecordsInQueue(1, 'tt_content', [1, 2, 7]);
 
         self::assertSame([['tt_content', [2, 1]]], $this->removals);
         self::assertSame([7], $this->fetchQueuedRecordUids('tt_content'));
     }
 
     /**
-     * Tests that the document of a content element that no visitor can see is removed although
-     * a listener fails, on its own and together with an element the listener is asked about.
+     * Tests that the document of a content element that no visitor can see is removed while a
+     * failing listener is registered, on its own, where no listener is asked, and together with
+     * an element the listener fails for.
      *
      * @param array<string, int> $fields     The fields that take the element out of the frontend
      * @param int[]              $recordUids The updated content elements
@@ -428,6 +443,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
     private function createSubject(
         SearchEngineFactory $searchEngineFactory,
         AccessRestrictionPolicyInterface $policy,
+        ?LoggerInterface $logger = null,
     ): RecordHandler {
         $connectionPool = $this->getConnectionPool();
 
@@ -437,6 +453,7 @@ final class ClosedRecordRemovalTest extends AbstractFunctionalTestCase
             new PageRepository($connectionPool),
             $this->get(IndexingServiceRepository::class),
             new ContentRepository($connectionPool),
+            logger: $logger,
             accessRestrictionPolicy: $policy,
         );
     }

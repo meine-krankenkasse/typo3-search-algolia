@@ -152,14 +152,14 @@ readonly class RecordHandler implements RecordHandlerInterface
      *    service that writes to that index accepts the record, and when no service
      *    that was not consulted writes to it. The removal is sent in blocks.
      *
-     * Records that are closed are decided before these steps. Their
-     * documents are removed from every available index of their table, whatever the caller asks for
-     * the removal of rejected records, and they are not queued. When it cannot be decided
-     * for all records whether they are closed, those already known to be closed are removed
-     * all the same, and nothing else in the queue or in the index changes. A failure
-     * after that decision, while the open records are queued again, leaves them out of the
-     * queue until they are saved again. That is a database failure or, for files, a listener
-     * that fails for the content that shows them.
+     * Records that are closed are decided before these steps. Their documents are removed from
+     * every available index of their table, whatever the caller asks for the removal of
+     * rejected records, and they are not queued. When it cannot be decided for all records
+     * whether they are closed, those already known to be closed and the content elements
+     * already found to be visible to nobody are removed all the same, and nothing else in the
+     * queue or in the index changes. A failure after that decision, while the open records are
+     * queued again, leaves them out of the queue until they are saved again. That is a
+     * database failure or, for files, a listener that fails for the content that shows them.
      *
      * With the default document ID, a document is addressed by table and record
      * only, so indexing services that share one search index share the document as
@@ -705,6 +705,7 @@ readonly class RecordHandler implements RecordHandlerInterface
     /**
      * Removes several records of one table from the indexing queue and from the
      * search index of every available indexing service of the page tree of the given root page.
+     * An open removal stays in the queue.
      *
      * The indexing services are resolved once for all records, not once per record.
      * A search engine that fails is logged and does not abort the action of the editor.
@@ -761,7 +762,7 @@ readonly class RecordHandler implements RecordHandlerInterface
 
     /**
      * Removes several records of one table from the indexing queue and from the search
-     * index of the given targets.
+     * index of the given targets. An open removal stays in the queue.
      *
      * @param array<int, array{IndexingService, IndexerInterface}> $targets    The indexing services with their indexers, see resolveIndexerTargets()
      * @param string                                               $tableName  The database table name of the records
@@ -795,7 +796,7 @@ readonly class RecordHandler implements RecordHandlerInterface
      * - A bulk operation affects multiple records
      *
      * It performs these operations:
-     * 1. Removes the records from the indexing queue
+     * 1. Removes the records from the indexing queue, except for their open removals
      * 2. Removes the records from the search engine index
      *
      * A search engine that fails is logged as an error and does not abort the
@@ -850,14 +851,7 @@ readonly class RecordHandler implements RecordHandlerInterface
             }
         } catch (Throwable $exception) {
             // The records are dequeued already, and the action of the editor goes on
-            $this->logger?->error(
-                'Documents of records could not be removed from the index',
-                [
-                    'tableName' => $tableName,
-                    ...$this->describeRecordUids($recordUids),
-                    'exception' => $exception,
-                ],
-            );
+            $this->logFailedRemoval($tableName, $recordUids, $exception);
         }
     }
 
@@ -979,14 +973,7 @@ readonly class RecordHandler implements RecordHandlerInterface
                 $recordUids,
             );
         } catch (Throwable $exception) {
-            $this->logger?->error(
-                'Documents of records could not be removed from the index',
-                [
-                    'tableName' => $tableName,
-                    ...$this->describeRecordUids($recordUids),
-                    'exception' => $exception,
-                ],
-            );
+            $this->logFailedRemoval($tableName, $recordUids, $exception);
 
             return false;
         }
@@ -1117,14 +1104,7 @@ readonly class RecordHandler implements RecordHandlerInterface
                 // The action of the editor goes on
                 $removed = false;
 
-                $this->logger?->error(
-                    'Documents of records could not be removed from the index',
-                    [
-                        'tableName' => $tableName,
-                        ...$this->describeRecordUids($block),
-                        'exception' => $exception,
-                    ],
-                );
+                $this->logFailedRemoval($tableName, $block, $exception);
 
                 // A search engine that cannot be reached would fail every block, and the
                 // request of the editor would wait for each of them
@@ -1147,6 +1127,30 @@ readonly class RecordHandler implements RecordHandlerInterface
         }
 
         return $removed;
+    }
+
+    /**
+     * Logs that the documents of records could not be removed from the index.
+     *
+     * @param string    $tableName  The database table name of the records
+     * @param int[]     $recordUids The unique identifiers of the records
+     * @param Throwable $exception  The failure
+     *
+     * @return void
+     */
+    private function logFailedRemoval(
+        string $tableName,
+        array $recordUids,
+        Throwable $exception,
+    ): void {
+        $this->logger?->error(
+            'Documents of records could not be removed from the index',
+            [
+                'tableName' => $tableName,
+                ...$this->describeRecordUids($recordUids),
+                'exception' => $exception,
+            ],
+        );
     }
 
     /**

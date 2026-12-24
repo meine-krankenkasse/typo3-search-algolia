@@ -22,8 +22,9 @@ Keep the following in mind:
 *   Links are taken from the reference index of TYPO3. It is kept up to date when an editor saves a record. After an import that writes to the database directly, run ``vendor/bin/typo3 referenceindex:update``.
 *   In a text, a link is found when TYPO3 stores it as a link to the file, as the link browser does. An address that is stored as a plain URL, for example one with the domain, is not found.
 *   Files that only a page, a news record or the output of a plugin shows do not count, and neither do the files of a file collection that a content element shows.
+*   Files in a record of another table that belongs to a content element, for example the slides of a slider with a table of their own, do not count.
 *   An element inside a hidden container of another extension counts as visible. Hide the element itself to keep its files out of the index.
-*   The files of a static file collection are not queued when the whole indexing service is queued. If the collection is selected, such a file is queued when its metadata is saved or when it is queued from its context menu.
+*   The files of a static file collection are not queued when the whole indexing service is queued, unless content shows them. If the collection is selected, such a file is queued when its metadata is saved or when it is queued from its context menu.
 *   A selected file collection that is hidden or outside of its start and end time does not hold its files. They are queued when the whole indexing service is queued, but with this option enabled the next run of the worker takes them out of the queue again and removes their documents, unless content shows them.
 *   A file that TYPO3 has marked as missing does not count, although content still shows it.
 *   When it cannot be decided which content elements are public, for example because a listener fails, an error is logged and the worker does not update the shown files. The files in the queue wait for a run in which it can be decided. This applies to the files of every indexing service.

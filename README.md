@@ -23,6 +23,8 @@ relevant search results.
 
 With "Include content elements" enabled, the text of a page record can include the inline child elements of the content elements taken for the page, such as the entries of an accordion, even if they are stored in a column that is excluded with `excludeColPos`. A child has to be visible. Where content element types are selected, its type has to be one of them. By default, restricted elements stay out. A site package can use an event to stop the inline relations of an element from being followed. See the [manual](Documentation/Indexers/PageIndexer.rst) for the rules.
 
+A site package can keep single content elements out of the index with the event `BeforeContentElementIndexedEvent`. See the [manual](Documentation/Indexers/ContentElementIndexer.rst) for an example and the rules.
+
 ## Requirements
 - TYPO3 v14.3
 - PHP >=8.3 and <8.6 with the `mbstring` extension
