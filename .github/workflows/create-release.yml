@@ -85,4 +85,6 @@ jobs:
                     GH_TOKEN: ${{ github.token }}
                     TAG: ${{ github.ref_name }}
                     NOTES: ${{ steps.notes.outputs.notes }}
-                run: gh release create "${TAG}" --title "${TAG}" --notes "${NOTES}"
+                # This branch is an older version line, its releases must not take the
+                # "Latest" mark from the newest line.
+                run: gh release create "${TAG}" --title "${TAG}" --notes "${NOTES}" --latest=false
