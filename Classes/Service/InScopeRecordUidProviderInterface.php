@@ -22,9 +22,9 @@ use RuntimeException;
  * both, a custom indexer can add this one to take part in features that
  * need the scope lookup, such as the Attribute Overview backend module.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  *
  * @api
  */

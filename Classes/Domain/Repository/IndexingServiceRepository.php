@@ -31,9 +31,9 @@ use TYPO3\CMS\Extbase\Persistence\Repository;
  * hidden records in certain queries, ensuring that all relevant indexing services
  * are available to the indexing system regardless of their visibility in the backend.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  *
  * @extends Repository<IndexingService>
  */

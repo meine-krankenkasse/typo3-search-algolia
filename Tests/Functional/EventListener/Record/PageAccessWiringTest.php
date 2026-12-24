@@ -23,9 +23,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * Functional test that the update listener built by the container decides the page tree,
  * which a listener built by hand without the cascade would not.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(RecordUpdateEventListener::class)]
 final class PageAccessWiringTest extends AbstractFunctionalTestCase

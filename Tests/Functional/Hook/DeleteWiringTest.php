@@ -51,9 +51,9 @@ use function preg_match_all;
  * replaced, so a listener that is not registered or a service that cannot be
  * built fails here and not only in the backend.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversNothing]
 final class DeleteWiringTest extends AbstractFunctionalTestCase

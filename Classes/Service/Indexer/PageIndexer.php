@@ -29,9 +29,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * Pages are the fundamental structure of a TYPO3 website and contain
  * important metadata like title, description, and navigation information.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class PageIndexer extends AbstractIndexer
 {

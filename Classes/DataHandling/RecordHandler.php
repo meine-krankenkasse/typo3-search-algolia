@@ -57,9 +57,9 @@ use function in_array;
  * the indexing queue, and the search engine services, ensuring that database
  * records are properly synchronized with search indices.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class RecordHandler implements RecordHandlerInterface
 {

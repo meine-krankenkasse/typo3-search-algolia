@@ -24,9 +24,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * The search indexing system collects the context of the record on this event and removes
  * the record from search indices on the DataHandlerRecordDeletedEvent.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class DataHandlerRecordDeleteEvent extends AbstractDataHandlerRecordEvent
 {

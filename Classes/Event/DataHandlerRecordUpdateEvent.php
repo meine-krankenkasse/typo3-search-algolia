@@ -31,9 +31,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * for automatic indexing of new or modified records to keep search indices in sync
  * with the TYPO3 database content.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class DataHandlerRecordUpdateEvent
 {

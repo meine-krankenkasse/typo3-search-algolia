@@ -41,9 +41,9 @@ use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
  * RootlineUtility which needs a full TYPO3 bootstrap. These should be covered
  * by functional tests.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(RecordHandler::class)]
 #[UsesClass(ContentRepository::class)]

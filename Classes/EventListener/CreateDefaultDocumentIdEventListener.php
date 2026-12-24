@@ -34,9 +34,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Event\CreateUniqueDocumentIdEvent;
  * This listener provides the default ID generation logic, but can be overridden
  * by other listeners with higher priority if custom ID formats are needed.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class CreateDefaultDocumentIdEventListener
 {

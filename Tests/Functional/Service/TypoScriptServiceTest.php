@@ -28,9 +28,9 @@ use TYPO3\CMS\Extbase\Configuration\Exception\NoServerRequestGivenException;
  * ConfigurationManagerInterface cannot exercise the real TypoScript
  * resolution of the websites that this situation needs.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(TypoScriptService::class)]
 final class TypoScriptServiceTest extends AbstractFunctionalTestCase

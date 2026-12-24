@@ -54,9 +54,9 @@ use const FILTER_VALIDATE_INT;
  * the necessary metadata for display and filtering, as well as the actual
  * content for full-text search capabilities.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class UpdateAssembledFileDocumentEventListener
 {

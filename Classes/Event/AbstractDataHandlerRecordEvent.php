@@ -15,9 +15,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * The record a DataHandler delete command is about, shared by the events of the
  * delete command.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 abstract readonly class AbstractDataHandlerRecordEvent
 {

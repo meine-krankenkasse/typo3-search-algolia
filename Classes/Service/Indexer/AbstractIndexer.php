@@ -61,9 +61,9 @@ use function time;
  * the required abstract methods to provide specific indexing behavior
  * for different content types (pages, content elements, files, etc.).
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 abstract class AbstractIndexer implements IndexerInterface, InScopeRecordUidProviderInterface
 {

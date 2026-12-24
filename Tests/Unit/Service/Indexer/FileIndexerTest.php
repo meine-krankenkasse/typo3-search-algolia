@@ -60,9 +60,9 @@ use function implode;
  * Tests non-database logic: table name, immutable pattern (withIndexingService,
  * withExcludeHiddenPages), and RuntimeException without indexing service.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(FileIndexer::class)]
 #[UsesClass(CategoryRepository::class)]

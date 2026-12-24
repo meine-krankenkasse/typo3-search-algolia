@@ -25,9 +25,9 @@ use TYPO3\CMS\Extbase\Persistence\QueryInterface;
  * AttributeOverviewModuleController relies on for its "keep the first
  * configured indexing service" tie-break.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(IndexingServiceRepository::class)]
 final class IndexingServiceRepositoryTest extends AbstractFunctionalTestCase

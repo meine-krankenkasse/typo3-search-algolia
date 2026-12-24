@@ -46,9 +46,9 @@ use function strval;
  * the context of records (e.g., which page a record belongs to) and to establish
  * relationships between different types of records in the database.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class RecordRepository implements RecordRepositoryInterface
 {

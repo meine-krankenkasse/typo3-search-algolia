@@ -24,9 +24,9 @@ use function is_string;
  * Reads from the TCA, for the content element type of a parent, which columns of
  * an inline child content element hold the UID of that parent.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class InlineChildFields
 {

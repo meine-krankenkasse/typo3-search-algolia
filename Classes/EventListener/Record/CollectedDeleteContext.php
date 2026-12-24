@@ -18,9 +18,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
  * What the delete listener collects about a record while it still exists, to remove the
  * documents of the record and of everything that is deleted with it once it is gone.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class CollectedDeleteContext
 {

@@ -40,9 +40,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * records and the root page resolution. Mocks IndexerFactory, so the queue
  * operations of each indexing service are observable without a search engine.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(CategoryRecordRequeuer::class)]
 final class CategoryRecordRequeuerTest extends AbstractFunctionalTestCase

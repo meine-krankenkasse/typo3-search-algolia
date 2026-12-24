@@ -32,9 +32,9 @@ use function is_array;
  * The repository uses direct database queries via TYPO3's ConnectionPool for
  * optimal performance when retrieving content element data.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class ContentRepository implements ContentRepositoryInterface
 {

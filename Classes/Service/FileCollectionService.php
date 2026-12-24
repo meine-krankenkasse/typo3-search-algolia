@@ -33,9 +33,9 @@ use function trim;
  * collections. The class encapsulates the underlying logic for performing
  * these checks using repositories for file and collection data management.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class FileCollectionService
 {

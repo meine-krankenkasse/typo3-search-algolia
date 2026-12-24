@@ -22,9 +22,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Command;
  * Commands implementing this interface can be used with the ExecuteSchedulableCommandTask
  * to provide visual feedback about their execution progress in the scheduler module.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 interface ProgressProviderCommandInterface
 {

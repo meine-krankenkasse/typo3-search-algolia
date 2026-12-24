@@ -18,9 +18,9 @@ use Throwable;
  * Thrown when it cannot be decided which records must stay out of the index, because the
  * records cannot be read or a listener fails.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class AccessRestrictionException extends RuntimeException
 {

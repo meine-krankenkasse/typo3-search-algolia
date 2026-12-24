@@ -36,9 +36,9 @@ use function array_values;
  * access to a page is inherited across them. The site of each page is taken from the
  * walk, since rootlines can still be those of the former place when a hook runs.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class PageAccessCascade implements PageAccessCascadeInterface
 {

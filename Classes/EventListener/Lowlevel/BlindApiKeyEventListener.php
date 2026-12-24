@@ -23,9 +23,9 @@ use function array_replace_recursive;
  * only a fixed list of keys. The listener adds the API key of this extension to
  * that list. The event is dispatched only when typo3/cms-lowlevel is installed.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class BlindApiKeyEventListener
 {

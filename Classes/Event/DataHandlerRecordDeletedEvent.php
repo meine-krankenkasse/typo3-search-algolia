@@ -21,9 +21,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * list it is dispatched once the file is deleted, for the metadata record that
  * the DataHandlerRecordDeleteEvent announced before.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class DataHandlerRecordDeletedEvent extends AbstractDataHandlerRecordEvent
 {

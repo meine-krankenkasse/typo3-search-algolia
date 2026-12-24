@@ -58,9 +58,9 @@ use function is_int;
  * listeners to update the search index accordingly, ensuring that the search
  * index stays in sync with the TYPO3 database.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class DataHandlerHook
 {

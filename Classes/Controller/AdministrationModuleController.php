@@ -38,9 +38,9 @@ use TYPO3\CMS\Extbase\Http\ForwardResponse;
  * This controller communicates with the search engine services to retrieve
  * information about indices and to perform administrative operations.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AdministrationModuleController extends AbstractBaseModuleController
 {

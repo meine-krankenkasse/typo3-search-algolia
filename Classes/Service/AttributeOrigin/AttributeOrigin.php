@@ -14,9 +14,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Service\AttributeOrigin;
 /**
  * The origin an attribute on an assembled document was classified as.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 enum AttributeOrigin: string
 {

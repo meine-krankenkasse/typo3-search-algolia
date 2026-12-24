@@ -26,9 +26,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * The factory uses the IndexerRegistry to find the appropriate indexer class
  * for a given content type and creates instances as needed.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class IndexerFactory implements SingletonInterface
 {

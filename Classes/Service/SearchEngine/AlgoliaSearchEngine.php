@@ -44,9 +44,9 @@ use function is_array;
  * The class requires valid Algolia credentials (appId and apiKey) to be
  * configured in the TYPO3 extension configuration.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AlgoliaSearchEngine extends AbstractSearchEngine
 {

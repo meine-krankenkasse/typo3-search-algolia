@@ -16,9 +16,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Event;
  * element. A listener can stop it from doing so for this element, for example
  * when a setting the resolver does not evaluate hides the element from visitors.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class BeforeInlineChildrenFollowedEvent
 {

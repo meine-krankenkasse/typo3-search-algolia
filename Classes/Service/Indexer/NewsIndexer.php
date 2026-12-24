@@ -25,9 +25,9 @@ use Override;
  * News records are important content elements that often contain
  * time-sensitive information that users may want to find through search.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class NewsIndexer extends AbstractIndexer
 {

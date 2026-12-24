@@ -31,9 +31,9 @@ use TYPO3\CMS\Core\Resource\Exception;
  * When this exception occurs, administrators should check the extension configuration
  * in the TYPO3 backend and ensure all required settings are properly defined.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class MissingConfigurationException extends Exception
 {

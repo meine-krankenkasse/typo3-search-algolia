@@ -27,9 +27,9 @@ use function array_values;
  * It handles basic operations like setting the index name and deleting records
  * from the index, while leaving specific implementation details to child classes.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 abstract class AbstractSearchEngine implements SearchEngineInterface
 {

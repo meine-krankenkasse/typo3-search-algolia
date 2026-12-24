@@ -41,9 +41,9 @@ use PHPUnit\Framework\Attributes\Test;
  * data is exactly what proves the fallback field, not tstamp, actually
  * drove the ORDER BY, not merely that a query happened to return something.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(AbstractIndexer::class)]
 #[CoversClass(PageIndexer::class)]

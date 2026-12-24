@@ -30,9 +30,9 @@ use function in_array;
  * permission check for queueing a file by hand is shared by the QueueProvider,
  * which offers the context menu entry, and the controller behind it.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 trait FileEligibilityTrait
 {

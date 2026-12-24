@@ -19,9 +19,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Model\Document;
  * Implementations MUST NOT run DocumentBuilder::assemble() themselves, they
  * only classify a document that was already assembled by the caller.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  *
  * @api
  */

@@ -21,8 +21,8 @@ use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
  * Functional test for the settings that the backend offers for the extension.
  *
  * @author  Rico Sonntag <rico.sonntag@lufox.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://github.com/meine-krankenkasse/typo3-search-algolia
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversNothing]
 final class ExtensionConfigurationTemplateTest extends AbstractFunctionalTestCase

@@ -37,9 +37,9 @@ use function is_string;
  * functionality, including which file types can be indexed and other
  * indexing-related settings.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class TypoScriptService implements TypoScriptServiceInterface
 {

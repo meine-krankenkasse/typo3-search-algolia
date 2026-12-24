@@ -30,9 +30,9 @@ use PHPUnit\Framework\Attributes\Test;
  * a tie, using its own dedicated fixture (pages_scope_ordering_tie.csv)
  * instead.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(AbstractIndexer::class)]
 #[CoversClass(PageIndexer::class)]

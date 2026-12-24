@@ -28,9 +28,9 @@ use TYPO3\CMS\Extbase\DomainObject\AbstractEntity;
  * Multiple indexing services can use the same search engine configuration,
  * allowing different types of content to be indexed in the same search engine.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class SearchEngine extends AbstractEntity
 {

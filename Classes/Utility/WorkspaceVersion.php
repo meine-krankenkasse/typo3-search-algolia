@@ -16,9 +16,9 @@ use TYPO3\CMS\Core\Versioning\VersionState;
 /**
  * Decides whether a record is a draft version of a workspace.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class WorkspaceVersion
 {

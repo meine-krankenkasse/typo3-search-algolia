@@ -23,9 +23,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Domain\Model\Dto;
  * queue module's user interface and then used to determine which indexing
  * services should be used to refresh the queue.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class QueueDemand
 {

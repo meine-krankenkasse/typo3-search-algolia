@@ -29,9 +29,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\IndexerInterface;
  * This event is a key extension point for customizing the content that gets indexed
  * without modifying the core document assembly process.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class AfterDocumentAssembledEvent
 {
