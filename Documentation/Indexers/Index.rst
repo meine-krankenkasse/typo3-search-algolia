@@ -136,7 +136,7 @@ Records are indexed through the indexing queue:
     parent that the live record has after the publish. This needs the
     workspaces extension, see :ref:`installation-workspaces`.
 
-    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field. If the relation has a foreign table field too, that field of the child has to name the table of the record. An example is the items of a content element. Their translations are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
+    Deleting the translation of a page removes the records of that language that are stored on the page of the default language. Deleting a record also removes its translations and the child records of its inline relations that store the children through a foreign field, for example the items of a content element. If the relation has a foreign table field too, that field of the child has to name the table of the record. The translations of these child records are removed too, as far as they are deleted with the record. A relation whose configuration keeps its children when the parent is deleted is not followed by DataHandler, so the documents of such children stay. Children that the parent stores as a list in a field of its own are not looked at.
 
     Deleting a file in the file list removes the document of the file. An
     error that the search engine raises is logged and does not abort the
@@ -175,25 +175,7 @@ Records are indexed through the indexing queue:
     removed from the index of that site, unless a service of either site
     that writes to the same index still accepts the record.
 
-    The subpages of a moved page and their content elements are decided
-    the same way, also when the page stays in its site and only leaves the
-    selected page tree of a service. The records that are still accepted
-    are queued again. A site root below the moved page keeps its own site
-    and is left out together with everything below it, and a site root that
-    is moved does not change the site of its tree. A page that is hidden or
-    not published at the moment and extends that state to its subpages is
-    decided itself, but what lies below it is not, and neither are the
-    subpages of a moved page that is in that state. The page that a content element was
-    moved away from is queued again by the page indexing services of its
-    own site that include content elements, and so is the page that
-    received the element. The translations of a page are not decided. The
-    page walk of an indexing service covers the default language only, and
-    a page indexing service without a page selection accepts translations
-    as well, which a move does not decide. The translations of a moved
-    content element are decided with the element. So are its inline child
-    records of the same table, which are content elements, and their
-    translations. This holds for the relations that store the children
-    through a foreign field.
+    The subpages of a moved page and their content elements are decided the same way, also when the page stays in its site and only leaves the selected page tree of a service. The records that are still accepted are queued again. A site root below the moved page keeps its own site and is left out together with everything below it, and a site root that is moved does not change the site of its tree. A page that is hidden or not published at the moment and extends that state to its subpages is decided itself, but what lies below it is not, and neither are the subpages of a moved page that is in that state. The page that a content element was moved away from is queued again by the page indexing services of its own site that include content elements, and so is the page that received the element. The translations of a page are not decided. The page walk of an indexing service covers the default language only, and a page indexing service without a page selection accepts translations as well, which a move does not decide. The translations of a moved content element are decided with the element. So are its inline child records of the same table, which are content elements, and their translations. This holds for the relations that store the children through a foreign field. If the relation has a foreign table field too, that field of the child has to name the table of the record.
 
     The records of other indexed tables that are stored on a moved page
     are not decided again.
