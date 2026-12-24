@@ -18,9 +18,9 @@ use PHPat\Test\PHPat;
 /**
  * Architecture rules enforced via PHPat, run as part of the PHPStan analysis.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class ArchitectureTest
 {

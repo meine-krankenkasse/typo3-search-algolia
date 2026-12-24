@@ -15,9 +15,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Model;
  * One table's contribution to the Attribute Overview module's aggregation,
  * see AttributeOverviewModuleController::buildTableAttributes().
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class TableAttributesResult
 {

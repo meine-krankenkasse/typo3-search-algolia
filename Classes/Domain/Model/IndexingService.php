@@ -27,9 +27,9 @@ use TYPO3\CMS\Extbase\DomainObject\AbstractEntity;
  * Indexing services are created and configured in the TYPO3 backend and used by
  * the indexing system to determine what content should be added to search indices.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class IndexingService extends AbstractEntity
 {

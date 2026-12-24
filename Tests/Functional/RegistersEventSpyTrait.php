@@ -15,9 +15,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional;
  * Registers a listener in the container of a functional test that records the
  * events of a class, so that a test can tell which events were dispatched.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 trait RegistersEventSpyTrait
 {

@@ -27,9 +27,9 @@ use TYPO3\CMS\Core\Configuration\Event\BeforeTcaOverridesEvent;
  * ProgressProviderInterface support so the scheduler backend module can show
  * a progress bar for long-running indexing runs.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class BeforeTcaOverridesEventListener
 {

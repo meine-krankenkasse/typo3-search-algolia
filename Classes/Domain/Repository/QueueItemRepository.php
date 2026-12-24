@@ -47,9 +47,9 @@ use function intval;
  * and direct database queries via TYPO3's ConnectionPool for performance-critical
  * operations like bulk inserts and statistics gathering.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  *
  * @extends Repository<QueueItem>
  */

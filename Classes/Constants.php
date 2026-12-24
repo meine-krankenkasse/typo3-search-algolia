@@ -18,9 +18,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia;
  * the extension. It helps maintain consistency and makes it easier to update
  * values in a single location rather than throughout the codebase.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class Constants
 {

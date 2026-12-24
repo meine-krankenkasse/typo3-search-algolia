@@ -50,9 +50,9 @@ use function is_string;
  * No result is kept between two calls, because a save can change the access of a
  * whole page tree at any time.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final readonly class AccessRestrictionPolicy implements AccessRestrictionPolicyInterface
 {

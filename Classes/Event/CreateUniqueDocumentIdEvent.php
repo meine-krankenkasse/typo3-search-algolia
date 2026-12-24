@@ -32,9 +32,9 @@ use MeineKrankenkasse\Typo3SearchAlgolia\Service\SearchEngineInterface;
  * - Ensuring compatibility with external systems that expect specific ID formats
  * - Adding prefixes or suffixes to IDs for namespacing or versioning
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class CreateUniqueDocumentIdEvent
 {

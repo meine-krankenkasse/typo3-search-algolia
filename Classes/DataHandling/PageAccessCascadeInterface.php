@@ -14,9 +14,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\DataHandling;
 /**
  * Carries a change of the access to a page over to the whole page tree below it.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 interface PageAccessCascadeInterface
 {

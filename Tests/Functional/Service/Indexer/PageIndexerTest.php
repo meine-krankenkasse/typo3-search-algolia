@@ -40,9 +40,9 @@ use function sort;
  * page records are correctly added to and removed from the indexing queue,
  * respecting page constraints (doktype, no_search, hidden).
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(PageIndexer::class)]
 final class PageIndexerTest extends AbstractFunctionalTestCase

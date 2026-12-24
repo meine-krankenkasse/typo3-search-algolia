@@ -23,9 +23,9 @@ use function array_merge;
 /**
  * Unit tests for InlineChildFields.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(InlineChildFields::class)]
 final class InlineChildFieldsTest extends TestCase

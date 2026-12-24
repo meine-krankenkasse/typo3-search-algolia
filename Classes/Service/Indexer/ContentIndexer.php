@@ -31,9 +31,9 @@ use function sprintf;
  * Content elements are the building blocks of TYPO3 pages and contain
  * the actual content that users are typically searching for.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class ContentIndexer extends AbstractIndexer
 {

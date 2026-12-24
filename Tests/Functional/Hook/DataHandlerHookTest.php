@@ -37,9 +37,9 @@ use function implode;
  * DataHandler, so they depend on the order in which DataHandler writes
  * category assignments, checks permissions and calls the hooks.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(DataHandlerHook::class)]
 final class DataHandlerHookTest extends AbstractFunctionalTestCase

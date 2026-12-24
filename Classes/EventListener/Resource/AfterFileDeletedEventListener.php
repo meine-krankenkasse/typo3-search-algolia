@@ -37,9 +37,9 @@ use function spl_object_id;
  * when files are deleted from the TYPO3 system, ensuring that they are no longer
  * returned in search results after deletion.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AfterFileDeletedEventListener extends AbstractFileEventListener
 {

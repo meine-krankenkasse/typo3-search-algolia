@@ -28,9 +28,9 @@ use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
  * MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional\Service\TypoScriptServiceTest
  * instead, which resolves the service from the real container without a bound request.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(TypoScriptService::class)]
 final class TypoScriptServiceTest extends TestCase

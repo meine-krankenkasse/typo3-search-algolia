@@ -28,9 +28,9 @@ use TYPO3\CMS\Extbase\Persistence\Repository;
  * all search engine configurations are available to the system regardless of where
  * they are stored in the page tree.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  *
  * @extends Repository<SearchEngine>
  */

@@ -39,9 +39,9 @@ use function array_key_exists;
  * The records are only requeued, not removed from the search index first, so
  * they stay searchable until the queue worker has indexed them again.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class CategoryRecordRequeuer implements CategoryRecordRequeuerInterface
 {

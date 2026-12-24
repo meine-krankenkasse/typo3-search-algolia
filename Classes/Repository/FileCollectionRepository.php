@@ -34,9 +34,9 @@ use function array_values;
  * should be included in the search index. This repository helps retrieve those
  * collections and their contents efficiently.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 readonly class FileCollectionRepository extends \TYPO3\CMS\Core\Resource\FileCollectionRepository
 {

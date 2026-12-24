@@ -28,8 +28,8 @@ use function strlen;
  * Functional test for the file document listener as the container builds it.
  *
  * @author  Rico Sonntag <rico.sonntag@lufox.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://github.com/meine-krankenkasse/typo3-search-algolia
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversNothing]
 final class UpdateAssembledFileDocumentEventListenerTest extends AbstractFunctionalTestCase

@@ -31,9 +31,9 @@ use TYPO3\CMS\Core\Resource\FileInterface;
  * when files are copied in the TYPO3 system, ensuring that the copied files
  * become searchable as soon as they are available.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AfterFileCopiedEventListener extends AbstractFileEventListener
 {

@@ -56,9 +56,9 @@ use function sprintf;
  * method does not accept the registered event, or whose registration names another
  * event than the method takes, fails with a type error.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversNothing]
 final class ListenerRegistrationDispatchTest extends AbstractFunctionalTestCase

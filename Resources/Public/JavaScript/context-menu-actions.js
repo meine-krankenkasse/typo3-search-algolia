@@ -14,9 +14,9 @@ import AjaxRequest from "@typo3/core/ajax/ajax-request.js";
  * These actions allow users to interact with the Algolia search indexing functionality
  * directly from the page tree or list view.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class ContextMenuActions {
     /**

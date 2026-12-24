@@ -31,9 +31,9 @@ use function is_array;
  * The registry stores indexer configurations in the TYPO3 global configuration
  * array, making them accessible throughout the system.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class IndexerRegistry
 {

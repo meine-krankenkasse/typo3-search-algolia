@@ -30,9 +30,9 @@ use TYPO3\CMS\Core\Resource\Event\AfterFileReplacedEvent;
  * contains the content and metadata of the new file version rather than the old one.
  * This allows users to find the most current version of files in search results.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AfterFileReplacedEventListener extends AbstractFileEventListener
 {

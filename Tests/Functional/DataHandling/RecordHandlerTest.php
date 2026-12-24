@@ -47,9 +47,9 @@ use function sort;
  * Tests root page resolution, indexer generator creation with real DB lookups,
  * queue update operations, and record deletion with mocked external services.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(RecordHandler::class)]
 final class RecordHandlerTest extends AbstractFunctionalTestCase

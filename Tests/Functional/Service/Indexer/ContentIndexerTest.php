@@ -37,9 +37,9 @@ use function sort;
  * queries. Verifies that content elements are correctly added to and removed
  * from the indexing queue, respecting page constraints.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(ContentIndexer::class)]
 final class ContentIndexerTest extends AbstractFunctionalTestCase

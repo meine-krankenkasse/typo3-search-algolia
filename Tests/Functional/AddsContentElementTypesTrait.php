@@ -15,9 +15,9 @@ namespace MeineKrankenkasse\Typo3SearchAlgolia\Tests\Functional;
  * Adds content element types with inline children to the TCA of a functional
  * test and inserts content elements of these types.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 trait AddsContentElementTypesTrait
 {

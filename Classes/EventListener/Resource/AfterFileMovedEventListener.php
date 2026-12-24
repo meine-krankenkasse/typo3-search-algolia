@@ -29,9 +29,9 @@ use TYPO3\CMS\Core\Resource\Event\AfterFileMovedEvent;
  * when files are moved in the TYPO3 system, ensuring that their location information
  * is updated in the search index and that they remain searchable at their new location.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AfterFileMovedEventListener extends AbstractFileEventListener
 {

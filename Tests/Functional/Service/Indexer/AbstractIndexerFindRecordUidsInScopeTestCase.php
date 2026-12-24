@@ -33,9 +33,9 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * row PageIndexerTest uses). This base class extracts that identical
  * construction so subclasses only supply the page fixture path.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 abstract class AbstractIndexerFindRecordUidsInScopeTestCase extends AbstractFunctionalTestCase
 {

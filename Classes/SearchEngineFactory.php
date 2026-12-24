@@ -25,9 +25,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * The factory uses the SearchEngineRegistry to find the appropriate search engine
  * class for a given service subtype or domain model and creates instances as needed.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class SearchEngineFactory implements SingletonInterface
 {

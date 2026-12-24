@@ -24,9 +24,9 @@ use TYPO3\CMS\Core\Resource\ProcessedFile;
  * engines. It handles different types of file objects (File, FileReference,
  * ProcessedFile) and extracts the necessary data from them in a consistent way.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class FileHandler
 {

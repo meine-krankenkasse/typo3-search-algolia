@@ -33,9 +33,9 @@ use function range;
  *
  * Tests all database operations: insert, bulkInsert, delete, findAllLimited, getStatistics.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 #[CoversClass(QueueItemRepository::class)]
 final class QueueItemRepositoryTest extends AbstractFunctionalTestCase

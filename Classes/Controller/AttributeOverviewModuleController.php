@@ -75,9 +75,9 @@ use function mb_substr;
  * indexers populate themselves in ext_localconf.php, so this module only
  * ever attempts a table an indexer is actually registered for.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class AttributeOverviewModuleController extends AbstractBaseModuleController
 {

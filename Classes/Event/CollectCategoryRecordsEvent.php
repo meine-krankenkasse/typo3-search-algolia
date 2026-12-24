@@ -25,9 +25,9 @@ use function array_values;
  * integer column of a "select single" category field, so they are requeued
  * as well.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class CollectCategoryRecordsEvent
 {

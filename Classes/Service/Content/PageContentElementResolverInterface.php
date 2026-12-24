@@ -16,9 +16,9 @@ use Doctrine\DBAL\Exception;
 /**
  * Resolves the content elements taken for a page.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 interface PageContentElementResolverInterface
 {

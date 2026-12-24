@@ -27,9 +27,9 @@ use TYPO3\CMS\Extbase\DomainObject\AbstractEntity;
  * engine did not take the removal of a document. Scheduled tasks process them according
  * to their action.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 class QueueItem extends AbstractEntity
 {

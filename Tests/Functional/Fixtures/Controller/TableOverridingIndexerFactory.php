@@ -27,9 +27,9 @@ use Override;
  * delegates to a real, wrapped instance rather than reimplementing its
  * lookup logic.
  *
- * @author  Rico Sonntag <rico.sonntag@netresearch.de>
- * @license Netresearch https://www.netresearch.de
- * @link    https://www.netresearch.de
+ * @author  Rico Sonntag <rico.sonntag@lufox.de>
+ * @license Lufox Digital https://www.lufox.de
+ * @link    https://www.lufox.de
  */
 final class TableOverridingIndexerFactory extends IndexerFactory
 {
